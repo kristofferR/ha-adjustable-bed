@@ -6,6 +6,7 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.beds.goodvibe import controller as bed
@@ -20,6 +21,7 @@ from custom_components.adjustable_bed.command_scheduler import (
 )
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.profiles.bobpowerbase import CATALOG
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_bobpowerbase_services import domain_bootstrap as domain_bootstrap
 from tests.test_bobpowerbase_services import register, runtime
@@ -51,6 +53,36 @@ async def clock(physical, monkeypatch):
     with virtual_clock() as clock:
         monkeypatch.setattr(bed, "monotonic", clock.time)
         yield clock
+
+
+async def test_preset_hold_action_requires_confirmation_to_program(
+    hass, physical, clock
+):
+    coordinator, device = physical
+    with raises_key("confirmation_required", ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "hold_control", {
+            "device_id": device, "control": "goodvibe_memory_1", "duration": 3,
+        }, blocking=True)
+    coordinator.client.write_gatt_char.assert_not_awaited()
+    await hass.services.async_call(DOMAIN, "hold_control", {
+        "device_id": device, "control": "goodvibe_memory_1", "duration": 3,
+        "confirmed": True,
+    }, blocking=True)
+    assert coordinator.client.write_gatt_char.await_args.args[1].hex() == "6e01002b9a"
+
+
+@pytest.mark.parametrize("confirmed", (False, True))
+async def test_renewable_preset_holds_refuse_before_recording_a_window(hass, physical, confirmed):
+    coordinator, device = physical
+    for control in ("goodvibe_memory_1", "goodvibe_anti_snore"):
+        for _ in range(2):
+            with raises_key("control_hold_renewal_not_supported", ServiceValidationError):
+                await hass.services.async_call(DOMAIN, "hold_control", {
+                    "device_id": device, "control": control, "duration": 1,
+                    "hold_owner": "test-card", "hold_generation": 1, "confirmed": confirmed,
+                }, blocking=True)
+    assert coordinator.hold_windows.get("both", "test-card") is None
+    coordinator.client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -134,9 +166,8 @@ async def test_registered_finite_hold_survives_advancing_setup_and_preserves_fix
     if overhead == 0:
         assert movement == pytest.approx([anchor + tick_s * i for i in range(1, count + 1)])
         assert cleanup[0] == pytest.approx(end)
-        # The finite budget ends movement admission, not FIFO release pacing:
-        # 350ms enters cleanup at 450ms and submits STOP at 500ms.
-        assert stop_at == pytest.approx(max(end, movement[-1] + tick_s))
+        # A completed movement write leaves STOP eligible immediately.
+        assert stop_at == pytest.approx(end)
     assert clock.time() >= stop_at  # Public completion includes cleanup drain.
     # The actual registered finite route creates COMMAND, not a shorter lease.
     assert all(context is not None and context.kind == CommandKind.COMMAND for context in contexts)

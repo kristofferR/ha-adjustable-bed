@@ -783,6 +783,15 @@ def detect_richmat_remote_from_name(device_name: str | None) -> str | None:
     return None
 
 
+def is_richmat_receiver_name(device_name: str) -> bool:
+    """Recognize a Richmat receiver name independently of shared service UUIDs."""
+    name = device_name.lower()
+    return (
+        _RICHMAT_ADVERTISED_CODE.match(device_name) is not None
+        or any(name.startswith(pattern) for pattern in RICHMAT_NAME_PATTERNS)
+    ) and not any(name.startswith(pattern) for pattern in LEGGETT_RICHMAT_NAME_PATTERNS)
+
+
 def is_mac_like_name(name: str | None) -> bool:
     """Check if name is None, empty, or looks like a MAC address."""
     if not name:
@@ -4308,10 +4317,7 @@ def _detect_bed_type_detailed(
     is_leggett_mlrm_name = any(
         device_name.startswith(pattern) for pattern in LEGGETT_RICHMAT_NAME_PATTERNS
     )
-    is_richmat_named = (
-        _RICHMAT_ADVERTISED_CODE.match(service_info.name or "") is not None
-        or any(device_name.startswith(pattern) for pattern in RICHMAT_NAME_PATTERNS)
-    ) and not is_leggett_mlrm_name
+    is_richmat_named = is_richmat_receiver_name(service_info.name or "")
 
     _LOGGER.debug(
         "Detecting bed type for device %s (name: %s)",

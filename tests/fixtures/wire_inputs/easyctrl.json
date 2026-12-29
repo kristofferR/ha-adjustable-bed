@@ -42,6 +42,7 @@
     "easyctrl:311": {"bed_type": "easyctrl", "entry_data": {"product_type": "311"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:312": {"bed_type": "easyctrl", "entry_data": {"product_type": "312"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:324": {"bed_type": "easyctrl", "entry_data": {"product_type": "324"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"], "environment": {"preserve_hass_data": true}, "receiver_options": {"led_on": true, "drop_hold": true}},
+    "easyctrl:325": {"bed_type": "easyctrl", "entry_data": {"product_type": "325"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"], "environment": {"preserve_hass_data": true}, "receiver_options": {"led_on": true, "drop_hold": true}},
     "easyctrl:324:indicate": {"bed_type": "easyctrl", "entry_data": {"product_type": "324"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]}
   }
 }

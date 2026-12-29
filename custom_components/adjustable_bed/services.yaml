@@ -225,6 +225,9 @@ hold_control:
           step: any
           unit_of_measurement: seconds
           mode: box
+    confirmed:
+      selector:
+        boolean:
     side:
       selector:
         select:
@@ -4061,6 +4064,10 @@ bobpowerbase:
           min: 1
           max: 7
           mode: box
+    confirmed:
+      default: false
+      selector:
+        boolean:
     weekdays:
       selector:
         select:

@@ -1009,6 +1009,33 @@ def _richmat_product_rows(
     return rows
 
 
+def rmcontrol_2141_cases() -> Iterator[Case]:
+    """The 21.4.1 details rows, the selected side and both encodings."""
+    from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
+    from custom_components.adjustable_bed.beds.rmcontrol.protocol import build_light_timer
+    from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import action_frame
+
+    for sid in sorted(scenario_ids("rmcontrol:2141:")):
+        setup = scenario(sid)
+        _, _, model, *mixed = sid.split(":")
+        profile = products.product_profile(model)
+        side = ("left", "right", "both").index(setup.entry_data.get("rmcontrol_side", "left"))
+        nordic = bool(mixed)
+        rows = {}
+        for item in profile.actions:
+            if item.getter != products.DETAILS:
+                continue
+            rows[item.action] = action_frame(
+                item.nordic_short_opcode if nordic else item.short_opcode, side, nordic,
+            )
+            if item.operate == "shortAndLongPress":
+                rows[item.action + ":long"] = action_frame(item.long_opcode, side, nordic)
+        if profile.settings.is_have_light_strip:
+            timers = (0, 1800, 3600, 14400, 28800) if model == "RNRN" else (0, 300, 600, 900)
+            rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
+        yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
+
+
 def richmat_early_cases() -> Iterator[Case]:
     """Every distinct key row of the five early Richmat apps, on each connection it works on."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -1865,6 +1892,43 @@ def cheerssleep_cases() -> Iterator[Case]:
             "cheerssleep", str(key), scenario(f"cheerssleep:{key}"), rows,
             before=(bytes.fromhex("eed00000112233640132463c0032000001"),),
         )
+
+
+def easyctrl_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "easyctrl" / "v1_4_vectors.json").read_text())
+    rows = {
+        row["action"]: bytes.fromhex(row["expected_bytes"])[1:]
+        for row in vectors["transmit"]
+        if row["inputs"]["kind"] in {"control", "query"}
+    }
+    rows.update({
+        "all up": bytes.fromhex("01100100000000"),
+        "all down": bytes.fromhex("01110100000000"),
+        "global STOP": bytes.fromhex("01010000000000"),
+        "KEEP": bytes.fromhex("01030000000000"),
+        "back up": bytes.fromhex("01010100000000"),
+        "back down": bytes.fromhex("01020100000000"),
+        "back STOP": bytes.fromhex("01000100000000"),
+        "legs up": bytes.fromhex("01050100000000"),
+        "legs down": bytes.fromhex("01060100000000"),
+        "legs STOP": bytes.fromhex("01040100000000"),
+    })
+    yield Case("easyctrl", "325", scenario("easyctrl:325"), rows, family_actions=_easyctrl_alarms)
+
+
+def _easyctrl_alarms(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    # Monday, Saturday and Sunday yield the frozen action mask 0x61.
+    alarm = AlarmRequest(
+        enabled=True, hour=7, minute=30, weekdays=(0, 5, 6),
+        wake_action="backrest", massage=True,
+        reference_time=datetime(2026, 12, 28, 7, 29, tzinfo=UTC),
+    )
+    yield "action:set_alarm", lambda: controller.configure_alarm(alarm)
+    yield "action:delete_alarm", lambda: controller.configure_alarm(replace(alarm, enabled=False))
+    yield "number:sleep_countdown=120", lambda: controller.set_sleep_minutes(120.0)
+    yield "switch:sleep_countdown=on", lambda: controller.sleep_timer(True)
 
 
 def cheers_z_series_cases() -> Iterator[Case]:
@@ -3292,13 +3356,36 @@ def best_mattress_power_cases() -> Iterator[Case]:
                    selected, keys | probes)
 
 
+def bobpowerbase_cases() -> Iterator[Case]:
+    """Drive each product's frozen commands through its entities and startup."""
+    rows = json.loads((FIXTURES / "bobpowerbase/commands_110.json").read_text())
+    for sid in sorted(scenario_ids("bobpowerbase:")):
+        _, product, transport = sid.split(":") if sid.count(":") == 2 else ("", "", "")
+        if not product or transport not in ("n1", "w1", "w2", "w3", "w4", "w5"):
+            continue
+        protocol = "P1" if transport == "n1" else "P2"
+        supported = {
+            key: bytes.fromhex(row["frame"])
+            for key, row in rows.items()
+            if key.startswith(protocol)
+            and "fallback" not in key
+            and "with-right-selected" not in key
+            and product in row.get("products", (product,))
+            and (not key.endswith("-1") or product.endswith("_sh"))
+        }
+        yield Case("bobpowerbase", f"{product}:{transport}", scenario(sid), supported,
+                   before=(bytes.fromhex("6e0e00037f"),))
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartoffice_cases,
     motosleep_cases,
     sleep_spa_cases,
     best_mattress_power_cases,
+    bobpowerbase_cases,
     ibedflex_cases,
     btvibro_cases,
+    rmcontrol_2141_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,
@@ -3383,6 +3470,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ergomotion_sync_cases,
     okin_coway_cases,
     adjustable_lumbar_cases,
+    easyctrl_cases,
 )
 
 
@@ -3403,7 +3491,7 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     if case.family == "cnzxa":
         # Remove only the changing sequence/checksum header, retaining option and body.
         sent = {packet[7:] for packet in sent}
-    if case.family == "relax_remote":
+    if case.family in {"easyctrl", "relax_remote"}:
         sent = {packet[1:] for packet in sent}  # The serial counts on.
     if case.family == "sleepyq":
         # An encrypted command goes out in two parts.

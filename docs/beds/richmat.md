@@ -120,7 +120,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Jerome's Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.jeromesadjustablebase) 1.0.4 | `com.richmat.jeromesadjustablebase` | [Jerome's Adjustable Base](#jeromes-adjustable-base) |
 | Partial | [Aminach Control](https://play.google.com/store/apps/details?id=com.richmat.aminachcontrol) 1.0.1 | `com.richmat.aminachcontrol` | [Aminach Control](#aminach-control) |
 | ✅ | [Jerome's power base](https://play.google.com/store/apps/details?id=com.richmat.jerome2) 1.0.9 | `com.richmat.jerome2` | [Jerome's power base](#jeromes-power-base) |
-| ✅ | [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.0.9 (10900) | `com.richmat.bobpowerbase` | [Power Bob Base](#power-bob-base) |
+| ✅ | [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.1.0 (11000) | `com.richmat.bobpowerbase` | [Power Bob Base](#power-bob-base) |
 | Partial | AxisDrive Bed Control 3.3.6 (8) | `com.hettich.hettich` | [AxisDrive Bed Control](#axisdrive-bed-control) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
 | ✅ | [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006) | `com.richmat.richmat` | [Richmat 4.2.0](#richmat-420) |
@@ -139,6 +139,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | LP Adjustable Base 2.0.0 (2) | `com.richmat.LP` | [Early Richmat remote apps](#early-richmat-remote-apps) |
 | ✅ | W.Silver Products 1.1.0 (20) | `com.richmat.w.silver` | [Early Richmat remote apps](#early-richmat-remote-apps) |
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
+| ✅ | RMControl 21.4.1 | `com.richmat.rmcontrol2` | [RMControl 21.4.1](#rmcontrol-2141) |
 | ✅ | RMControl 5 (5) | `com.richmat.rmcontrol` | [RMControl 5](#rmcontrol-5) |
 | ✅ | [DoctorSleep](https://play.google.com/store/apps/details?id=com.richmat.doctor_sleep) 1.3.5 (9) | `com.richmat.doctor_sleep` | [DoctorSleep](#doctorsleep) |
 | ✅ | RMBed 1.1.5 (9) | `com.richmat.rmbed` | [RMBed and RMSmart Bed](#rmbed-and-rmsmart-bed) |
@@ -2679,6 +2680,194 @@ RMControl sends the frames of the selected product's catalog, source-verified
 against RMControl 21.3.7 and hardware unverified. The service list is not a
 promise that every product supports those features; a rejected operation must not
 be worked around by choosing an unrelated product.
+
+### RMControl 21.4.1
+
+**App:** RMControl 21.4.1 (`com.richmat.rmcontrol2`)
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Choose **RMControl app** under Richmat, then select your exact product marked
+**RMControl 21.4.1**. The product choices with no version label continue to use
+the 21.3.7 route. **RMControl side** sets the side byte for framed controls.
+Nordic controls use a single byte.
+
+The connection needs a write-with-response characteristic and a notification
+characteristic from the six RMControl services. If several services are
+present, the app uses the first eligible characteristic for each role and the
+last recognized service to choose framed or Nordic commands. Home Assistant
+subscribes before sending Exit Limit. A new connection selects its own roles.
+
+#### Controls
+
+- T5RN's **Massage off** sends the command that fires after a five-second hold
+  in the phone app. The app's short press sends the same command as increasing
+  head massage intensity, which Home Assistant labels as an alternate button.
+- RNRN has head and foot movement, a light toggle and the light duration
+  choices shown below. The timer requires the bed to report light support.
+- ADRM supports a countdown wake action. MXRN supports weekly wake actions.
+  Both expose the shared clock and alarm actions. Timezone synchronization
+  sends epoch seconds and a whole-hour zone followed by the local calendar.
+- Holding movement starts on the first 100 ms tick. Releasing before that
+  tick sends nothing. A press that started sends STOP on its command side
+  and starting connection. A replacement connection does not receive the
+  previous connection's movement or STOP. A timed move measures its requested
+  duration from the first movement write. If STOP interrupts the move, the
+  acknowledged release satisfies the request on that connection and side.
+- Unlabelled motor travel and angle values appear in protocol diagnostics.
+  The app supplies no reliable mapping from those raw positions to bed axes.
+
+#### Protocol specifics
+
+Framed commands use `6E 01 opcode side checksum`. Extended records use
+`6E length 20 domain command operation data checksum`. The length counts
+the complete record. Both formats use the low byte of the sum of all
+preceding bytes. The receiver can fragment or combine records in a notification.
+
+<!-- generated:rmcontrol-2141-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Function | Framed (left) | Nordic |
+|---|---|---|
+| Exit Limit | `6E 02 01 00 71` | `00` |
+| Check clock | `6E 08 01 00 77` | `01` |
+| Check light | `6E 0A 00 00 78` | `01` |
+| STOP | `6E 01 6E 00 DD` | `6E` |
+
+| Product | Control | Gesture | Framed (left) or alarm operand | Nordic |
+|---|---|---|---|---|
+| A0RM | Head up | Hold | `6E 01 24 00 93` | `24` |
+| A0RM | Pillow up | Hold | `6E 01 3F 00 AE` | `3F` |
+| A0RM | Foot up | Hold | `6E 01 26 00 95` | `26` |
+| A0RM | Head down | Hold | `6E 01 25 00 94` | `25` |
+| A0RM | Pillow down | Hold | `6E 01 40 00 AF` | `40` |
+| A0RM | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| A0RM | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
+| A0RM | TV position | Tap | `6E 01 58 00 C7` | `58` |
+| A0RM | TV position | Long press | `6E 01 64 00 D3` | `64` |
+| A0RM | Anti-snore | Tap | `6E 01 46 00 B5` | `46` |
+| A0RM | Anti-snore | Long press | `6E 01 69 00 D8` | `69` |
+| A0RM | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| A0RM | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
+| A0RM | Massage head intensity up | Tap | `6E 01 4C 00 BB` | `4C` |
+| A0RM | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| A0RM | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
+| A0RM | Massage foot intensity up | Tap | `6E 01 4E 00 BD` | `4E` |
+| A0RM | Massage mode change | Tap | `6E 01 48 00 B7` | `48` |
+| A0RM | Memory position 2 | Tap | `6E 01 2F 00 9E` | `2F` |
+| A0RM | Memory position 2 | Long press | `6E 01 2C 00 9B` | `2C` |
+| A0RM | Massage mode all off | Tap | `6E 01 5E 00 CD` | `5E` |
+| A0RM | Memory position 3 | Tap | `6E 01 30 00 9F` | `30` |
+| A0RM | Memory position 3 | Long press | `6E 01 2D 00 9C` | `2D` |
+| ADRM | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| ADRM | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
+| ADRM | Pillow up | Hold | `6E 01 3F 00 AE` | `3F` |
+| ADRM | Anti-snore | Tap | `6E 01 46 00 B5` | `46` |
+| ADRM | Anti-snore | Long press | `6E 01 69 00 D8` | `69` |
+| ADRM | TV position | Tap | `6E 01 58 00 C7` | `58` |
+| ADRM | TV position | Long press | `6E 01 64 00 D3` | `64` |
+| ADRM | Pillow down | Hold | `6E 01 40 00 AF` | `40` |
+| ADRM | Lounge position | Tap | `6E 01 59 00 C8` | `59` |
+| ADRM | Lounge position | Long press | `6E 01 65 00 D4` | `65` |
+| ADRM | Head up | Hold | `6E 01 24 00 93` | `24` |
+| ADRM | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
+| ADRM | Foot up | Hold | `6E 01 26 00 95` | `26` |
+| ADRM | Head down | Hold | `6E 01 25 00 94` | `25` |
+| ADRM | Factory reset | Tap | `6E 01 62 00 D1` | `62` |
+| ADRM | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| ADRM | Massage head intensity up | Tap | `6E 01 4C 00 BB` | `4C` |
+| ADRM | Massage mode change | Tap | `6E 01 48 00 B7` | `48` |
+| ADRM | Massage foot intensity up | Tap | `6E 01 4E 00 BD` | `4E` |
+| ADRM | Massage head intensity down | Tap | `6E 01 4D 00 BC` | `4D` |
+| ADRM | Bed light | Tap | `6E 01 3C 00 AB` | `3C` |
+| ADRM | Massage foot intensity down | Tap | `6E 01 4F 00 BE` | `4F` |
+| ADRM | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| ADRM | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
+| ADRM | Memory position 2 | Tap | `6E 01 2F 00 9E` | `2F` |
+| ADRM | Memory position 2 | Long press | `6E 01 2C 00 9B` | `2C` |
+| ADRM | Memory position 3 | Tap | `6E 01 30 00 9F` | `30` |
+| ADRM | Memory position 3 | Long press | `6E 01 2D 00 9C` | `2D` |
+| ADRM | TV position | Wake action | `58` |  |
+| ADRM | Zero gravity | Wake action | `45` |  |
+| ADRM | Anti-snore | Wake action | `46` |  |
+| ADRM | Lounge position | Wake action | `59` |  |
+| ADRM | Massage head intensity up | Wake action | `4C` |  |
+| ADRM | Massage foot intensity up | Wake action | `4E` |  |
+| MXRN | Head up | Hold | `6E 01 24 00 93` | `24` |
+| MXRN | Foot up | Hold | `6E 01 26 00 95` | `26` |
+| MXRN | Lumbar up | Hold | `6E 01 3F 00 AE` | `3F` |
+| MXRN | Head down | Hold | `6E 01 25 00 94` | `25` |
+| MXRN | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| MXRN | Lumbar down | Hold | `6E 01 40 00 AF` | `40` |
+| MXRN | Airbag pillow on/off | Tap | `6E 01 CF 00 3E` | `CF` |
+| MXRN | Airbag back on/off | Tap | `6E 01 CC 00 3B` | `CC` |
+| MXRN | Airbag all on/off | Tap | `6E 01 CB 00 3A` | `CB` |
+| MXRN | Airbag foot on/off | Tap | `6E 01 CD 00 3C` | `CD` |
+| MXRN | Airbag lumbar on/off | Tap | `6E 01 CE 00 3D` | `CE` |
+| MXRN | Reading position | Tap | `6E 01 F2 00 61` | `F2` |
+| MXRN | Get-up assist position | Tap | `6E 01 3D 00 AC` | `3D` |
+| MXRN | Lounge position | Tap | `6E 01 59 00 C8` | `59` |
+| MXRN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| MXRN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| MXRN | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
+| MXRN | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
+| MXRN | TV position | Tap | `6E 01 58 00 C7` | `58` |
+| MXRN | Memory position 2 | Tap | `6E 01 2F 00 9E` | `2F` |
+| MXRN | Memory position 2 | Long press | `6E 01 2C 00 9B` | `2C` |
+| MXRN | Yoga position | Tap | `6E 01 6B 00 DA` | `6B` |
+| MXRN | Reading position | Wake action | `F2` |  |
+| MXRN | Zero gravity | Wake action | `45` |  |
+| MXRN | TV position | Wake action | `58` |  |
+| MXRN | Get-up assist position | Wake action | `3D` |  |
+| MXRN | Lounge position | Wake action | `59` |  |
+| MXRN | Motor reset | Wake action | `31` |  |
+| MXRN | Yoga position | Wake action | `6B` |  |
+| MXRN | Memory position 1 | Wake action | `2E` |  |
+| MXRN | Memory position 2 | Wake action | `2F` |  |
+| RNRN | Bed light | Tap | `6E 01 3C 00 AB` | `3C` |
+| RNRN | Head up | Hold | `6E 01 24 00 93` | `24` |
+| RNRN | Foot up | Hold | `6E 01 26 00 95` | `26` |
+| RNRN | Head down | Hold | `6E 01 25 00 94` | `25` |
+| RNRN | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| T5RN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| T5RN | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
+| T5RN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| T5RN | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
+| T5RN | Memory position 2 | Tap | `6E 01 2F 00 9E` | `2F` |
+| T5RN | Memory position 2 | Long press | `6E 01 2C 00 9B` | `2C` |
+| T5RN | Memory position 3 | Tap | `6E 01 30 00 9F` | `30` |
+| T5RN | Memory position 3 | Long press | `6E 01 2D 00 9C` | `2D` |
+| T5RN | Head up | Hold | `6E 01 24 00 93` | `24` |
+| T5RN | Foot up | Hold | `6E 01 26 00 95` | `26` |
+| T5RN | Head down | Hold | `6E 01 25 00 94` | `25` |
+| T5RN | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
+| T5RN | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| T5RN | Massage head intensity up | Tap | `6E 01 4C 00 BB` | `4C` |
+| T5RN | Massage mode all off | Tap | `6E 01 4C 00 BB` | `4C` |
+| T5RN | Massage mode all off | Long press | `6E 01 5E 00 CD` | `5E` |
+| T5RN | Massage head intensity down | Tap | `6E 01 4D 00 BC` | `4D` |
+| T5RN | Factory reset | Tap | `6E 01 22 00 91` | `22` |
+
+| Product | Light duration | Frame |
+|---|---|---|
+| ADRM | Always On | `6E 0B FF FF 77` |
+| ADRM | 5 min | `6E 0B 01 2C A6` |
+| ADRM | 10 min | `6E 0B 02 58 D3` |
+| ADRM | 15 min | `6E 0B 03 84 00` |
+| RNRN | Always On | `6E 0B FF FF 77` |
+| RNRN | 30 min | `6E 0B 07 08 88` |
+| RNRN | 1 hr | `6E 0B 0E 10 97` |
+| RNRN | 4 hr | `6E 0B 38 40 F1` |
+| RNRN | 8 hr | `6E 0B 70 80 69` |
+<!-- /generated -->
+
+#### Evidence
+
+The command and reply shapes come from the Android app. Automated checks
+exercise each supported product, including clock and alarm commands at two
+local times, movement lease expiration, STOP and reconnection.
 
 ### Richmat remote apps family
 
@@ -10993,7 +11182,7 @@ Physical validation is for owners and is not implied here.
 
 ### Power Bob Base
 
-**App:** [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.0.9 (10900), `com.richmat.bobpowerbase`
+**App:** [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.1.0 (11000), `com.richmat.bobpowerbase`
 
 **Status:** Not yet tested
 
@@ -11012,12 +11201,12 @@ No mandatory bond or PIN is implied by this app.
 <!-- generated:bobpowerbase -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| Product | Stored selector | Controls | Sides |
-|---|---|---|---|
-| Power Bob Elite | elite | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 |
-| Power Bob Elite SH | elite_sh | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 |
-| Power Bob Ultra | ultra | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 |
-| Power Bob Ultra SH | ultra_sh | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 |
+| Product | Stored selector | Controls | Sides | Light page |
+|---|---|---|---|---|
+| Power Bob Elite | elite | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 | Unavailable |
+| Power Bob Elite SH | elite_sh | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 | Unavailable |
+| Power Bob Ultra | ultra | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 | After capability reply |
+| Power Bob Ultra SH | ultra_sh | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 | After capability reply |
 
 | Installation | Stored layout |
 |---|---|
@@ -11067,13 +11256,14 @@ No mandatory bond or PIN is implied by this app.
 | deviceFunctionItemExitLimit | `6E 02 01 00 71` | `00` |
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` | `01` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` | `01` |
+| deviceFunctionItemCheckMusic | `6E 15 01 01 85` | `01` |
 
 | Helper / example | Characteristic write |
 |---|---|
 | STOP left | `6E 01 00 6E DD` |
 | STOP right | `6E 01 01 6E DE` |
-| Light off left | `6E 01 00 75 E4` |
-| Light off right | `6E 01 01 75 E5` |
+| Ultra light off (Nordic) | `75` |
+| Ultra light off (default left) | `6E 01 00 75 E4` |
 | Light timeout 0 min | `6E 0B FF FF 77` |
 | Light timeout 5 min | `6E 0B 01 2C A6` |
 | RGB red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
@@ -11084,7 +11274,7 @@ No mandatory bond or PIN is implied by this app.
 | Rule | Value |
 |---|---|
 | Scan (case-sensitive substring) | QRRM, COOL, MPE_, 209A, BED- |
-| Refresh / FIFO pacing | 100 ms |
+| Movement refresh / pending startup write interval | 100 ms |
 | Program threshold | 3000 ms |
 | Light timeout update delay | 200 ms |
 | Partial notification expiry | 0.5 s |
@@ -11092,11 +11282,14 @@ No mandatory bond or PIN is implied by this app.
 <!-- /generated -->
 
 Every product offers head/foot movement, reset, two custom memories, TV,
-zero gravity and anti-snore recall/programming; each preset's long press is its
-**Save** button. Ultra adds combined head/foot, lumbar, pillow and massage, and
-**Bluetooth music on/off** for the base's built-in speaker (a utility button,
-disabled until enabled). Elite retains its direct bed-light button.
-The normal light menu appears only after the connected bed reports it.
+zero gravity and anti-snore recall and programming. Use the card's **Save** button,
+[`press_confirmed`](../SERVICES.md#press_confirmed), or a fixed-duration preset
+hold of at least three seconds with `confirmed: true` to program a position.
+Ultra and Ultra SH add combined head/foot,
+lumbar, pillow, massage and **Bluetooth music on/off** for the base's built-in
+speaker. Elite and Elite SH have a bed-light button that follows the selected
+side. Ultra and Ultra SH get color, timer and Off after the connected bed reports
+light capability. Off uses the receiver's default left address.
 
 #### Timing
 
@@ -11104,23 +11297,21 @@ The generated table states the app intervals. Movement first refreshes after
 one tick. Finite HA movement budgets start after that nominal startup tick,
 with a fixed acceptance end anchored before waiting. New movement is accepted
 strictly before that end, without queued catch-up or per-tick grace. Renewable
-controls retain HA's absolute accepted hold lease. Cleanup begins at the finite
-end (or earlier on STOP/cancellation), retains the source FIFO spacing and can
-submit STOP after that end. The public action drains the submitted
-write and its captured-link STOP even if the caller is cancelled. The app's
-FIFO can leave older movement ahead of STOP; HA does not retain that backlog.
-One-shot reset/music/massage/light actions have no additional release. Presets recall
-once on a short press or save at the long-press threshold, suppressing recall.
+controls retain HA's absolute accepted hold lease. STOP uses the starting link
+and side as soon as any in-flight write completes. The public action drains both
+writes even if the caller cancels. Startup sends the first query immediately,
+then sends the pending queries and local calendar at the app's 100 ms interval
+when the wire is ready. Reset, speaker, massage and light buttons each send one
+labeled command. Preset recall and confirmed Save each write once.
 
 #### Notifications
 
-The status sensor exposes connection-scoped BED events, motor-index feedback,
-massage, lighting, alarm records and lock state as attributes. Motor indices
-and height-like values are retained without calibrated physical-axis claims.
-Diagnostic and anti-snore configuration event payloads retain raw fields.
-No setter is guessed from a receiver. Partial receive bytes expire and old
-callbacks cannot publish into a replacement session. The app's exact snore
-capability literal conflicts with its type-21 framing; no corrected frame is added.
+The status sensor exposes connection-scoped motor-index, massage, lighting,
+alarm, lock and speaker feedback. Motor indices and height-like values are
+diagnostic because the messages give no model-specific motor mapping.
+The extended snore event appears in diagnostics when both flags are set.
+Partial receive bytes expire after 500 ms. Zero-length records are rejected
+immediately, and old callbacks cannot publish into a replacement session.
 
 #### Services
 
@@ -11129,7 +11320,8 @@ light timeout and light off; [`sync_clock`](../SERVICES.md#sync_clock) sets the
 local clock. Alarm actions are `anti_snore`,
 `zero_gravity`, `tv`, `memory_1` and `memory_2`. Weekdays are Monday=0 through
 Sunday=6; an empty list means once, and `enabled` occupies the low repeat bit.
-New alarms use the first unused observed id from 1 through 7; this app allocation
+Set `confirmed: true` when deleting an alarm. New alarms use the first unused
+observed id from 1 through 7. This app allocation
 range does not show the controller's capacity. An explicit `alarm_id` avoids
 relying on an incomplete notification list. Light timeout accepts whole minutes
 from 0 through 15, supplied as seconds, with zero selecting the always-on sentinel.
@@ -11138,7 +11330,7 @@ operands are checked before control writes use the coordinator scheduler.
 
 #### Analysis provenance
 
-Based on Power Bob Base 1.0.9 (10900) (`com.richmat.bobpowerbase`).
+Based on Power Bob Base 1.1.0 (11000) (`com.richmat.bobpowerbase`), compared with 1.0.9 (10900).
 
 ### Majestic Home
 

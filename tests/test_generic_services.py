@@ -49,6 +49,7 @@ def target(
         "held_control_options": (),
         "held_control_options_require_live": False,
         "validate_hold_control": MagicMock(),
+        "hold_control_requires_confirmation": MagicMock(return_value=False),
         "hold_control": AsyncMock(),
         "supports_device_rename": False,
         "device_rename_needs_live_validation": False,
@@ -146,6 +147,7 @@ async def test_hold_control_admission_survives_stop_during_live_preflight(
         controller_button_specs=(),
         held_control_options=("back_up",),
         validate_hold_control=MagicMock(),
+        hold_control_requires_confirmation=MagicMock(return_value=False),
         hold_control=AsyncMock(),
         requires_disconnected_transport=False,
     )

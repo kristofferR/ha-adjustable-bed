@@ -14,7 +14,13 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import countdown_minutes
 from ...codec import richmat as codec
-from ...const import CONF_PRODUCT_TYPE, CONF_PROFILE_ID, CONF_PROTOCOL_VARIANT, DOMAIN
+from ...const import (
+    BED_TYPE_BOBPOWERBASE,
+    CONF_PRODUCT_TYPE,
+    CONF_PROFILE_ID,
+    CONF_PROTOCOL_VARIANT,
+    DOMAIN,
+)
 from ...entity_runtime import controller_side_scope
 from ...errors import invalid, rejected
 from ...import_executor import async_import_modules
@@ -34,6 +40,7 @@ from ..base import BedController
 from . import protocol as p
 
 if TYPE_CHECKING:
+    from ...coordinator import AdjustableBedCoordinator
     from .controller import GoodVibeController
 
 OPERATIONS = (
@@ -84,8 +91,6 @@ class Request:
     def validate(self, controller: GoodVibeController, *, reported: bool = True) -> None:
         if controller.catalog.bed is not None and self.operation not in BOB_OPERATIONS:
             raise ValueError("This action is not offered by Power Bob Base")
-        if controller.catalog.bed is not None and self.operation == "light_off":
-            controller._side()
         operations = BED_OPERATIONS if controller.catalog.key == "galaxy" else OPERATIONS
         if self.operation not in operations:
             raise ValueError("Unknown Good Vibe Sleep action")
@@ -296,9 +301,11 @@ class Request:
             else:
                 assert self.value is not None and controller.product is not None
                 code = p.massage_timer_code(controller.product.label, self.value)
-            return (
-                codec.function(code, 0 if controller.catalog.reply_gated_menus else controller._side(), single=controller._current_link().legacy),
+            default_side = controller.catalog.reply_gated_menus or (
+                op == "light_off" and controller.catalog.bed is not None
             )
+            side = 0 if default_side else controller._side()
+            return (codec.function(code, side, single=controller._current_link().legacy),)
         if op == "snore_switch":
             return (p.snore_switch(bool(self.enabled), build=controller.record),)
         if op in ("snore_count", "snore_time"):
@@ -383,10 +390,15 @@ BOB_SCHEMA = vol.Schema({
         CONF_DEVICE_ID, "operation", "action", "datetime", "alarm_id", "weekdays", "enabled",
         "seconds", "rgb_color", "side",
     )
-}).extend({vol.Required("operation"): _actions(BOB_OPERATIONS)})
+}).extend({
+    vol.Required("operation"): _actions(BOB_OPERATIONS),
+    vol.Optional("confirmed", default=False): cv.boolean,
+})
 
 
 async def handle_goodvibe(call: ServiceCall) -> None:
+    if call.service == "bobpowerbase" and call.data["operation"] == "delete" and not call.data["confirmed"]:
+        raise invalid("confirmation_required", action="delete the Power Bob Base alarm")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     # Freeze every physical ownership token before the first import or preflight.
@@ -476,10 +488,15 @@ async def handle_goodvibe(call: ServiceCall) -> None:
         check_admission()
         # Validate every offline product and operand before startup can write.
         for child in physical:
+            if child.bed_type != BED_TYPE_BOBPOWERBASE:
+                raise invalid("action_for_other_beds", beds="Power Bob Base beds")
+            owner = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
+            if child.capability_controller is None:
+                await owner.async_prime_offline_controller()
+                check_admission()
             controller = child.capability_controller
             if not isinstance(controller, GoodVibeController) or controller.catalog.key != "bobpowerbase":
                 raise invalid("action_for_other_beds", beds="Power Bob Base beds")
-            owner = child.inner if isinstance(child, SingleAddressSideCoordinator) else child
             if controller.product_key != sessions[owner][4][2]:
                 raise invalid("bed_changed")
             try:
@@ -518,11 +535,18 @@ async def handle_goodvibe(call: ServiceCall) -> None:
                 else:
                     await query()
 
+        delivered: set[AdjustableBedCoordinator] = set()
+
         async def execute_bob(target: GoodVibeController) -> None:
             check_admission()
+            # Every Bob settings operation addresses the receiver. Two logical
+            # sides of a split-head bed share both its settings and alarm slots.
+            owner = target._coordinator
+            if owner in delivered:
+                return
             await target.async_prepare_goodvibe_request(request, admitted=check_admission)
             plan = live_plan(target)
-            owner, link = target._coordinator, target._current_link()
+            link = target._current_link()
             generation = owner.connection_generation
 
             def dispatch() -> None:
@@ -532,6 +556,7 @@ async def handle_goodvibe(call: ServiceCall) -> None:
                 plan.validate(target)
 
             await target.async_execute_goodvibe_request(plan, dispatch=dispatch)
+            delivered.add(owner)
 
         await _execute_preflighted(
             targets, [], _family_command(GoodVibeController, execute_bob),

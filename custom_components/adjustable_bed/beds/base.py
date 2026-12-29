@@ -1805,6 +1805,10 @@ class BedController(GattWriter):
         """
         return None
 
+    def hold_control_requires_confirmation(self, control: str, duration_ms: int) -> bool:
+        """Whether holding this control for this long can overwrite a saved setting."""
+        return False
+
     @property
     def requires_linked_live_readiness(self) -> bool:
         """Require both physical GATT sessions ready before a linked command starts."""

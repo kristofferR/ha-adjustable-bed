@@ -83,7 +83,8 @@ def _checked(body: bytes) -> bytes:
 
 class RMControl:
     # One accepted frame, then the next refresh and cleanup see the lost link.
-    loss_deadline_ms = 200
+    loss_deadline_ms = 100
+    loss_write_count = 1
 
     def __init__(self, product: str, transport: str, side: int) -> None:
         self.product = product
@@ -355,6 +356,10 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type != "richmat":
         return _richmat_remote_apps.build(route)
     product = route.entry_data.get("rmcontrol_product")
+    if isinstance(product, str) and product.startswith("21.4.1:"):
+        from . import _rmcontrol_2141
+
+        return _rmcontrol_2141.build(route, product.removeprefix("21.4.1:"))
     side = route.entry_data.get("rmcontrol_side", "left")
     if product not in _HELD or side not in _SIDES:
         return None

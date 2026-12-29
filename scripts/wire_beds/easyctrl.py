@@ -1,8 +1,7 @@
-"""EasyCtrl V1.3 (19), com.ykd.newuieasyc, E-ORDERS/CONTROLS/ALARM/PARSE and A95-F1.
+"""EasyCtrl V1.3–1.4, com.ykd.newuieasyc, A95-F1 and A488 E-B325/E-LED-STATE.
 
-Model 324's initial LED state and the query reply on RX at write completion
-are synthetic, as are the two GATT property combinations and link drop.
-Only its documented LED consumer receives a notification.
+The initial LED state, the query reply on RX at write completion,
+the GATT property combinations and the link drop are synthetic.
 The model tracks command targets and timers, without inferring position,
 physical completion, a watchdog, or an alarm acknowledgement.
 """
@@ -33,7 +32,7 @@ _LAYOUTS = {
     "left_head right_head": (119, 311),
     "left_back_head left_legs right_back_head right_legs both_back_head both_legs": (121,),
     "left_back left_legs right_back right_legs": (312,),
-    "back legs": (324,),
+    "back legs": (324, 325),
     "seat_1 seat_2 seat_3 seat_4": (1091, 1102),
 }
 
@@ -50,11 +49,13 @@ _NO_MEMORY = _STORAGE | {119, 1102}
 _NO_ALARM = _STORAGE | {1077, 1091, 1102}
 _RGB = {100, 101, 103, 104, 106, 107, 109, 110, 112, 113, 121, 310, 324}
 _MASSAGE = {100, 103, 106, 109, 112, 115, 116, 117, 118, 121, 124, 310, 312}
-_STREAM = _RGB | {124, 312}
+_STREAM = _RGB | {124, 312, 325}
+_LIGHT_STATUS = {324, 325}
+_LIGHT = _RGB | {124, 325}
 _SHORT_LATCH = {102, 105, 108, 111, 114, 115, 116, 117, 118, 119, 220}
 _KEEP = _STREAM | {301, 302, 303, 311, 1077, 1091, 1102}
 _PRESET_CODES = {"anti_snore": 0x301, "tv": 0x302, "zero_g": 0x303}
-_THREE_PRESETS = set(range(100, 119)) | {121, 124, 220, 310, 312}
+_THREE_PRESETS = set(range(100, 119)) | {121, 124, 220, 310, 312, 325}
 _CONTROL_ERROR = "Choose a control, value and duration supported by this EasyCtrl model."
 _ALARM_REPEAT_ERROR = "Choose at least one repeat day for the EasyCtrl wake alarm."
 
@@ -110,6 +111,8 @@ class EasyCtrl(SynData):
 
     @property
     def slots(self) -> int:
+        if self.model == 325:
+            return 1
         return 0 if self.model in _NO_MEMORY else 3 if self.model in {312, 324} else 2
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -123,7 +126,7 @@ class EasyCtrl(SynData):
                 raise ValueError("Expected the EasyCtrl status role before the optional writer")
             self.subscribed += 1
         elif action == "disconnect":
-            self.lost_during_hold = self.model == 324 and self.held == 0x101
+            self.lost_during_hold = self.model in _LIGHT_STATUS and self.held == 0x101
             self.held, self.subscribed = None, 0
         elif action == "write" and uuid == TX and self.subscribed == len(self.notifications):
             self._write(data, now_ms, notify)
@@ -162,7 +165,7 @@ class EasyCtrl(SynData):
             raise ValueError("Expected the EasyCtrl timer action")
         if self.light_delay is not None and (pid, code) != (1, 0x50F):
             raise ValueError("Expected the EasyCtrl RGB save")
-        if self.model == 324 and (serial, pid, code, value) == (0, 2, 0x305, 0):
+        if self.model in _LIGHT_STATUS and (serial, pid, code, value) == (0, 2, 0x305, 0):
             notify(RX, b"\x00\x82\x05\x03" + bytes((self.light_on, 0, 0, 0)))
             return
         if self.model in _RGB and (serial, pid, code, value) == (0, 3, 0x1101, 10):
@@ -194,7 +197,7 @@ class EasyCtrl(SynData):
             return self.model in _STREAM
         if self.held is None:
             return 0 < len(self.release) < self.stop_count and self.cached_release
-        return self.model in _STREAM and (self.held != 0x111 or self.model == 324)
+        return self.model in _STREAM and (self.held != 0x111 or self.model in (324, 325))
 
     def _motor(self, code: int, now: int, *, cached: bool) -> None:
         if code in self.motion:
@@ -222,6 +225,9 @@ class EasyCtrl(SynData):
             return
         if len(self.release) == self.stop_count:
             self.release.clear()  # A separate explicit STOP after command cleanup.
+        if self.model == 325 and self.held is None and not self.release and code == 1:
+            # The graphic selection uses one uncached global STOP outside a press.
+            return
         if not self.release and self.held is None and code != 1:
             raise ValueError("Unexpected EasyCtrl axis STOP without a press")
         if self.release and now - self.release[-1] != 20:
@@ -242,7 +248,7 @@ class EasyCtrl(SynData):
         elif (
             code in {0x380, 0x390, 0x391}
             and value == 0
-            and (code == 0x380 and self.model in {124, 312, 324} or self.model == 312)
+            and (code == 0x380 and self.model in {124, 312, 324, 325} or self.model == 312)
         ):
             self.target = code
         elif not (
@@ -282,11 +288,14 @@ class EasyCtrl(SynData):
         return True
 
     def _light(self, code: int, value: int, now: int) -> bool:
-        if code == 0x501 and self.model in _RGB | {14, 124}:
-            if self.model == 14 and value != 0 or self.model == 124 and value != 0xFFFFFF80:
+        if code == 0x501 and self.model in _LIGHT | {14}:
+            if (
+                self.model == 14 and value != 0
+                or self.model in {124, 325} and value != 0xFFFFFF80
+            ):
                 return False
             self.light_on, self.color = True, value
-        elif code == 0x500 and self.model in _RGB | {124} and value == self.color:
+        elif code == 0x500 and self.model in _LIGHT and value == self.color:
             self.light_on = False
         elif code == 0x50F and self.model in _RGB and value == self.color:
             if (
@@ -308,9 +317,11 @@ class EasyCtrl(SynData):
             self.pending_schedule = (code, now, now + value * 1000)
         elif code in {0x411, 0x442}:
             pending = self.pending_schedule
-            if pending is None or pending[0] != code - 1 or now - pending[1] < 150:
+            delay = 200 if self.model == 325 and code == 0x411 else 150
+            if pending is None or pending[0] != code - 1 or now - pending[1] < delay:
                 raise ValueError("EasyCtrl action must follow its countdown")
-            if code == 0x411 and 0 < value >> 8 < 128 and value & 0xFF in {0, 1, 2, 4}:
+            min_mask = 0 if self.model == 325 else 1
+            if code == 0x411 and min_mask <= value >> 8 < 128 and value & 0xFF in {0, 1, 2, 4}:
                 self.wake = Schedule(pending[2], value)
             elif code == 0x442 and value == 3:
                 self.sleep = Schedule(pending[2], value)
@@ -336,6 +347,7 @@ class EasyCtrl(SynData):
         if (
             declared
             and self.model not in _NO_ALARM
+            and self.model != 325
             and (name, error, detail)
             == (
                 "alarm:never_repeat",
@@ -367,9 +379,9 @@ class EasyCtrl(SynData):
             return "The storage-bed screen has open, close and STOP, with no Flat preset."
         if name == "light_color" and self.model not in _RGB:
             return "This model has no RGB settings."
-        if name == "lights_on" and self.model not in _RGB | {14, 124}:
+        if name == "lights_on" and self.model not in _LIGHT | {14}:
             return "This model has no light control."
-        if name == "lights_off" and self.model not in _RGB | {124}:
+        if name == "lights_off" and self.model not in _LIGHT:
             return (
                 "Model 14 provides light on only."
                 if self.model == 14
@@ -420,13 +432,18 @@ def build(route: Route) -> Recipe | None:
             "alarm:massage": wire_calls.steps(disable, _alarm("none", True)),
             "alarm:quiet": wire_calls.steps(disable, _alarm("none", False)),
             "alarm:disable": disable,
-            "alarm:never_repeat": _alarm("none", False, weekdays=()),
+            ("alarm:without_weekdays" if model == 325 else "alarm:never_repeat"): _alarm(
+                "none", False, weekdays=()
+            ),
             "sleep:max_duration": wire_calls.steps(
                 wire_calls.set_value("number", "easyctrl_sleep_minutes", 120),
                 wire_calls.set_value("switch", "easyctrl_sleep", True),
                 wire_calls.set_value("switch", "easyctrl_sleep", False),
             ),
         }
+    if model == 325:
+        extra["motion:all_up"] = wire_calls.timed_move("all", True, 230)
+        extra["motion:long_flat"] = wire_calls.timed_move("all", False, 450)
     if model not in _STORAGE:
         extra["flat:explicit_stop"] = wire_calls.steps(
             wire_calls.method("preset_flat"), wire_calls.method("stop_all")
@@ -455,5 +472,5 @@ def build(route: Route) -> Recipe | None:
         renew=(1200, 800),
         loss_after_ms=155 if drop_hold else None,
         extra=extra,
-        observe_after_notify=("status",) if model == 324 else (),
+        observe_after_notify=("status",) if model in _LIGHT_STATUS else (),
     )

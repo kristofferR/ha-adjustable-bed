@@ -3,6 +3,7 @@
 Sources: Floyd Home 1.0.7 (accepted report-sol-001, E5/E6/E9/E16), Rize
 Beds 1.4.2 (E-SESSION/E-MOVE/E-POWER and repair001), ComfyDS 1.0.0
 (E04/E06–09/E15–17) and KomfyD 1.0.9 (E06/E07/E10–12/E18–19).
+KomfyD 1.1.0 confirms the same bed controls (WIRE, KEYS, MEM, LOCK, RX).
 The legacy Rize 1.3 Seat routes use docs/beds/kaidi.md and the frozen
 Seat vectors. ISleep 1.6.3 revision 002 corroborates the mesh envelope
 and distinguishes Flat from an axis release. Legacy hardware is unverified.
@@ -256,13 +257,13 @@ class Kaidi:
                 return
         if 41 <= code <= 44:
             # A 37..60 reply cancels the recall callback. Drop one response
-            # on the split ComfyDS route to exercise its one-second repeat.
+            # when requested to exercise the one-second repeat.
             if code == 41 and self.delay_first_recall and self.pending_recall is None:
                 self.pending_recall = now_ms
                 return
             if self.pending_recall is not None:
                 if code != 41 or now_ms - self.pending_recall < 1000:
-                    raise ValueError("ComfyDS recall retried a different slot or before one second")
+                    raise ValueError("Comfy recall retried a different slot or before one second")
                 self.pending_recall = None
                 self.delay_first_recall = False
             self._status(code, 0, notify)

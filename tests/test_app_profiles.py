@@ -29,6 +29,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_RICHMAT,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -46,6 +47,8 @@ from custom_components.adjustable_bed.const import (
     CONF_PAIRLINK_ROLE,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
+    CONF_RMCONTROL_PRODUCT,
+    CONF_RMCONTROL_SIDE,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
     KEESON_VARIANT_AMERICANSTAR,
@@ -64,7 +67,37 @@ from custom_components.adjustable_bed.detection import (
     get_bed_type_options,
     resolve_bed_type_choice,
 )
-from tests.form_helpers import finish_new_bed, start_new_bed
+from tests.form_helpers import finish_new_bed, form_fields, options_of, start_new_bed
+
+
+async def test_rmcontrol_2141_setup_keeps_the_selected_dialect(
+    hass: HomeAssistant,
+    mock_bluetooth_service_info,
+) -> None:
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._discovery_info = mock_bluetooth_service_info
+    flow._disambiguated_bed_type = BED_TYPE_RICHMAT
+    flow._finish_with_verify = AsyncMock()
+    assert (await flow.async_step_bluetooth_confirm())["step_id"] == "richmat_family"
+    form = await flow.async_step_richmat_family({"choice": "rmcontrol"})
+    selector = next(
+        field
+        for key, field in form_fields(form["data_schema"]).items()
+        if key == CONF_RMCONTROL_PRODUCT
+    )
+    products = options_of(selector)
+    assert "21.4.1:T5RN" in products and "A0RM" in products
+    assert "21.4.1:QRRN" not in products and "21.4.1:SARN" not in products
+    assert "21.4.1:FWRM" not in products and "21.4.1:WFRM" not in products
+    result = await flow.async_step_profile_questions(
+        {CONF_RMCONTROL_PRODUCT: "21.4.1:T5RN", CONF_RMCONTROL_SIDE: "both"}
+    )
+    await finish_new_bed(flow, result)
+    flow._finish_with_verify.assert_awaited_once()
+    data = flow._finish_with_verify.await_args.args[0]
+    assert data[CONF_RMCONTROL_PRODUCT] == "21.4.1:T5RN"
+    assert data[CONF_RMCONTROL_SIDE] == "both"
 
 
 def test_profiles_that_always_show_massage_hide_the_generic_choice() -> None:

@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.profiles.comfy import (
     validate_comfy_profile,
     wire_target,
 )
+from tests.error_helpers import raises_key
 from tests.test_comfy_vectors import VECTORS
 from tests.test_isleep import make_controller as make_isleep
 from tests.test_isleep import notify, packets
@@ -192,7 +193,8 @@ async def test_disconnected_gesture_never_releases_into_new_session():
         co.cancel_command.set()
 
     client.write_gatt_char.side_effect = disconnect
-    await c.move_back_up()
+    with raises_key("bed_lost_during_movement"):
+        await c.move_back_up()
     assert [p[11] for p in packets(client)] == [1]
 
 
@@ -214,11 +216,12 @@ async def test_recall_uses_live_future_addresses_but_stops_on_session_loss():
     async def change(*_args, **_kwargs):
         if client.write_gatt_char.call_count == 1:
             c._own, c._target = 8, -(2**31)
-        else:
+        elif client.write_gatt_char.call_count == 2:
             c.on_disconnect()
 
     client.write_gatt_char.side_effect = change
-    await c.preset_memory(1)
+    with raises_key("bed_not_connected"):
+        await c.preset_memory(1)
     assert packets(client) == [
         codec.control(0x12345678, 0x11223344, 41),
         codec.control(-(2**31), 8, 41),

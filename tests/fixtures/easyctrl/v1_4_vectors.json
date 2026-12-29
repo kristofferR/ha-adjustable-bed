@@ -1,0 +1,375 @@
+{
+  "transmit": [
+    {
+      "action": "325 memory recall",
+      "inputs": {
+        "kind": "control",
+        "command": 785,
+        "parameter": 0
+      },
+      "expected_bytes": "0201110300000000"
+    },
+    {
+      "action": "325 confirmed memory save",
+      "inputs": {
+        "kind": "control",
+        "command": 784,
+        "parameter": 0
+      },
+      "expected_bytes": "0201100300000000"
+    },
+    {
+      "action": "325 anti-snore",
+      "inputs": {
+        "kind": "control",
+        "command": 769,
+        "parameter": 0
+      },
+      "expected_bytes": "0201010300000000"
+    },
+    {
+      "action": "325 TV",
+      "inputs": {
+        "kind": "control",
+        "command": 770,
+        "parameter": 0
+      },
+      "expected_bytes": "0201020300000000"
+    },
+    {
+      "action": "325 zero gravity",
+      "inputs": {
+        "kind": "control",
+        "command": 771,
+        "parameter": 0
+      },
+      "expected_bytes": "0201030300000000"
+    },
+    {
+      "action": "325 automatic sleep",
+      "inputs": {
+        "kind": "control",
+        "command": 896,
+        "parameter": 0
+      },
+      "expected_bytes": "0201800300000000"
+    },
+    {
+      "action": "325 delete wake countdown",
+      "inputs": {
+        "kind": "control",
+        "command": 1042,
+        "parameter": 0
+      },
+      "expected_bytes": "0201120400000000"
+    },
+    {
+      "action": "325 delete sleep countdown",
+      "inputs": {
+        "kind": "control",
+        "command": 1091,
+        "parameter": 0
+      },
+      "expected_bytes": "0201430400000000"
+    },
+    {
+      "action": "LED state",
+      "inputs": {
+        "kind": "query",
+        "command": 773,
+        "parameter": 0
+      },
+      "expected_bytes": "0002050300000000"
+    },
+    {
+      "action": "LED on with default dp",
+      "inputs": {
+        "kind": "control",
+        "command": 1281,
+        "parameter": -128
+      },
+      "expected_bytes": "0201010580ffffff"
+    },
+    {
+      "action": "LED off with default dp",
+      "inputs": {
+        "kind": "control",
+        "command": 1280,
+        "parameter": -128
+      },
+      "expected_bytes": "0201000580ffffff"
+    },
+    {
+      "action": "Wake countdown at 60 seconds",
+      "inputs": {
+        "kind": "control",
+        "command": 1040,
+        "parameter": 60
+      },
+      "expected_bytes": "020110043c000000"
+    },
+    {
+      "action": "Wake mode 4, weekday mask 0x61",
+      "inputs": {
+        "kind": "control",
+        "command": 1041,
+        "parameter": 24836
+      },
+      "expected_bytes": "0201110404610000"
+    },
+    {
+      "action": "Sleep countdown at 120 minutes",
+      "inputs": {
+        "kind": "control",
+        "command": 1089,
+        "parameter": 7200
+      },
+      "expected_bytes": "02014104201c0000"
+    },
+    {
+      "action": "Sleep action",
+      "inputs": {
+        "kind": "control",
+        "command": 1090,
+        "parameter": 3
+      },
+      "expected_bytes": "0201420403000000"
+    },
+    {
+      "action": "Held repeat at existing serial",
+      "inputs": {
+        "kind": "held",
+        "command": 257,
+        "parameter": 0,
+        "counter": 255,
+        "previous_held_command": 257
+      },
+      "expected_bytes": "ff01010100000000"
+    },
+    {
+      "action": "Next held opcode wraps serial",
+      "inputs": {
+        "kind": "held",
+        "command": 261,
+        "parameter": 0,
+        "counter": 255,
+        "previous_held_command": 257
+      },
+      "expected_bytes": "0001050100000000"
+    },
+    {
+      "action": "Existing settings PID with signed RGB parameter",
+      "inputs": {
+        "kind": "settings",
+        "command": 4353,
+        "parameter": -128
+      },
+      "expected_bytes": "0003011180ffffff"
+    }
+  ],
+  "receive": [
+    {
+      "payload": "a58205030100",
+      "expected": [
+        "led_status_1",
+        1
+      ]
+    },
+    {
+      "payload": "b28225030000",
+      "expected": [
+        "led_status_2",
+        0
+      ]
+    },
+    {
+      "payload": "a582060380563412",
+      "expected": [
+        "led_status_RGBA_1",
+        "80563412"
+      ]
+    },
+    {
+      "payload": "a58206038056",
+      "expected": null
+    },
+    {
+      "payload": "a58237030100",
+      "expected": [
+        "child_lock_status_1",
+        1
+      ]
+    },
+    {
+      "payload": "558238030000",
+      "expected": [
+        "child_lock_status_2",
+        0
+      ]
+    },
+    {
+      "payload": "a58209030200",
+      "expected": [
+        "airbag_massage_status_1",
+        2
+      ]
+    },
+    {
+      "payload": "558229030300",
+      "expected": [
+        "airbag_massage_status_2",
+        3
+      ]
+    },
+    {
+      "payload": "a58201030200",
+      "expected": [
+        "heat_status_1",
+        2
+      ]
+    },
+    {
+      "payload": "a5822103ffff",
+      "expected": [
+        "heat_status_2",
+        65535
+      ]
+    },
+    {
+      "payload": "a5823703",
+      "expected": null
+    },
+    {
+      "payload": "a58237",
+      "expected": null
+    },
+    {
+      "payload": "a50237030100",
+      "expected": null
+    },
+    {
+      "payload": "a582ffff0000",
+      "expected": null
+    }
+  ],
+  "timing": {
+    "325-fast-release": [
+      [
+        0,
+        "0201110100000000"
+      ],
+      [
+        120,
+        "0301030000000000"
+      ],
+      [
+        170,
+        "0301030000000000"
+      ],
+      [
+        220,
+        "0301030000000000"
+      ]
+    ],
+    "325-threshold-still-keep": [
+      [
+        0,
+        "0201110100000000"
+      ],
+      [
+        100,
+        "0201110100000000"
+      ],
+      [
+        200,
+        "0201110100000000"
+      ],
+      [
+        300,
+        "0201110100000000"
+      ],
+      [
+        450,
+        "0301030000000000"
+      ],
+      [
+        500,
+        "0301030000000000"
+      ],
+      [
+        550,
+        "0301030000000000"
+      ]
+    ],
+    "325-long-release": [
+      [
+        0,
+        "0201110100000000"
+      ],
+      [
+        100,
+        "0201110100000000"
+      ],
+      [
+        200,
+        "0201110100000000"
+      ],
+      [
+        300,
+        "0201110100000000"
+      ],
+      [
+        400,
+        "0201110100000000"
+      ],
+      [
+        450,
+        "0301010000000000"
+      ],
+      [
+        470,
+        "0301010000000000"
+      ],
+      [
+        490,
+        "0301010000000000"
+      ]
+    ],
+    "14-explicit-stop-only": [
+      [
+        20,
+        "0201010000000000"
+      ]
+    ],
+    "16-explicit-stop-only": [
+      [
+        20,
+        "0201010000000000"
+      ]
+    ],
+    "123-explicit-stop-only": [
+      [
+        20,
+        "0201010000000000"
+      ]
+    ],
+    "325-all-up-global-stop": [
+      [
+        0,
+        "0201100100000000"
+      ],
+      [
+        30,
+        "0301010000000000"
+      ],
+      [
+        50,
+        "0301010000000000"
+      ],
+      [
+        70,
+        "0301010000000000"
+      ]
+    ]
+  }
+}

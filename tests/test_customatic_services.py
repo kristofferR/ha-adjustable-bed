@@ -46,6 +46,7 @@ def target(profile=BED_TYPE_CUSTOMATIC_REMEDY):
             for selection in MOTOR_SELECTIONS
         ),
         validate_hold_control=MagicMock(),
+        hold_control_requires_confirmation=MagicMock(return_value=False),
         hold_control=AsyncMock(),
         client=SimpleNamespace(is_connected=True),
         requires_disconnected_transport=False,

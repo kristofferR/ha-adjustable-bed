@@ -62,7 +62,7 @@ CASES = [
         'bobpowerbase:elite:n1',
         {},
         [
-            [93, '6e400002-b5a3-f393-e0a9-e50e24dcca9e', False, '6e200d080301380102030405ee', 1, 0],
+            [0, '6e400002-b5a3-f393-e0a9-e50e24dcca9e', False, '6e200d080301380102030405ee', 1, 0],
         ],
         id='bobpowerbase:elite:n1',
     ),

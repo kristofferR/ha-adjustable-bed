@@ -6,6 +6,7 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -20,9 +21,53 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from custom_components.adjustable_bed.services import async_register_services
+from tests.error_helpers import raises_key
 from tests.test_comfy import no_real_timers  # noqa: F401
 from tests.test_coordinator_sleepys_elite import _FakeGattClient, _ready_command_lane
 from tests.test_lost_release import connected_bed, motor, on_write, runs
+
+
+@pytest.mark.parametrize("app", ("komfyd", "comfyds"))
+@pytest.mark.parametrize("drop_at", ("release_acknowledged", "release_failed", "movement"))
+async def test_disconnect_records_only_the_acknowledged_release(app, drop_at):
+    async with connected_bed(app) as (controller, client, scheduler):
+        write = client.write_gatt_char
+        generation = controller._coordinator.connection_generation
+        frames = []
+
+        async def write_then_drop(uuid, data, *, response):
+            opcode = data[11]
+            frames.append(opcode)
+            if opcode == 3 and drop_at == "release_failed":
+                client.is_connected = False
+                controller.on_disconnect()
+                raise BleakError("release lost before acknowledgement")
+            await write(uuid, data, response=response)
+            if opcode == (1 if drop_at == "movement" else 3):
+                client.is_connected = False
+                controller.on_disconnect()
+
+        client.write_gatt_char = write_then_drop
+        movement = motor(None, lambda ctrl: ctrl.move_back_up())
+        handle = await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+        if drop_at == "movement":
+            with raises_key("bed_lost_during_movement"):
+                await handle.future
+            assert frames == [1]
+        elif drop_at == "release_failed":
+            with pytest.raises(BleakError, match="release lost before acknowledgement"):
+                await handle.future
+            assert frames == [1, 3]
+        else:
+            await handle.future
+            assert frames == [1, 3]
+            assert handle.context.cleanup_stop_matches(generation, controller.stop_session_token)
+            assert not handle.context.cleanup_stop_matches(
+                generation + 1, controller.stop_session_token
+            )
+        assert handle.context.cleanup_stop_sent == (drop_at == "release_acknowledged")
+        assert controller._last_release is None
+        assert controller._next_write_at == 0
 
 
 @pytest.mark.parametrize("app", ("komfyd", "comfyds"))

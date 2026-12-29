@@ -41,7 +41,7 @@ class RichmatAction:
     getter: str
     occurrence: int
     action: str
-    action_index: int
+    action_index: int | None
     short_opcode: int
     long_opcode: int
     nordic_short_opcode: int

@@ -1,4 +1,4 @@
-"""EasyCtrl V1.3 (19), frozen A95 vectors and route-level replay assertions."""
+"""EasyCtrl V1.3–1.4, frozen vectors and route-level replay assertions."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -224,21 +224,22 @@ def _check_leases(model: int, commands: dict, writes: _Writes, latency: int) -> 
         else:
             assert len(moves) == row["before_release"] == 1
         burst = (0,) if model in {14, 16, 123} else (0, 20, 40)
+        explicit = (0,) if model == 325 else burst
         cleanup = list(burst)
         expected = [stop] * len(burst)
         if end == "stop":
-            cleanup.extend(burst[-1] + latency + offset for offset in burst)
-            expected.extend([ALL_STOP] * len(burst))
+            cleanup.extend(burst[-1] + latency + offset for offset in explicit)
+            expected.extend([ALL_STOP] * len(explicit))
         assert [op.at_ms - moves[0].at_ms for op in release] == [
             release_at + delay for delay in cleanup
         ]
         assert [_body(op) for op in release] == expected
-        cached = row["call"]["mode"] == "stream" and (tap != ALL_DOWN or model == 324)
+        cached = row["call"]["mode"] == "stream" and (tap != ALL_DOWN or model in {324, 325})
         serial = moves[0].payload[0]
         expected_serials = [serial + 1 if cached else serial + 1 + i for i in range(len(burst))]
         if end == "stop":
             last = expected_serials[-1]
-            expected_serials.extend(last + 1 + i for i in range(len(burst)))
+            expected_serials.extend(last + 1 + i for i in range(len(explicit)))
         assert [op.payload[0] for op in release] == [n % 256 for n in expected_serials]
 
 
@@ -275,20 +276,25 @@ def _check_alarm(model: int, commands: dict, writes: _Writes, latency: int, inst
             f"011004{countdown}",
             f"011104{mode}{mask}0000",
         )
-        assert action.at_ms - armed.at_ms == 150 + latency
+        assert action.at_ms - armed.at_ms == (200 if model == 325 else 150) + latency
     assert [_body(op) for op in writes["alarm:disable"]] == ["01120400000000"]
     assert [_body(op) for op in writes["sleep:max_duration"]] == [
         "014104201c0000",
         "01420403000000",
         "01430400000000",
     ]
-    assert not writes["alarm:never_repeat"] and commands["alarm:never_repeat"]["intended"]
+    if model == 325:
+        armed, action = writes["alarm:without_weekdays"]
+        assert (_body(armed), _body(action)) == (f"011004{countdown}", "01110400000000")
+        assert action.at_ms - armed.at_ms == 200 + latency
+    else:
+        assert not writes["alarm:never_repeat"] and commands["alarm:never_repeat"]["intended"]
 
 
 @pytest.mark.parametrize("instant", [0, 1])
 def test_all_routes_pin_gatt_renewable_release_and_enabled_local_alarms(instant: int) -> None:
     snapshot = wire_store.load(family=FAMILY)
-    assert len(snapshot["scenarios"]) == 39
+    assert len(snapshot["scenarios"]) == 40
     latency = snapshot["capture"]["write_ms"]
     alarms = 0
     for sid, case in snapshot["scenarios"].items():
@@ -307,16 +313,16 @@ def test_all_routes_pin_gatt_renewable_release_and_enabled_local_alarms(instant:
             subscriptions.append((TX, "notify"))
         assert [
             (op.characteristic, op.kind) for op in timeline.operations if isinstance(op.kind, str)
-        ] == subscriptions * (2 if sid == "easyctrl:324" else 1)
+        ] == subscriptions * (2 if sid in {"easyctrl:324", "easyctrl:325"} else 1)
         for op in timeline.operations:
             if not isinstance(op.kind, str):
                 assert op.characteristic == TX and op.kind is False and len(op.payload) == 8
                 writes[op.command].append(op)
-        if model == 324:
+        if model in {324, 325}:
             assert [(op.at_ms, op.payload.hex()) for op in writes["connect"]] == [
                 (200, "0002050300000000")
             ]
-            initial = sid == "easyctrl:324"
+            initial = sid in {"easyctrl:324", "easyctrl:325"}
             assert timeline.device[0] == [
                 207,
                 len(subscriptions) + 1,
@@ -346,7 +352,7 @@ def test_all_routes_pin_gatt_renewable_release_and_enabled_local_alarms(instant:
             assert info["time_controls"] == ["alarm"]
             _check_alarm(model, commands, writes, latency, instant)
             alarms += 1
-    assert alarms == 33
+    assert alarms == 34
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -398,9 +404,10 @@ def test_named_split_axes_and_controls_use_their_reported_opcodes(instant: int) 
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-def test_loss_preserves_control_serial_and_requeries_the_light(instant: int) -> None:
+@pytest.mark.parametrize("model", [324, 325])
+def test_loss_preserves_control_serial_and_requeries_the_light(instant: int, model: int) -> None:
     snapshot = wire_store.load(family=FAMILY)
-    case = snapshot["scenarios"]["easyctrl:324"]
+    case = snapshot["scenarios"][f"easyctrl:{model}"]
     info = case["info"]
     rows = dict(
         wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {})
@@ -412,7 +419,8 @@ def test_loss_preserves_control_serial_and_requeries_the_light(instant: int) -> 
     assert fault["intended"]
     writes = [op for op in stream.operations if op.at_ms >= start - 7]
     off, press, refresh, status, writer, query, on = writes
-    assert _body(off) == "01000578563412"
+    color = "78563412" if model == 324 else "80ffffff"
+    assert _body(off) == f"010005{color}"
     assert (press.at_ms, refresh.at_ms) == (start, start + 100)
     assert press.payload == refresh.payload and _body(press) == "01010100000000"
     assert [op.payload[0] for op in (press, on)] == [off.payload[0] + 1, off.payload[0] + 2]
@@ -431,7 +439,7 @@ def test_loss_preserves_control_serial_and_requeries_the_light(instant: int) -> 
     ]
     assert [start + 407, 3, "diagnostic", "status", {"led_status_1": 0}] in stream.published
     assert [start + 407, 3, "state", "under_bed_lights_on", False] in stream.published
-    assert _body(on) == "01010578563412"
+    assert _body(on) == f"010105{color}"
     assert [start + 414, 3, "state", "under_bed_lights_on", True] in stream.published
 
 
