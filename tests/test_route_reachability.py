@@ -1252,6 +1252,7 @@ def ergomotion_sync_cases() -> Iterator[Case]:
     )
     for remote, route in vectors["profiles"].items():
         suffix = ":cached_dock" if remote == "P2-A" else ""
+        route_id = "ergomotion_sync" if remote == "P1-A" else f"ergomotion_sync:{route['variant']}{suffix}"
         dock = route["name"] == "Ergo_dock"
         drives = dict(vectors["frames"][remote])
         if remote == "P3-S2":
@@ -1262,7 +1263,7 @@ def ergomotion_sync_cases() -> Iterator[Case]:
             "ergomotion_sync",
             remote,
             scenario(
-                f"ergomotion_sync:{route['variant']}{suffix}",
+                route_id,
                 startup=["async_discover_capabilities", "start_notify", "async_refresh_diagnostics"],
             ),
             {name: bytes.fromhex(value) for name, value in drives.items()},
