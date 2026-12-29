@@ -53,7 +53,7 @@ class Bed:
         self.motors = motors
         self.lace = app == "lace_smart_bed"
         self.report_limits = iter(report_limits)
-        self.split_next_reply = False
+        self.report_tail: bytes | None = None
         self.axes = MOTORS | (LUMBAR if motors == 3 else {})
         self.position = {"head": 25, "legs": 25, "lumbar": 25}
         self.light = False
@@ -83,13 +83,16 @@ class Bed:
         if feedback is not None:
             frame = reply(group, feedback)
             if group == 0x23 and (limit := next(self.report_limits, None)) is not None:
+                self.report_tail = frame[limit : limit + 1]
                 frame = frame[:limit]
-                self.split_next_reply = True
-            elif self.split_next_reply:
+            elif self.report_tail is not None:
+                if group == 1:
+                    # One more history byte was in flight when the key was sent.
+                    notify(NOTIFY, self.report_tail)
+                self.report_tail = None
                 # A key echo or status can start with a lone preamble byte.
                 notify(NOTIFY, frame[:1])
                 frame = frame[1:]
-                self.split_next_reply = False
             notify(NOTIFY, frame)
         return b""
 

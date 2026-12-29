@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from datetime import time
 from types import SimpleNamespace
@@ -32,6 +33,7 @@ from custom_components.adjustable_bed.beds.medeli_lace.controller import (
     SNORE_TOTAL,
 )
 from custom_components.adjustable_bed.beds.medeli_lace.link import probe_layout, resolve_roles
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
 from custom_components.adjustable_bed.codec.medeli_lace import Group, key
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -427,9 +429,11 @@ async def test_setup_reserves_proxy_until_disconnect_confirmed(
     assert result["data"][const.CONF_MOTOR_COUNT] == motors
 
 
-async def test_reconfigure_retries_proxy_teardown_before_reserving_transport(
+@pytest.mark.parametrize("proxy", [False, True])
+async def test_reconfigure_retries_teardown_before_reserving_transport(
     hass,
     enable_custom_integrations,
+    proxy,
 ):
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -439,13 +443,25 @@ async def test_reconfigure_retries_proxy_teardown_before_reserving_transport(
         data={CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: MEDELI_TYPE, const.CONF_MOTOR_COUNT: 2},
     )
     entry.add_to_hass(hass)
-    disconnect = AsyncMock(side_effect=APIConnectionError("No disconnect reply"))
-    first, second = ProxyLink(LACE_TYPE, 3, disconnect), ProxyLink(LACE_TYPE, 3, AsyncMock())
-    connector = AsyncMock(side_effect=[first, second])
+    lock = async_get_connect_lock(hass, ADDRESS)
+    if proxy:
+        release = None
+        disconnect = AsyncMock(side_effect=APIConnectionError("No disconnect reply"))
+        first, second = ProxyLink(LACE_TYPE, 3, disconnect), ProxyLink(LACE_TYPE, 3, AsyncMock())
+        connector = AsyncMock(side_effect=[first, second])
+    else:
+        # An abandoned flow left this client with the address lock. This
+        # flow's operation guard has no client of its own to release.
+        first, second = Link(LACE_TYPE, 3), Link(LACE_TYPE, 3)
+        release = first.disconnect
+        disconnect = AsyncMock(side_effect=BleakError("Still connected"))
+        first.disconnect = disconnect
+        lock.retain_setup_client(first)
+        connector = AsyncMock(return_value=second)
     flows = hass.config_entries.flow
 
     with (
-        _patch_gate("esphome-proxy", -55, TransportClass.PROXY),
+        _patch_gate("esphome-proxy", -55, TransportClass.PROXY) if proxy else _patch_gate("hci0", -55),
         patch("bleak_retry_connector.establish_connection", connector),
         patch(
             "custom_components.adjustable_bed.config_flow.discover_services",
@@ -459,14 +475,18 @@ async def test_reconfigure_retries_proxy_teardown_before_reserving_transport(
         )
         assert result["step_id"] == "migration_check_failed"
         assert entry.data[const.CONF_BED_TYPE] == MEDELI_TYPE
-        assert not first.is_connected
-        assert async_get_connect_lock(hass, ADDRESS).proxy_disconnect_pending
-
-        disconnect.side_effect = None
+        if proxy:
+            assert not first.is_connected and lock.proxy_disconnect_pending
+        else:
+            connector.assert_not_awaited()
+            disconnect.assert_awaited_once()
+            assert lock.retained_setup_client is first
+        disconnect.side_effect = release
         result = await _advance_progress(
             hass, await flows.async_configure(flow, {"action": "retry"})
         )
         assert result["step_id"] == "migration_confirm"
+        assert lock.retained_setup_client is None and not lock.proxy_disconnect_pending
         assert entry.data[const.CONF_MOTOR_COUNT] == 2
         result = await flows.async_configure(flow, {"action": "apply"})
     assert result["reason"] == "migration_applied"
@@ -1114,19 +1134,23 @@ async def test_bed_feedback_continues_between_reports(hass, receiver, monkeypatc
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("cut", [6, 17, 23])
-async def test_light_echo_after_interrupted_report(hass, receiver, monkeypatch, cut):
+@pytest.mark.parametrize(("cut", "extra"), [(6, 0), (17, 0), (23, 0), (17, 1), (17, 6), (0, 18)])
+async def test_light_echo_after_interrupted_report(hass, receiver, monkeypatch, cut, extra):
     """A new key reply can arrive before the history transfer times out."""
     monkeypatch.setattr(app, "REPORT_START", 0.001)
     monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.02)
     entry, runtime, link = await setup(hass, MEDELI_TYPE, 2, receiver)
     publish = link.publish
+    continuation = b""
 
     def interrupt_history(uuid, frame):
+        nonlocal continuation
         if frame[8:10] == b"\x00\x23":
-            publish(uuid, frame[:cut])
+            if cut:
+                publish(uuid, frame[:cut])
+            continuation = frame[cut : cut + extra]
         elif frame[8:10] == b"\x00\x01":
-            publish(uuid, frame[:1])
+            publish(uuid, continuation + frame[:1])
             publish(uuid, frame[1:])
         else:
             publish(uuid, frame)
@@ -1138,6 +1162,36 @@ async def test_light_echo_after_interrupted_report(hass, receiver, monkeypatch, 
     assert runtime.controller_state.get(SNORE_TOTAL) is None
     assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == "on"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("route", [MEDELI_TYPE, LACE_TYPE])
+async def test_shared_capture_records_fragments_without_snore_data(hass, receiver, caplog, route):
+    entry, runtime, link = await setup(hass, route, 2, receiver)
+    runner = BLEDiagnosticRunner(hass, ADDRESS, capture_duration=0, coordinator=runtime)
+    await runner._connect()
+    await runner._subscribe_to_notifications([])
+    history = reply(Group.SNORE_HISTORY, b"\x00\x81\x01" + bytes(105))
+    pieces = [history[:17], history[17:]]
+    with caplog.at_level(logging.DEBUG, logger="custom_components.adjustable_bed"):
+        for data in pieces:
+            link.publish(NOTIFY, data)
+        await asyncio.gather(*runner._background_tasks)
+    await runner._unsubscribe_from_notifications([])
+    await runner._disconnect()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert [event.data_hex for event in runner._notifications] == ["**REDACTED**"] * 2
+    assert list(runner._notification_payloads[NOTIFY]) == [bytes(len(data)) for data in pieces]
+    assert all(data.hex() not in caplog.text for data in pieces)
+
+
+def test_lace_keeps_a_split_echo_after_two_coalesced_preamble_bytes():
+    echo = reply(Group.KEY, b"\x28")
+    buffer = app.LACE.buffer()
+    buffer.mark_report_query()
+    buffer.mark_submission()
+    assert not buffer.push(b"\x58" + echo[:1])
+    (received,) = buffer.push(echo[1:])
+    assert received.data == echo and not received.began_before_submission
 
 
 def test_intact_history_can_contain_a_key_header_at_submission():

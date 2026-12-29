@@ -31,8 +31,10 @@ def test_status_recovers_before_history_is_switched_off(scenario, prefix):
         if scenario == "medeli:lumbar":
             # The command echo interrupts the first report in this session.
             assert len(bytes.fromhex(replies[0][4])) == 17
-            assert replies[1][4] + replies[2][4] == "585a00100200000300010001000128f2"
-            assert replies[2][0] in lights
+            late, head, tail = replies[1:4]
+            assert late[1] == head[1] == tail[1] and late[4] == "00"
+            assert head[4] + tail[4] == "585a00100200000300010001000128f2"
+            assert tail[0] in lights
         complete = [
             t
             for t, _, _, _, frame, _ in replies

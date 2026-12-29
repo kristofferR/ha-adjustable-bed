@@ -1,7 +1,34 @@
 # Medeli Smart Bed and Lace Smart Bed
 
-Choose the app that came with your bed. Both iPhone apps support two-motor
-and three-motor beds. The third motor adds lumbar adjustment.
+**Status:** Not yet tested on hardware.
+
+**Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
+
+## Known Models
+
+Both apps control two-motor beds with head and leg adjustment and three-motor
+beds with an additional lumbar motor. Look for a Bluetooth name such as
+`MDL-2M` or `MDL-3M` for Medeli, or `LS-2M` or `LS-3M` for Lace.
+
+## Apps
+
+| iPhone app | Bundle ID | Profile |
+|---|---|---|
+| [美得丽智能床](https://apps.apple.com/app/id6762707306) 1.1.1 (2) | `com.rdzhiyun.medeli` | [Medeli Smart Bed](#medeli-smart-bed) |
+| [蕾丝智能床](https://apps.apple.com/app/id6762030748) 1.1.1 (2) | `com.rdzhiyun.lacesmartbed` | [Lace Smart Bed](#lace-smart-bed) |
+
+## Features
+
+| Feature | Medeli Smart Bed | Lace Smart Bed |
+|---|---|---|
+| Movement | Head, legs and optional lumbar | Head, legs and optional lumbar |
+| Position readings | None | None |
+| Presets | One-touch positions | One-touch positions and extra positions from video cues |
+| Save a position | No | No |
+| Massage | Legs | Legs and back |
+| Under-bed light | On and off | On and off |
+| Schedules | Wake, sleep and automatic anti-snore | Wake, sleep and automatic anti-snore |
+| Snoring minutes | Optional, including shorter reports | Optional, requires a full twelve-hour report |
 
 ## Home Assistant setup
 
@@ -24,11 +51,9 @@ finish once the query has been sent and the temporary Bluetooth link is closed.
 
 ### Controls and feedback
 
-Both apps support head and leg adjustment, one-touch positions, adjustable leg
-massage, and the under-bed light. The three-motor layout adds lumbar movement.
-Lace adds direct controls for the bed keys its app can send from a video cue,
-including back massage. The M1/M2 mode buttons send the labeled bed keys.
-Their physical effects and memory behavior have not been verified.
+Lace lets you send the bed commands associated with a video cue directly,
+including back massage. The M1 and M2 buttons send the corresponding mode
+commands. Their physical effects and memory behavior have not been verified.
 
 Enable the **Snoring minutes** sensor and turn on **Snore history updates** to
 read the bed's report. The sensor shows total minutes and includes the minute
@@ -38,7 +63,7 @@ to the light, massage and schedules stay visible. Keep the Bluetooth link
 open while you want updates. The schedule, firmware and bed mode sensors
 are optional.
 
-## Codec
+## Wire codec
 
 ### Transports
 
@@ -188,7 +213,7 @@ to adjust the bed's overnight response window and sensitivity. The shared
 
 ### Medeli Smart Bed
 
-**App:** 美得丽智能床 1.1.1 (2), iPhone
+**App:** [美得丽智能床](https://apps.apple.com/app/id6762707306) 1.1.1 (2), `com.rdzhiyun.medeli`
 
 **Status:** Not yet tested on hardware.
 
@@ -214,7 +239,7 @@ while the next history update is pending.
 
 ### Lace Smart Bed
 
-**App:** 蕾丝智能床 1.1.1 (2), iPhone
+**App:** [蕾丝智能床](https://apps.apple.com/app/id6762030748) 1.1.1 (2), `com.rdzhiyun.lacesmartbed`
 
 **Status:** Not yet tested on hardware.
 

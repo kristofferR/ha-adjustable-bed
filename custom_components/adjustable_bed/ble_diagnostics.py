@@ -430,16 +430,32 @@ class BLEDiagnosticRunner:
             or service_uuid.lower() == transport.service_uuid
         )
 
-    def _medeli_lace_receiver(self) -> bool:
+    def _private_medeli_lace_channel(self, uuid: str, service_uuid: object, payload: bytes) -> bool:
         # Roles are property-selected. A capture can start on a headerless
         # continuation even when the selected receiver has no config entry.
         if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
             return self.coordinator.bed_type in medeli_lace.PROFILES
-        names = [getattr(self._selected_ble_device, "name", None)]
+        names = [
+            getattr(self._selected_ble_device, "name", None),
+            getattr(self._extract_backend_device(), "name", None),
+            getattr(self.coordinator, "observed_ble_device_name", None),
+        ]
         for snapshot, _ in self._advertisement_snapshots:
-            names.extend((getattr(snapshot, "name", None), advertised_local_name(snapshot)))
+            names.extend((
+                getattr(snapshot, "name", None),
+                getattr(getattr(snapshot, "device", None), "name", None),
+                advertised_local_name(snapshot),
+            ))
+        # AI-Thinker is also a HEKA name. The exception applies only to
+        # this reply, never subsequent fragments on the same connection.
+        public_heka = (
+            uuid == heka.IO and isinstance(service_uuid, str)
+            and service_uuid.lower() == heka.SERVICE and heka_codec.public_reply(payload)
+        )
         return any(
-            isinstance(name, str) and any(profile.matches(name) for profile in medeli_lace.PROFILES.values())
+            isinstance(name, str)
+            and any(profile.matches(name) for profile in medeli_lace.PROFILES.values())
+            and not (public_heka and heka.advertised(name) == "ai")
             for name in names
         )
 
@@ -1016,7 +1032,10 @@ class BLEDiagnosticRunner:
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_stareep_value(bytes(value), stareep_codec.PrivateReports())
-                or ("notify" in char_info.properties and self._medeli_lace_receiver())
+                or (
+                    "notify" in char_info.properties
+                    and self._private_medeli_lace_channel(uuid, getattr(target, "service_uuid", None), bytes(value))
+                )
                 or medeli_lace_codec.PrivateReports().feed(bytes(value))
                 or self._private_bryte_channel(uuid)
                 or (
@@ -1558,7 +1577,7 @@ class BLEDiagnosticRunner:
         ):
             sensitive = True
         reports = self._medeli_capture.setdefault(uuid, medeli_lace_codec.PrivateReports())
-        if reports.feed(payload) or self._medeli_lace_receiver():
+        if reports.feed(payload) or self._private_medeli_lace_channel(uuid, service_uuid, payload):
             sensitive = True
         if uuid in smart_zone_bed.NOTIFIERS:
             payload = self._redact_pump_id(uuid, payload)

@@ -442,7 +442,9 @@ class MedeliLaceController(BedController):
     def _receive(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
         if not self._current() or self._roles is None or sender is not self._roles.notify:
             return
-        for frame in self._buffer.push(bytes(data)):
+        payload = bytes(data)
+        self.forward_raw_notification(sender.uuid, payload, log_payload=False)
+        for frame in self._buffer.push(payload):
             if (reply := codec.reply(frame.data)) is not None:
                 self._handle_reply(
                     reply,

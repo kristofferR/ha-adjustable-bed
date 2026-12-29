@@ -4198,16 +4198,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         verify_proxy = self._requires_medeli_lace_proxy_teardown(staged)
         if verify_proxy and staged is not None:
             lock = async_get_connect_lock(self.hass, staged[CONF_ADDRESS])
-            if lock.proxy_disconnect_pending:
-                # Clear the previous link before taking the normal migration
-                # lock or waiting for a bed that may not be advertising yet.
+            retained = lock.retained_setup_client
+            if retained is not None or lock.proxy_disconnect_pending:
+                # A previous flow may still own the address. The normal
+                # migration lock rejects either kind of outstanding link.
                 if self._operation is not None:
                     self.async_report_action(SetupAction.DISCONNECTING)
                 try:
-                    await lock.async_confirm_proxy_disconnect()
+                    if retained is not None:
+                        await lock.async_release_setup_client(expected_client=retained)
+                    if lock.proxy_disconnect_pending:
+                        await lock.async_confirm_proxy_disconnect()
                 except Exception as err:
                     raise BedNotConnectedError("setup_connection_still_connected") from err
-                if lock.proxy_disconnect_pending:
+                if lock.retained_setup_client is not None or lock.proxy_disconnect_pending:
                     raise BedNotConnectedError("setup_connection_still_connected")
         if self._migration is None:
             yield
@@ -10814,14 +10818,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             connect_lock = async_get_connect_lock(self.hass, address)
             if is_moteck_adapter and connect_lock.proxy_disconnect_pending:
                 await connect_lock.async_confirm_proxy_disconnect()
-            if (is_svenson or is_medeli_lace) and connect_lock.retained_setup_client is not None:
-                release_key = "svenson_probe_release" if is_svenson else "setup_connection_still_connected"
+            if is_svenson and connect_lock.retained_setup_client is not None:
                 try:
                     await connect_lock.async_release_setup_client()
                 except Exception as err:
-                    raise BedNotConnectedError(release_key) from err
+                    raise BedNotConnectedError("svenson_probe_release") from err
                 if connect_lock.retained_setup_client is not None:
-                    raise BedNotConnectedError(release_key)
+                    raise BedNotConnectedError("svenson_probe_release")
             async with connect_lock:
                 try:
                     if is_five_star and (

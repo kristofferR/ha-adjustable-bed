@@ -437,17 +437,56 @@ async def test_capture_hides_snore_reports_on_property_selected_channels(
     assert info.read_result == {"hex": "**REDACTED**", "length": len(report), "ascii_preview": None}
 
 
-@pytest.mark.parametrize("packet_name", [True, False])
-async def test_snore_capture_starting_mid_report(hass: HomeAssistant, packet_name: bool) -> None:
+@pytest.mark.parametrize("name_source", ["packet", "platform", "selected"])
+async def test_snore_capture_starting_mid_report(hass: HomeAssistant, name_source: str) -> None:
     runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
-    if packet_name:
+    if name_source == "packet":
         snapshot = MagicMock(raw=b"\x07\x09MDL-2M")
+        runner._advertisement_snapshots = [(snapshot, True)]
+    elif name_source == "platform":
+        snapshot = MagicMock(raw=b"")
+        snapshot.device.name = "LS-3M"
         runner._advertisement_snapshots = [(snapshot, True)]
     else:
         runner._selected_ble_device = MagicMock()
         runner._selected_ble_device.name = "LS 3M"
-    await runner._handle_notification("1234", bytes.fromhex("81020000000000f100"))
+    fragment = bytes.fromhex("81020000000000f100")
+    runner._client = MagicMock()
+    runner._client.read_gatt_char = AsyncMock(return_value=bytearray(fragment))
+    info = CharacteristicInfo(uuid="1234", handle=3, properties=["read", "notify"])
+    await runner._read_characteristic(MagicMock(), info, runner._client)
+    assert info.read_result["hex"] == "**REDACTED**"
+    await runner._handle_notification("1234", fragment)
     assert runner._notifications[0].data_hex == "**REDACTED**"
+    assert list(runner._notification_payloads["1234"]) == [bytes(len(fragment))]
+
+
+async def test_shared_name_only_exposes_public_heka_replies(hass: HomeAssistant) -> None:
+    from custom_components.adjustable_bed.profiles import heka
+
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    runner._selected_ble_device = MagicMock()
+    runner._selected_ble_device.name = "ai-Thinker"
+    version = bytes.fromhex("a5a50d300705")
+    initialized = bytes.fromhex("a5a51701")
+    fragment = bytes.fromhex("008101000000000008")
+    runner._client = MagicMock()
+    target = MagicMock(service_uuid=heka.SERVICE)
+    info = CharacteristicInfo(uuid=heka.IO, handle=3, properties=["read", "notify"])
+    for data, expected in ((version, version.hex()), (fragment, "**REDACTED**")):
+        runner._client.read_gatt_char = AsyncMock(return_value=bytearray(data))
+        await runner._read_characteristic(target, info, runner._client)
+        assert info.read_result["hex"] == expected
+
+    # No exception without a known service, or for bytes inside a report.
+    report = bytes.fromhex("585a001502000003002300010006")
+    await runner._handle_notification(heka.IO, version)
+    for data in (version, initialized, version + fragment, fragment, report, version):
+        await runner._handle_notification(heka.IO, data, service_uuid=heka.SERVICE)
+    captured = [event.data_hex for event in runner._notifications]
+    assert captured[:3] == ["**REDACTED**", version.hex(), initialized.hex()]
+    assert captured[3:] == ["**REDACTED**"] * 4
+    assert list(runner._notification_payloads[heka.IO])[-1] == bytes(len(version))
 
 
 async def test_capture_hides_shus_reports_with_sleepers_rates(hass: HomeAssistant) -> None:

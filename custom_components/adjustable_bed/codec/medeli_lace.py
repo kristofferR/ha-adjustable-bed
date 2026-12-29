@@ -91,10 +91,12 @@ class _ReplyBuffer:
         self._before_submission = 0
         self._before_report: int | None = None
         self._tracks_report_queries = False
+        self._command_since_query = False
 
     def mark_submission(self) -> None:
         """Keep partial notifications but distinguish them from command replies."""
         self._before_submission = len(self._pending)
+        self._command_since_query = True
 
     def reset_report(self) -> None:
         """Clear report ownership while keeping fragments from this connection."""
@@ -105,6 +107,7 @@ class _ReplyBuffer:
         """Mark a snore query without disturbing pending command replies."""
         self._tracks_report_queries = True
         self._before_report = len(self._pending)
+        self._command_since_query = False
 
     def clear(self) -> None:
         self._pending.clear()
@@ -187,26 +190,26 @@ class MedeliBuffer(_ReplyBuffer):
     def _report_end(self, size: int) -> int | None:
         """Locate the next reply without reading its bytes as snore minutes."""
         pending = self._pending
+        live = self._before_report == 0
+        # A submission offset of zero can mean a command preceded even
+        # the first report byte. Only skip the search if no command ran.
+        if live and not self._command_since_query:
+            return size
+        # More of the report may arrive between a command and its echo.
+        # A reply to that command cannot start before submission.
+        search_from = max(10, self._before_submission) if live else 10
         intact = len(pending) >= size and _sum8(pending[: size - 1]) == pending[size - 1]
         # An intact report can contain a matching preamble in its bitmap. A
         # header crossing its end, though, can be the start of the next frame.
-        search_from = max(10, size - _HEADER_LENGTH + 1) if intact else 10
-        if self._before_report == 0:
-            # For a live report only a new command's submission boundary
-            # can interrupt the bitmap. Preserve other split reports.
-            start = self._before_submission
-            if not search_from <= start < size or not _MAGIC.startswith(pending[start : start + 2]):
-                return size
-            if len(pending) < start + _HEADER_LENGTH:
-                return None
-            return start if self._is_reply_header(start) else size
+        if intact:
+            search_from = max(search_from, size - _HEADER_LENGTH + 1)
 
         start = pending.find(_MAGIC, search_from, size + 1)
         while 0 <= start < size and len(pending) >= start + _HEADER_LENGTH:
             if self._is_reply_header(start):
                 return start
             start = pending.find(_MAGIC, start + 1, size + 1)
-        if intact:
+        if live or intact:
             if 0 <= start < size or (len(pending) == size and pending[-1] == _MAGIC[0]):
                 return None
             return size
@@ -221,15 +224,11 @@ class LaceBuffer(_ReplyBuffer):
 
     def push(self, chunk: bytes) -> list[ReceivedFrame]:
         pending = self._pending
-        # Two consecutive preamble starts cannot belong to the same report.
-        # Retire the old byte before Lace discards both as leading noise.
-        if (
-            self._tracks_report_queries
-            and pending == _MAGIC[:1]
-            and chunk.startswith(_MAGIC[:1])
-        ):
-            self.clear()
         pending.extend(chunk)
+        # Two consecutive preamble starts cannot belong to the same report.
+        # They may arrive together or in separate notifications.
+        if self._tracks_report_queries and pending == _MAGIC[:1] * 2:
+            self._discard(0, 1)
         if len(pending) > 4096:
             self.clear()
             return []
