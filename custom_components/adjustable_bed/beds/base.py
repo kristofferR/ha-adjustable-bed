@@ -756,10 +756,14 @@ class BedController(GattWriter):
         """Whether this action depends on capabilities checked on its writing link."""
         return False
 
+    def validate_live_motor(self) -> None:
+        """Check receiver-specific start gates on the writing link."""
+
     @property
     def command_capability_session(self) -> object | None:
         """Identity of the live session used to validate a command."""
-        return None
+        client = self.client
+        return client if client is not None and client.is_connected else None
 
     def timed_move_repeat_count(self, duration_ms: int, pulse_delay_ms: int) -> int:
         """Plan repeats including the immediate first write."""
@@ -1562,6 +1566,11 @@ class BedController(GattWriter):
         return frozenset()
 
     @property
+    def live_withdrawal_entity_keys(self) -> frozenset[tuple[str, str]]:
+        """Retained (platform, key) pairs to unload when a live builder stops offering them."""
+        return frozenset()
+
+    @property
     def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
         """Light/number description keys awaiting current-session permission.
 
@@ -2110,6 +2119,9 @@ class BedController(GattWriter):
         """Preflight local recall requirements before any target starts moving."""
         if not self.is_memory_slot_recallable(memory_num):
             raise ValueError("This memory slot is unavailable")
+
+    def validate_memory_programming(self, memory_num: int) -> None:
+        """Check live restrictions on an otherwise programmable memory slot."""
 
     def is_memory_slot_recallable(self, memory_num: int) -> bool:
         """Return whether this slot has a native recall action."""

@@ -1,4 +1,4 @@
-"""The DANDY HOME 1.0.50 Android app's ordinary controls."""
+"""DANDY HOME motion and alarm profiles."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -34,6 +34,9 @@ SAVE_MAX_S: Final = 5.6
 SAVE_WRITES: Final = 19
 ALARM_QUERY_TIMEOUT_S: Final = 3.0
 ALARM_RETRY_GAP_S: Final = 0.3
+ALARM_RADIO_POLL_S: Final = 0.02
+ALARM_RADIO_POLLS: Final = 100
+ALARM_DEADLINE_S: Final = 5
 EXECUTION: Final = ExecutionCapabilities(
     hold="stream", concurrent=frozenset(f"motor:{axis}" for axis in MOVEMENT)
 )
@@ -158,11 +161,23 @@ def alarm_candidates(
 
 def alarm_clock(dialect: AlarmDialect, now: datetime) -> bytes:
     """Encode the receiver's local clock fields."""
+    if not 2000 <= now.year <= 2099:
+        raise ValueError("DANDY HOME clock year must be in 2000–2099")
     if dialect is V6:
         return keeson.clock(now)
     fields = ((now.year - 2000) & 0xFF, now.month, now.day, now.isoweekday() % 7,
               now.hour, now.minute, now.second)
     return xiaobao.box_alarm_record(1, fields) if dialect is BOX else okin_nframe.clock(fields)
+
+
+def alarm_wake_position(dialect: AlarmDialect, status: Version6AlarmStatus) -> str | None:
+    """Name a recognized preset without normalizing away an unknown wire byte."""
+    if status.time is None:
+        return None
+    for name, code in ALARM_POSITIONS.items():
+        if status.position_code == (V6_POSITIONS[code] if dialect is V6 else code):
+            return name
+    return "unknown"
 
 
 def alarm_target(dialect: AlarmDialect, alarm: AlarmRequest) -> Version6AlarmStatus:

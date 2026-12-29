@@ -512,7 +512,7 @@ async def test_multi_target_alarm_admits_every_layout_before_first_write(hass):
     second, _, second_writes = await connected(layout="lite")
     owners = [MagicMock(), MagicMock()]
     targets = [
-        SimpleNamespace(
+        MagicMock(
             controller_side=None,
             capability_controller=c,
             controller=c,

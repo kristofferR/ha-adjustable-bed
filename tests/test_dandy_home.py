@@ -17,7 +17,7 @@ from dbus_fast import Message, MessageType
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -321,26 +321,29 @@ async def test_alarm_diagnostic_requires_current_ack_and_reply(receiver, monkeyp
             with pytest.raises(BleakError, match="write refused"):
                 await refresh.press_fn(controller)
         case "timeout":
-            with pytest.raises(TimeoutError):
+            with pytest.raises(HomeAssistantError) as error:
                 await refresh.press_fn(controller)
+            assert error.value.translation_key == "dandy_home_alarm_unconfirmed"
         case "replaced":
             with pytest.raises(BedNotConnectedError):
                 await refresh.press_fn(controller)
         case _:
             await refresh.press_fn(controller)
 
-    if case == "success":
+    # Cancellation leaves the acknowledged reply available as receiver status.
+    if case in {"success", "cancelled"}:
         assert controller.protocol_diagnostics == {"alarm_status": {
             "time": "06:45", "day_mask": 131, "position_code": 14,
             "secondary_data_present": False,
         }}
         controller.on_disconnect()
     assert controller.protocol_diagnostics == {}
-    client.write_gatt_char.assert_awaited_once()
+    assert client.write_gatt_char.await_count == (2 if case == "timeout" else 1)
     if case == "replaced":
         client.stop_notify.assert_not_awaited()
     else:
-        client.stop_notify.assert_awaited_once_with(reader)
+        assert client.stop_notify.await_count == client.write_gatt_char.await_count
+        client.stop_notify.assert_awaited_with(reader)
 
 
 @pytest.mark.parametrize("missing", ["selector", "ack", "rx", "subscription"])

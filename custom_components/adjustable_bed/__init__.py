@@ -2872,8 +2872,9 @@ async def _async_setup_single_address_paired_entry(hass: HomeAssistant, entry: C
         await coordinator.async_shutdown()
         raise setup_stopped("single_address_pair_unsupported")
 
-    # Preflight can check the validated receiver after an idle disconnect.
-    inner.cache_capability_controller()
+    # Q-Plus must reject an unconfirmed Reset before reconnecting the receiver.
+    if inner.bed_type == BED_TYPE_QPLUS_APP:
+        inner.cache_capability_controller()
     hass.data[DOMAIN][entry.entry_id] = coordinator
     try:
         async_register_children(hass, coordinator)

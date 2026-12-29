@@ -600,6 +600,25 @@ async def test_rows_a_controller_still_expects_are_kept(hass: HomeAssistant) -> 
     assert not _exists(hass, other_domain)
 
 
+async def test_retained_button_on_one_side_keeps_its_combined_identity(hass: HomeAssistant) -> None:
+    entry, pair = _pair(
+        hass,
+        {
+            "left": make_controller_mock(retained_entity_keys=frozenset({("button", "preset_flat")})),
+            "right": make_controller_mock(),
+        },
+    )
+    registry = er.async_get(hass)
+    both = registry.async_get_or_create(
+        "button", DOMAIN, pair.entity_unique_id("preset_flat_both"), config_entry=entry,
+    )
+    both = registry.async_update_entity(both.entity_id, name="Bed Flat")
+
+    await async_setup_platforms_and_sweep(hass, entry, pair)
+
+    assert registry.async_get(both.entity_id) == both
+
+
 async def test_gvrm_keeps_customized_button_when_the_ble_route_changes(hass: HomeAssistant) -> None:
     from custom_components.adjustable_bed.beds.richmat.svenson import SvenSonController
     from custom_components.adjustable_bed.button import ControllerActionButton
