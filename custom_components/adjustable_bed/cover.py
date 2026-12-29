@@ -62,6 +62,7 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     stop_only_state: AnyStateKey | None = None
     motion_state: StateKey[str | None] | None = None
     closed_state: StateKey[bool | None] | None = None
+    reports_position: bool = False
     name_placeholders: Mapping[str, str] | None = None
     opens_only: bool = False
     single_press: bool = False
@@ -323,6 +324,7 @@ def _build_cover_description(
         stop_only_state=spec.stop_only_state,
         motion_state=spec.motion_state,
         closed_state=spec.closed_state,
+        reports_position=spec.reports_position,
         name_placeholders=spec.translation_placeholders,
         opens_only=spec.opens_only,
         single_press=spec.single_press,
@@ -362,6 +364,10 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         """Refresh availability when the negotiated motor route changes."""
         await super().async_added_to_hass()
         controller = self._coordinator.capability_controller
+        if self.entity_description.reports_position:
+            self.async_on_remove(
+                self._coordinator.register_position_callback(lambda _: self.async_write_ha_state())
+            )
         if self.entity_description.requires_live_connection or self.entity_description.available_fn:
             self.async_on_remove(
                 self._coordinator.register_connection_state_callback(

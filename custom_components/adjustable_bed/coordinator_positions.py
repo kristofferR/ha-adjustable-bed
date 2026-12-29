@@ -293,8 +293,30 @@ class CoordinatorPositionsMixin:
                 and time.monotonic() - updated <= policy.cached_position_feedback_max_age
             )
 
-        if policy.prefers_cached_position_feedback and has_fresh_notification():
+        if (
+            policy.prefers_cached_position_feedback or policy.waits_for_position_notifications
+        ) and has_fresh_notification():
             return self._position_data[position]
+
+        if policy.waits_for_position_notifications:
+            received = asyncio.Event()
+            generation = self.connection_generation
+
+            def updated_positions(_positions: dict[str, float]) -> None:
+                if generation == self.connection_generation and has_fresh_notification():
+                    received.set()
+
+            remove = self.register_position_callback(updated_positions)
+            try:
+                async with asyncio.timeout(POSITION_FEEDBACK_TIMEOUT):
+                    await received.wait()
+                if generation == self.connection_generation and has_fresh_notification():
+                    return self._position_data[position]
+                return None
+            except TimeoutError:
+                return None
+            finally:
+                remove()
 
         read_started = time.monotonic()
         await self._async_read_positions()
@@ -790,6 +812,8 @@ class CoordinatorPositionsMixin:
             supports_direct_position_control = controller.supports_direct_position_control
 
             policy = controller.position_seek_policy
+            if policy.waits_for_position_notifications:
+                controller.validate_position_request(position_key, target_angle)
 
             async def read_initial_position() -> float | None:
                 # Readiness has its own controller-owned budget. Do not
@@ -924,11 +948,20 @@ class CoordinatorPositionsMixin:
                 # Active-read fallback may consume a notification once, but
                 # cannot turn one pre-movement report into repeated samples.
                 # Explicit notification policies retain their own age rules.
-                result = await self._async_read_seek_position(
+                read = self._async_read_seek_position(
                     data_key,
                     policy,
                     after=None if policy.prefers_cached_position_feedback else feedback_after,
                 )
+                if policy.waits_for_position_notifications:
+                    result = await self._async_wait_for_controller_operation(
+                        asyncio.create_task(read),
+                        cancel_event=cancel_event,
+                        operation_name="position notification",
+                        raise_on_cancel=False,
+                    )
+                else:
+                    result = await read
                 if result is not None:
                     feedback_after = self._position_data_updated_monotonic.get(
                         data_key, time.monotonic()

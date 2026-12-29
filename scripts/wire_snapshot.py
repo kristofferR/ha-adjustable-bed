@@ -830,6 +830,8 @@ def plan_commands(
             scheduled = True
         if svenson:
             scheduled, after_s = True, 0.22
+        if bed_type == "members_mark":
+            scheduled = True
         if bed_type == "yuanfang_luna":
             scheduled, after_s = True, controller.profile.queue_ms / 1000 + 0.05
         if stop_during_timed_move and spec.timed_move_fn is not None:

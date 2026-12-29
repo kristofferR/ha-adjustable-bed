@@ -746,6 +746,25 @@ def keeson_layout_app_cases() -> Iterator[Case]:
         )
 
 
+def members_mark_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "members_mark_1_1.json").read_text())
+    for layout in ("H", "M1", "M2", "M3"):
+        for configured, wire in (("both", "Both"), ("side_a", "A"), ("side_b", "B")):
+            rows = {
+                row["id"]: bytes.fromhex(row["expected_bytes"])
+                for row in vectors
+                if row["id"].startswith(f"{layout}-")
+                and row["id"].endswith(f"-{wire}")
+                and "-btnReset-" not in row["id"]
+            }
+            rows["release"] = next(
+                bytes.fromhex(row["expected_bytes"])
+                for row in vectors if row["id"] == f"release-{wire}"
+            )
+            sid = f"members_mark:{layout}:{configured}"
+            yield Case("members_mark", f"{layout}:{configured}", scenario(sid), rows)
+
+
 def gmcontrol_cases() -> Iterator[Case]:
     """All GM Bed Control screens, including the second press of the local light toggle."""
     from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
@@ -3491,6 +3510,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     fafacasa_cases,
     homelink_cases,
     keeson_layout_app_cases,
+    members_mark_cases,
     gmcontrol_cases,
     flexispot_cases,
     bevmarks_cases,

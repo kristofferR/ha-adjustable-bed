@@ -105,7 +105,7 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | [Tempur Zero G Bed Base](https://play.google.com/store/apps/details?id=com.sfd.row) (ROW Control) | `com.sfd.row` | [ROW Control](#row-control); also [Ergomotion](#ergomotion) |
 | ✅ | Tempur Curve | `com.ore.tempur` | [Tempur Curve](#tempur-curve); also [Base](#base-basei4i5) |
 | ✅ | Tempur China 2.0.3 (9), not yet tested on hardware | `com.keeson.tempur_china` | [Tempur China](#tempur-china) |
-| ✅ | [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) | `com.sfd.mm` | MMKD remote: [Base](#base-basei4i5); MMKDT remote: [Member's Mark MMKDT](#members-mark-mmkdt) |
+| ✅ | [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) | `com.sfd.mm` | [1.1.0 layouts](#members-mark-base-remote); older [Base](#base-basei4i5) and [MMKDT](#members-mark-mmkdt) remotes |
 | ✅ | [Serta MP Remote](https://play.google.com/store/apps/details?id=com.ore.serta330) | `com.ore.serta330` | [Serta MP Remote](#serta-mp-remote) |
 | ✅ | [Sleep Harmony](https://play.google.com/store/apps/details?id=com.keeson.ssbaudio) | `com.keeson.ssbaudio` | [Sleep Harmony](#sleep-harmony-variant) |
 | ✅ | [Ergomotion Sync](https://play.google.com/store/apps/details?id=cn.com.mancini) 1.1.0 | `cn.com.mancini` | [Ergomotion Sync 1.1](#ergomotion-sync-11) and [earlier KSBT remotes](#ksbt-family) |
@@ -159,10 +159,10 @@ Bluetooth, so it is not supported. It is a different app from ComfortBase II
 that uses Bluetooth follows its own route, such as [BaseI4/I5](#base-basei4i5)
 for the GlideAway ComfortBase Odessa, which owners have confirmed.
 
-The ten apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
+The apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
 Curve, Q-Plus, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo
-Slim, TEMPUR AU, Lotus Slimflex III and Emmas Remote) are also their own bed types with their app's own keys and
-layouts; the "also" routes are the generic Keeson variants that drive the same beds.
+Slim, TEMPUR AU, Lotus Slimflex III, Emmas Remote and Member's Mark Base Remote)
+are also their own bed types with their app's keys and layouts.
 
 
 ## Features
@@ -2500,7 +2500,7 @@ need testing by owners.
 
 ### Keeson layout app family
 
-Nine apps share one controller (`beds/keeson/layout_app.py`) and the profile type
+These apps share one controller (`beds/keeson/layout_app.py`) and the profile type
 `AppProfile`. Each app is its own bed type, chosen by hand with the layout its
 app shows; nothing in an advertisement selects one, except that a Serta name
 suggests [Serta MP Remote](#serta-mp-remote). Each app has
@@ -2522,6 +2522,7 @@ equivalence between apps.
 | [TEMPUR AU](#tempur-au) | `tempur_au` | B1, **B2**, C1, D1, E1 | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | 2 s after connect, and on demand | 2 × `E1 80 04 9A`, 400 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
 | [Lotus Slimflex III](#lotus-slimflex-iii) | `lotus_slimflex` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | none | none | none | renewable lease |
 | [Emmas Remote](#emmas-remote) | `emmas_remote` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 15 UTF-8 bytes, sent as typed | none | none | none | renewable lease |
+| [Member's Mark Base Remote](#members-mark-base-remote) | `members_mark` | H, M1, **M2**, M3 | K1 `E5` (Both) or `E6` + side byte (A/B) | FFE9 / FFE4 | 14 UTF-16 units, trimmed | 2 s after connect, and on demand | 4 × `E1 80 04 9A`, 200 ms apart | `zero_g` `0x10`, `lounge` `0x20`, `tv` `0x30`, no marker, 3 per table | renewable lease |
 <!-- /generated -->
 
 #### Setup
@@ -3333,6 +3334,108 @@ massage keys are one frame each, with no release.
 The app reads the massage timer but never turns notifications on at the bed. Home
 Assistant asks for them. If the bed refuses, every control still works and the
 **Massage timer** sensor stays unknown.
+
+### Member's Mark Base Remote
+
+**App:** [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) 1.1.0, `com.sfd.mm`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Member's Mark Base Remote app**, select your bed by address, then pick
+the layout and bed side. **M2** is the Member's Mark screen and the default.
+**H**, **M1** and **M3** are the other remote layouts. A and B are the receiver's
+side labels. Choose **Both sides** to use the whole base. Choose the older
+[Base](#base-basei4i5) or [MMKDT](#members-mark-mmkdt) profile if that is the route
+your bed already uses.
+
+The receiver needs a write characteristic `0000ffe9-0000-1000-8000-00805f9b34fb`
+and a notification characteristic `0000ffe4-0000-1000-8000-00805f9b34fb`. The
+Bluetooth broadcast does not identify the layout or receiver.
+
+#### Controls
+
+<!-- generated:keeson-app-members-mark -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| Head up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | H, M1, M2, M3 |
+| Head down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | H, M1, M2, M3 |
+| Foot up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | H, M1, M2, M3 |
+| Foot down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | H, M1, M2, M3 |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | H, M1, M2, M3 |
+| Zero G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | H, M1, M2, M3 |
+| Head massage | Head massage | `head_massage` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` | H, M1, M2 |
+| Foot massage | Foot massage | `foot_massage` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` | H, M1, M2 |
+| Massage off | Massage off | `massage_off` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | H, M1 |
+| Lumbar massage | Lumbar massage | `lumbar_massage` | `0x400000` | `E5 FE 16 00 00 40 00 C6` | `single` | H, M1 |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | H, M1 |
+| Position I | Position I | `position_i` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | H, M1 |
+| Position II | Position II | `position_ii` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | H, M1, M2 |
+| Position III | Position III | `position_iii` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | H, M1 |
+| Head tilt up | Tilt up | `tilt_up` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | H, M2 |
+| Head tilt down | Tilt down | `tilt_down` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | H, M2 |
+| Lumbar up | Lumbar up | `lumbar_up` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` | H |
+| Lumbar down | Lumbar down | `lumbar_down` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` | H |
+| Massage pattern 1 | Massage pattern 1 | `pattern_1` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `single` | H |
+| Massage pattern 2 | Massage pattern 2 | `pattern_2` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `single` | H |
+| Massage pattern 3 | Massage pattern 3 | `pattern_3` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `single` | H |
+| Massage all | Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | M2 |
+| Anti-snore | Anti-snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | M2 |
+| Position I | Position I | `position_i` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | M2 |
+| Massage wave | Massage wave | `massage_wave` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | M3 |
+| Memory | Memory | `memory` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | M3 |
+<!-- /generated -->
+
+Each profile provides Flat, Zero G and at least one numbered or M position
+button. H and M1 have a light key. The massage controls and extra
+motors depend on the layout. Position buttons send a short recall press.
+The controls do not include saving a position.
+
+#### Timing
+
+Held keys refresh every 100 ms and end with a zero key on the selected side,
+as shown below. A new motor direction releases the old one before movement
+starts. STOP uses the interrupted hold's release when it reached the same
+connection. A lost release ends the position request before any subsequent
+motor moves. Taps send one frame. A new connection starts without a pending key.
+
+<!-- generated:keeson-members-mark-sides -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Selector | Head up | Release |
+|---|---|---|
+| Both | `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| A | `E6 FE 16 01 00 00 00 01 03` | `E6 FE 16 00 00 00 00 01 04` |
+| B | `E6 FE 16 01 00 00 00 02 02` | `E6 FE 16 00 00 00 00 02 03` |
+<!-- /generated -->
+
+#### Notifications
+
+With Both sides selected, the Back and Legs covers update from receiver
+readings. Position control uses those readings to move the bed to a target.
+If the last reading is stale, it waits for a new one before moving. It uses
+one fresh reading per movement burst and finishes when it reaches or passes
+the target. With Side A or Side B selected, the receiver angles appear only
+in read-only sensors because the reports cannot be assigned to the selected side.
+The **Massage timer** sensor shows 10, 20 or 30 minutes, or zero when off.
+The receiver can also send packets that update position alone or the timer alone.
+
+#### Services
+
+The controller sets the local clock on connection and supports
+[`adjustable_bed.sync_clock`](../SERVICES.md#sync_clock).
+[`adjustable_bed.rename`](../SERVICES.md#rename) accepts up to 14 UTF-16 code
+units after trimming. The device name follows the remote's encoding, which
+can truncate text that uses multiple UTF-8 bytes per character.
+
+[`adjustable_bed.set_alarm`](../SERVICES.md#set_alarm) supports three weekly
+and three one-time alarms on the receiver, shared between its sides. One-time
+alarms must be later the same day. Wake positions are Zero G, Lounge and TV.
+Home Assistant sends whole tables and keeps the schedules it writes locally.
+Use **Dismiss wake alarm** to dismiss a ringing alarm.
 
 ### Emmas Remote
 

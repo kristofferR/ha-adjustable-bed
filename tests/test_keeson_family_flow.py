@@ -150,7 +150,7 @@ async def test_each_purple_base_or_json_answer_selects_its_route(hass, choice, v
     result = await flow.async_step_keeson_family({"choice": "purple_base_json"})
     assert options(result) == [
         "keeson:purple_premium", "keeson:purple_premium_plus", "keeson:purple",
-        "keeson:base", "keeson:mmkdt", "ahb_mybed", "linx", "keeson:json",
+        "members_mark", "keeson:base", "keeson:mmkdt", "ahb_mybed", "linx", "keeson:json",
     ]
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_keeson_app({"choice": choice})
