@@ -1596,9 +1596,11 @@ class TestPairedSetup:
         assert motionflex_pair.memory_writes() == expected
 
     @pytest.mark.parametrize("motionflex_pair", ["uncached_right"], indirect=True)
-    @pytest.mark.parametrize("advertised", ["QMS2", "SealyMF"])
+    @pytest.mark.parametrize(
+        ("advertised", "right_saved"), [("QMS2", False), ("QMS2", True), ("SealyMF", False)],
+    )
     async def test_sequential_save_checks_uncached_peer_without_losing_clear(
-        self, hass, motionflex_pair, advertised,
+        self, hass, motionflex_pair, advertised, right_saved,
     ):
         from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
 
@@ -1606,6 +1608,8 @@ class TestPairedSetup:
         parent = _device_for_entry_and_identifier(dr.async_get(hass), pair.entry.entry_id, (DOMAIN, PAIR_ID))
         motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
         motionflex_pair.names[RIGHT_ADDR] = advertised
+        if right_saved:
+            motionflex_pair.initial_slots[RIGHT_ADDR] = bytes.fromhex("FFFFFFFF0306000A")
         call = hass.services.async_call(DOMAIN, "save_preset", {"device_id": parent.id, "preset": 1}, blocking=True)
         save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
         if advertised == "SealyMF":
@@ -1614,7 +1618,7 @@ class TestPairedSetup:
             expected = {LEFT_ADDR: [], RIGHT_ADDR: []}
         else:
             await call
-            expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [save]}
+            expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [clear if right_saved else save]}
         assert motionflex_pair.memory_writes() == expected
         await hass.async_block_till_done()
 

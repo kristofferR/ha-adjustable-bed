@@ -207,6 +207,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         self._explicit_motion_flex = motion_flex
         self._query_task: asyncio.Task[None] | None = None
         self._notification_token: object | None = None
+        self._reported_presets: set[str] = set()
         self._solace_notify_targets: tuple[str | BleakGATTCharacteristic, ...] = ()
         self._alarm_status: codec.MotionFlexAlarmStatus | None = None
         self._reported_alarm_massage: bool | None = None
@@ -403,17 +404,21 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             self._clear_alarm_session()
         token = self._notification_token = object()
         generation = self._coordinator.connection_generation
+        self._reported_presets.clear()
         if self._motion_flex:
             self.forward_controller_state_updates(
                 *(StateUpdate(preset_selected(key), None) for key in _MOTION_FLEX_PRESET_QUERIES)
             )
 
-        def receive(sender: object, data: bytearray) -> None:
-            if (
+        def current() -> bool:
+            return (
                 self._notification_token is token
                 and self.client is client
                 and self._coordinator.connection_generation == generation
-            ):
+            )
+
+        def receive(sender: object, data: bytearray) -> None:
+            if current():
                 self._handle_notification(sender, data)
 
         # The app subscribes to each discovered FFE1 but writes to the last one.
@@ -424,12 +429,28 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             except BleakError as err:
                 _LOGGER.debug("Could not start Solace notifications: %s", err)
             else:
+                if not current():
+                    return
                 self._solace_notify_targets += (target,)
-        if not self._solace_notify_targets:
+        if not self._solace_notify_targets or not current():
             return
         query_family = self._query_family
         if query_family is None:
             return
+        if (
+            query_family in ("q1", "q2")
+            and not self._motion_flex
+            and self._coordinator.controller is self
+        ):
+            # A report can arrive inside start_notify. Default only silent slots
+            # and only after a successful subscription.
+            self.forward_controller_state_updates(
+                *(
+                    preset_selected(key)(False)
+                    for key in ("tv", "zero_g", "memory_1", "memory_2", "anti_snore")
+                    if preset_selected(key) not in self._reported_presets
+                )
+            )
 
         if self._query_task is not None:
             self._query_task.cancel()
@@ -444,13 +465,6 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Issue the app-proven startup query sequence without delaying setup."""
         if self._coordinator.controller is not self:
             return
-        if not self._motion_flex:
-            self.forward_controller_state_updates(
-                *(
-                    preset_selected(key)(False)
-                    for key in ("tv", "zero_g", "memory_1", "memory_2", "anti_snore")
-                )
-            )
         queries = SolaceCommands.QUERY_Q1 if query_family == "q1" else SolaceCommands.QUERY_Q2
 
         async def run_queries(controller: BedController) -> None:
@@ -629,6 +643,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             if frame in data:
                 updates.append(preset_selected(key)(selected))
 
+        self._reported_presets.update(update.key for update in updates)
         if self._motion_flex:
             self._parse_motion_flex_status(data, updates)
             if updates:

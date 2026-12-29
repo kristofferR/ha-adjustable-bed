@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -1237,11 +1238,28 @@ class TestSolaceProfiles:
             SOLACE_CHAR_UUID, bytes.fromhex("FFFFFFFF0500000017970E"), response=True
         )
 
+    async def test_failed_resubscription_preserves_reported_memory(self) -> None:
+        coordinator = MagicMock()
+        coordinator.ble_device_name = "QMS-IQ"
+        coordinator.controller_state = {}
+        coordinator.handle_controller_state_updates = state_writer(coordinator.controller_state)
+        controller = SolaceController(coordinator)
+        coordinator.controller = controller
+        controller.write_command = AsyncMock()
+        controller._parse_notification(bytes.fromhex("FFFFFFFF031200AA"))
+
+        coordinator.client.start_notify = AsyncMock(side_effect=BleakError("not subscribed"))
+        await controller.start_notify()
+        await controller.program_memory(1)
+
+        controller.write_command.assert_awaited_once_with(SolaceCommands.PROGRAM_MEMORY_1_SELECTED)
+
     async def test_query_sequence_is_serialized_with_app_pacing(self) -> None:
         coordinator = MagicMock()
         coordinator.ble_device_name = "QMS-IQ"
         controller = SolaceController(coordinator)
         coordinator.controller = controller
+        coordinator.client.start_notify = AsyncMock()
         controller.write_command = AsyncMock()
 
         async def execute_query(query_fn, **kwargs):
@@ -1253,7 +1271,9 @@ class TestSolaceProfiles:
         coordinator.async_execute_controller_query = AsyncMock(side_effect=execute_query)
         sleep = AsyncMock()
         with patch("custom_components.adjustable_bed.beds.solace.controller.asyncio.sleep", sleep):
-            await controller._async_query_preset_states("q1")
+            await controller.start_notify()
+            assert controller._query_task is not None
+            await controller._query_task
 
         assert [call.args[0] for call in controller.write_command.await_args_list] == list(
             SolaceCommands.QUERY_Q1
