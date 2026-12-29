@@ -113,6 +113,7 @@ from .const import (
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
@@ -309,6 +310,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 # Hardware details of each side's device, by side (paired_devices.py).
 KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_SMARTOFFICE: "OKIN SmartOffice",
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
     "ahb_mybed_pump": "AHB MyBed mattress pump",

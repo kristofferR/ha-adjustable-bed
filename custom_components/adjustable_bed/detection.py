@@ -343,6 +343,7 @@ from .const import (
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SMATIC,
     BED_TYPE_SOFASIS_HOME,
@@ -576,6 +577,7 @@ from .profiles import (
     swiss_sense,
 )
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
+from .profiles import smartoffice as smartoffice_app
 from .profiles import stagehands as stagehands_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
@@ -1162,6 +1164,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LINX: "Linx app",
     BED_TYPE_RESTONIC: "Restonic app",
     BED_TYPE_FLEXISPOT: "Flexispot app",
+    BED_TYPE_SMARTOFFICE: "OKIN SmartOffice app",
     "konfurt": "KONFURT app",
     "ergoguest": "ErgoGuest app",
     "ergosportive": "ErgoSportive app",
@@ -1427,6 +1430,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
+    **{(BED_TYPE_SMARTOFFICE, key): label for key, label in smartoffice_app.CHOICES.items()},
     **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
     **{
@@ -2534,7 +2538,11 @@ def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> Detecti
 def _detect_with_first_pass(
     service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
 ) -> DetectionResult:
-    """Offer Good Vibe Sleep without changing an existing receiver/app choice."""
+    """Classify an advertisement using the shared discovery hints."""
+    if first.name(BED_TYPE_SMARTOFFICE):
+        name = smartoffice_app.receiver_name(advertised_local_name(service_info), service_info.name)
+        if (model := smartoffice_app.office_model(name)) is not None:
+            return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [f"name:smartoffice_{model}"])
     if first.manufacturer(BED_TYPE_HOMELINK):
         from .codec.homelink import COMPANY
         from .profiles.homelink import pending_bed

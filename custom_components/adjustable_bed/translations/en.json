@@ -1595,7 +1595,9 @@
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
-      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257.",
+      "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
+      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
     }
   },
   "options": {
@@ -7939,6 +7941,15 @@
       },
       "bt9000_frame": {
         "name": "Whole frame"
+      },
+      "smartoffice_height": {
+        "name": "Desk height"
+      },
+      "smartoffice_tilt": {
+        "name": "TV tilt"
+      },
+      "smartoffice_rotation": {
+        "name": "TV rotation"
       }
     },
     "sensor": {
@@ -11785,6 +11796,41 @@
       },
       "sleep_spa_usb_track": {
         "name": "USB track"
+      },
+      "smartoffice_desk_status": {
+        "name": "Desk status",
+        "state": {
+          "normal": "Normal",
+          "duty_cycle_timeout": "Duty cycle exceeded",
+          "temperature_high": "High temperature",
+          "overweight": "Overweight",
+          "short_circuit": "Short circuit",
+          "error_1": "Error 1",
+          "error_2": "Error 2",
+          "error_3": "Error 3",
+          "error_4": "Error 4",
+          "error_5": "Error 5",
+          "error_6": "Error 6",
+          "error_7": "Error 7",
+          "error_8": "Error 8",
+          "error_9": "Error 9"
+        }
+      },
+      "smartoffice_tv_status": {
+        "name": "Mount status",
+        "state": {
+          "normal": "Normal",
+          "resetting": "Calibrating",
+          "motor_disconnected": "Motor disconnected",
+          "overload": "Overload"
+        }
+      },
+      "smartoffice_tv_mode": {
+        "name": "Movement mode",
+        "state": {
+          "manual": "Manual",
+          "auto": "Automatic"
+        }
       }
     },
     "light": {
@@ -18021,6 +18067,13 @@
           "jazz": "Jazz",
           "relax": "Relax",
           "game": "Game"
+        }
+      },
+      "smartoffice_desk_unit": {
+        "name": "Desk display units",
+        "state": {
+          "cm": "Centimeters",
+          "inch": "Inches"
         }
       }
     },
@@ -28347,6 +28400,12 @@
     },
     "sleep_spa_audio_input_unknown": {
       "message": "The bed did not report its current audio input. Try again when the bed is reachable."
+    },
+    "smartoffice_calibration_failed": {
+      "message": "The mount reported a fault during calibration."
+    },
+    "smartoffice_receiver": {
+      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
     }
   },
   "issues": {
