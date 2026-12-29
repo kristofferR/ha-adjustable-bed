@@ -33,7 +33,7 @@ def bed(product="0", selector=4):
 
 @pytest.mark.parametrize("product", app.PRODUCTS)
 @pytest.mark.parametrize("selector", (0, 2, 3, 4, 5, 6, 7, 8, 9))
-def test_all_144_dispatch_cells_are_independent(product, selector):
+def test_product_and_selector_dispatch_are_independent(product, selector):
     ctrl = bed(product, selector)
     spec = app.PRODUCTS[product]
     assert tuple(row.key for row in ctrl.motor_control_specs) == (
@@ -49,8 +49,8 @@ def test_all_144_dispatch_cells_are_independent(product, selector):
     assert ctrl.execution.hold == "latched" and not ctrl.execution.concurrent
     assert all(row.hold and row.hold.stop_scope == "side" for row in ctrl.motor_control_specs)
     assert not ctrl.position_number_specs
-    assert ctrl.supports_lights == (product not in ("2", "20"))
-    assert ctrl.memory_slot_count == (0 if product == "1" else 1 if product == "20" else 2)
+    assert ctrl.supports_lights == (product not in ("2", "16", "20"))
+    assert ctrl.memory_slot_count == (0 if product in ("1", "16") else 1 if product == "20" else 2)
     assert bool(ctrl.app.saves) == (product in ("12", "13", "20"))
 
 
@@ -62,6 +62,9 @@ def test_all_144_dispatch_cells_are_independent(product, selector):
         ("X-SLEEP", {89: bytes((0, 1, 2, 3, 4, 5, 128))}, 9),
         ("SMARTBED", {89: bytes((0, 1, 2, 3, 5))}, 5),
         ("SMARTBED417", {}, 6),
+        ("prefix smartbed466 suffix", {}, 6),
+        ("SMARTBED466 SMARTBED7404", {}, 7),
+        ("SMARTBED466 OKIN", {}, 4),
         ("SMARTBED7404", {}, 7),
         ("smartbed7411", {}, 8),
         ("Smartbed8401", {}, 8),
@@ -153,12 +156,12 @@ def test_dispatch_buffers_only_original_twenty_byte_fe16():
 @pytest.mark.parametrize(
     "packet,expected",
     [
-        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False, 3, True)),
-        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True, 3, True)),
-        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False, 0, True)),
+        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False, 3, True, 2)),
+        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True, 3, True, 2)),
+        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False, 0, True, 0)),
         # The prompt volume is the high nibble of byte 8; a prompt-mute nibble
         # other than 0 in byte 12 means unmuted.
-        ("2a000006810b00f4c60000041058025902", state.Massage(True, 2, 4, 1, 2, False, 12, False)),
+        ("2a000006810b00f4c60000041058025902", state.Massage(True, 2, 4, 1, 2, False, 12, False, 15)),
     ],
 )
 def test_source_sonic_massage_valid_notifications(packet, expected):
@@ -317,12 +320,17 @@ async def test_sonic_selectors_keep_the_products_own_massage_switch(product, sel
     if switch is None:
         return
     ctrl.write_command = AsyncMock()
-    await switch.set_fn(ctrl, True)
-    await switch.set_fn(ctrl, False)
-    # The bed page's P2 massageAll and massageStopAll, not the sonic page's records.
-    assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == [
-        "aa000002010140", "aa000002010141",
-    ]
+    with virtual_clock():
+        await switch.set_fn(ctrl, True)
+        await switch.set_fn(ctrl, False)
+    expected = ["aa000002010140", "aa000002010141"]
+    if product == "17":
+        query = "00b0" if selector == 8 else "2a0000078100"
+        suffix = [query, "aa000001010400000000", "aa0000010200"]
+        if selector == 8:
+            suffix.append(query)
+        expected = [frame for toggle in expected for frame in (toggle, *suffix)]
+    assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == expected
 
 
 @pytest.mark.parametrize("selector", (8, 9))
@@ -341,11 +349,13 @@ async def test_sonic_selectors_reach_the_bed_speaker(selector):
     ctrl.write_command = write
     buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
     numbers = {spec.key: spec for spec in ctrl.controller_number_specs}
-    for key in ("previous_track", "play_pause", "next_track", "reset_speaker"):
+    for key in ("previous_track", "play_pause", "next_track"):
         await buttons["symphony_" + key].press_fn(ctrl)
     assert buttons["symphony_reset_speaker"].enforce_confirmation
-    # The app's 2.8.0 page hides the speaker volume slider.
     assert set(numbers) == {"symphony_prompt_volume"}
+    speaker = ctrl.controller_media_player_specs[0]
+    assert speaker.set_volume_fn is not None
+    await speaker.set_volume_fn(ctrl, 12)
     await numbers["symphony_prompt_volume"].set_fn(ctrl, 9)
     await numbers["symphony_prompt_volume"].set_fn(ctrl, 0)
     # The audio tab's back, play/pause and next keys and Reset Speaker; prompt volume
@@ -354,7 +364,7 @@ async def test_sonic_selectors_reach_the_bed_speaker(selector):
         "aa0000060a020005",
         "aa0000060a020007",
         "aa0000060a020006",
-        "aa00000609020001",
+        "aa0000060402000c",
         "2a0000068100",
         "aa0000060d020009",
         "aa00000609020003",

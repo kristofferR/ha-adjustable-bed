@@ -4267,12 +4267,15 @@ def _symphony_sleep_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
 
 
 def _symphony_seed(_hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None) -> dict[str, Any]:
-    from .profiles.symphony import selector_from_scan
+    from .profiles.symphony import SELECTORS, selector_from_scan
 
     if discovered is None:
         return dict(data)
     name = discovered.device.name or discovered.name
-    return {CONF_PROTOCOL_VARIANT: str(selector_from_scan(name, discovered.manufacturer_data)), CONF_BLE_DEVICE_NAME: name, **data}
+    seeded = {CONF_BLE_DEVICE_NAME: name, **data}
+    if data.get(CONF_PROTOCOL_VARIANT) not in SELECTORS:
+        seeded[CONF_PROTOCOL_VARIANT] = str(selector_from_scan(name, discovered.manufacturer_data))
+    return seeded
 
 
 def _symphony_products(_data: Mapping[str, Any]) -> Mapping[str, str]:

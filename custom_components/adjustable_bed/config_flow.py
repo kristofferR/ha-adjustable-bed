@@ -2003,7 +2003,9 @@ def _motor_count_options(
         if protocol_variant in ("standard", "cb", "dacheng"):
             return [2, 3, 4]
         return [2, 3, 4, 5]
-    if bed_type in ("symphony", BED_TYPE_DAUPHIN, BED_TYPE_LANGJUE):
+    if bed_type == "symphony":
+        return [1, 2, 3, 4, 5]
+    if bed_type in (BED_TYPE_DAUPHIN, BED_TYPE_LANGJUE):
         # Hidden and derived from the selected model, including five-motor layouts.
         return [2, 3, 4, 5]
     if bed_type in {

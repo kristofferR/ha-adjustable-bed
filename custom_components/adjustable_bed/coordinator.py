@@ -4155,7 +4155,11 @@ class AdjustableBedCoordinator(
         slot = app_state_slot(
             self._bed_type, self._protocol_variant, controller.persisted_app_state_key
         )
-        stored = await self._app_state_store.async_slot(slot)
+        fallback = {}
+        if (key := controller.previous_app_state_key) is not None:
+            fallback_slot = app_state_slot(self._bed_type, self._protocol_variant, key)
+            fallback = await self._app_state_store.async_slot(fallback_slot)
+        stored = await self._app_state_store.async_slot(slot) or fallback
         self._app_state_restoring = True
         try:
             for previous, previous_slot in self._app_state_slots.items():

@@ -12050,6 +12050,10 @@
  "sensor:symphony_protocol": {
   "card_section": "hidden"
  },
+ "sensor:symphony_vibration_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:taly_pressure_1": {
   "card_section": "hidden"
  },

@@ -1632,6 +1632,11 @@ class BedController(GattWriter):
         return None
 
     @property
+    def previous_app_state_key(self) -> str | None:
+        """An old slot this route may restore when the current slot is empty."""
+        return None
+
+    @property
     def explicit_app_state_writes(self) -> bool:
         """Only persist confirmed edits, never autosave a notification's view of them."""
         return False
