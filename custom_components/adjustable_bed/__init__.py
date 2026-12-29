@@ -3248,8 +3248,10 @@ def _gen2_entry_update_listener(
                 and entry.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
                 and isinstance(controller := coordinator.capability_controller, LeggettGen2Controller)
             ):
-                controller.apply_layout({**entry.data, **entry.options})
-                coordinator.async_reconcile_capability_entities()
+                try:
+                    await controller.async_apply_saved_layout()
+                finally:
+                    coordinator.async_reconcile_capability_entities()
 
     return update
 

@@ -2973,6 +2973,22 @@ class AdjustableBedCoordinator(
                     # Capture the role chosen during preparation. It remains the
                     # owner of operation cleanup even if readiness changes later.
                     disconnected_transport = controller.requires_disconnected_transport is True
+                if (
+                    self._bed_type == BED_TYPE_LEGGETT_GEN2
+                    and not cancel_event.is_set()
+                ):
+                    from .beds.leggett.gen2 import LeggettGen2Controller
+
+                    # The entry save is visible before its listener can acquire this lane.
+                    if isinstance(controller, LeggettGen2Controller):
+                        if self.entry.data.get(CONF_BED_TYPE) != BED_TYPE_LEGGETT_GEN2:
+                            raise BedNotConnectedError
+                        if isinstance(self.entry, ChildEntryView):
+                            await controller.async_refresh_feedback(cancel_event=cancel_event)
+                        elif await controller.async_apply_saved_layout(cancel_event=cancel_event):
+                            self.async_reconcile_capability_entities()
+                        if self.entry.data.get(CONF_BED_TYPE) != BED_TYPE_LEGGETT_GEN2:
+                            raise BedNotConnectedError
                 released_during_preparation = (
                     scheduler_managed
                     and command_context is not None
@@ -2991,18 +3007,6 @@ class AdjustableBedCoordinator(
                     if raise_on_lock_cancel:
                         raise asyncio.CancelledError
                     return None
-                if (
-                    self._bed_type == BED_TYPE_LEGGETT_GEN2
-                    and isinstance(self.entry, ConfigEntry)
-                    and self.entry.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
-                ):
-                    from .beds.leggett.gen2 import LeggettGen2Controller
-
-                    # The entry save is visible before its listener can acquire this lane.
-                    if isinstance(controller, LeggettGen2Controller) and controller.apply_layout(
-                        {**self.entry.data, **self.entry.options}
-                    ):
-                        self.async_reconcile_capability_entities()
                 self._active_operation_name = operation_name
                 self._last_protocol_operation_start = datetime.now(UTC)
                 operation_link = self._client

@@ -14,8 +14,10 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.leggett.gen2 import LeggettGen2Controller
 from custom_components.adjustable_bed.codec.leggett_gen2 import LeggettGen2Commands
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.pairing import (
     build_pair_entry_data,
     effective_child_data,
@@ -28,6 +30,12 @@ from custom_components.adjustable_bed.pairing_candidates import (
 )
 from custom_components.adjustable_bed.profile_migration import async_staged_runtime
 from custom_components.adjustable_bed.runtime_data import entry_runtime
+from custom_components.adjustable_bed.state_keys import (
+    LIGHT_LEVEL,
+    REMOTE_CONTROL_LOCK,
+    UNDER_BED_LIGHTS_RGB,
+    massage_intensity,
+)
 from scripts.wire_snapshot import FakeClock, virtual_time
 from tests.test_config_flow import BluezReadStatus, LocalBondInventory, _patch_inventory
 from tests.test_leggett_family_flow import entry_for, reconfigure
@@ -393,10 +401,910 @@ async def test_reconfigure_updates_the_existing_light_in_both_directions(
     assert _entity_id(hass, "light", "under_bed_lights") == light
     assert hass.states.get(light).state != "unavailable"
     assert hass.states.get(light).attributes["supported_color_modes"] == ["onoff"]
-    client.write_gatt_char.assert_not_awaited()
+    assert _writes(client) == [b"GET STATE"]
     client.disconnect.assert_not_awaited()
     mock_establish_connection.assert_not_awaited()
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("service", "mode"), [("turn_on", 1), ("turn_off", 4), ("turn_on", None)])
+async def test_restored_single_colour_light_uses_reported_power(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    service,
+    mode,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10012,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    notify = client.start_notify.await_args.args[1]
+    light = _entity_id(hass, "light", "under_bed_lights")
+    report = bytearray([0, 0, 0, 0, 0, 0, mode or 1, 255, 255, 255, 255])
+    notify(None, report)
+    with _lookup(advertisement(10013)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+
+    async def receiver(_uuid, frame, **_kwargs):
+        if frame == b"GET STATE" and mode is not None:
+            notify(None, report)
+
+    client.write_gatt_char.side_effect = receiver
+    client.write_gatt_char.reset_mock()
+    with _lookup(advertisement(10012)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+        if mode is None:
+            with pytest.raises(HomeAssistantError, match="light's state is not known"):
+                await hass.services.async_call(
+                    "light", service, {"entity_id": light}, blocking=True
+                )
+        else:
+            await hass.services.async_call("light", service, {"entity_id": light}, blocking=True)
+            assert hass.states.get(light).state == ("on" if mode == 1 else "off")
+        assert _writes(client) == [b"GET STATE"] * (2 if mode is None else 1)
+        assert client.start_notify.await_args.args[1] is notify
+        if mode is not None:
+            change_power = "turn_off" if mode == 1 else "turn_on"
+            assert await _call(hass, client, "light", change_power, {"entity_id": light}) == [
+                b"UBL TOGGLE",
+            ]
+
+
+@pytest.mark.parametrize(
+    ("original_product", "other_product", "withdrawn"),
+    [
+        (
+            7,
+            10012,
+            (
+                ("cover", "pillow"),
+                ("cover", "lumbar"),
+                ("number", "light_level"),
+                ("number", "massage_foot_intensity"),
+                ("button", "massage_all_toggle"),
+                ("button", "massage_foot_up"),
+                ("button", "massage_foot_down"),
+                ("select", "controller_select_leggett_gen2_wave_speed"),
+            ),
+        ),
+        (
+            10036,
+            10013,
+            (
+                ("cover", "lumbar"),
+                ("light", "under_bed_lights"),
+                ("button", "save_light_default"),
+                ("button", "preset_memory_4"),
+                ("button", "program_memory_4"),
+                ("button", "massage_all_off"),
+                ("button", "massage_mode_step"),
+                ("number", "massage_head_intensity"),
+                ("select", "controller_select_leggett_gen2_lp_sense"),
+                ("sensor", "leggett_gen2_lp_sense_status"),
+            ),
+        ),
+        (7, 10017, (("button", "preset_flat"),)),
+    ],
+)
+async def test_reconfigure_restores_customized_model_controls(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_establish_connection,
+    enable_custom_integrations,
+    original_product,
+    other_product,
+    withdrawn,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            const.CONF_HAS_MASSAGE: True,
+            PRODUCT: original_product,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    for domain, key in withdrawn:
+        entity_id = _entity_id(hass, domain, key)
+        registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    originals = [
+        registry.async_update_entity(
+            _entity_id(hass, domain, key),
+            new_entity_id=f"{domain}.bedroom_{key}",
+            name=f"Bedroom {key}",
+            icon="mdi:bed",
+        )
+        for domain, key in withdrawn
+    ]
+    client = mock_bleak_client
+    runtime = entry_runtime(hass, entry.entry_id)
+    notify = client.start_notify.await_args.args[1]
+    notify(None, bytearray([0x21, 0x40, 0xC0, 0xC2, 0, 0, 1, 9, 15, 99, 89, 0, 0, 0, 0]))
+    assert runtime.controller_state.get(UNDER_BED_LIGHTS_RGB) == (9, 15, 99)
+    assert runtime.controller_state.get(LIGHT_LEVEL) == 89
+    assert runtime.controller_state.get(massage_intensity("foot")) is not None
+    head_level = runtime.controller_state.get(massage_intensity("head"))
+    assert head_level is not None
+    client.write_gatt_char.reset_mock()
+    client.disconnect.reset_mock()
+    mock_establish_connection.reset_mock()
+    with _lookup(advertisement(other_product)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+    assert runtime.controller_state.get(UNDER_BED_LIGHTS_RGB) is None
+    assert runtime.controller_state.get(LIGHT_LEVEL) is None
+    if other_product != 10017:
+        assert runtime.controller_state.get(massage_intensity("foot")) is None
+    if other_product == 10012:
+        assert runtime.controller_state.get(massage_intensity("head")) == head_level
+    for original in originals:
+        row = registry.async_get(original.entity_id)
+        assert row is not None
+        assert (row.id, row.name, row.icon) == (original.id, original.name, original.icon)
+        assert hass.states.get(row.entity_id).state == "unavailable"
+    with _lookup(advertisement(original_product)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+    for original in originals:
+        row = registry.async_get(original.entity_id)
+        assert (row.id, row.name, row.icon) == (original.id, original.name, original.icon)
+        assert hass.states.get(row.entity_id).state != "unavailable"
+    assert _writes(client) == [b"GET STATE"]
+    client.disconnect.assert_not_awaited()
+    mock_establish_connection.assert_not_awaited()
+    assert client.start_notify.await_args.args[1] is notify
+    if (pillow := registry.async_get("cover.bedroom_pillow")) is not None:
+        with virtual_time(FakeClock()):
+            assert await _call(
+                hass,
+                client,
+                const.DOMAIN,
+                "timed_move",
+                {
+                    "device_id": pillow.device_id,
+                    "motor": "pillow",
+                    "direction": "up",
+                    "duration_ms": 100,
+                },
+            ) == [b"M :2:", b"M ::2"]
+
+
+@pytest.mark.parametrize("reported", [True, False, None])
+async def test_reconfigure_rechecks_the_lock_after_a_lockless_model(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_establish_connection,
+    enable_custom_integrations,
+    reported,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    registry = er.async_get(hass)
+    lock = registry.async_update_entity(
+        _entity_id(hass, "switch", "remote_control_lock"), name="Bed lock"
+    )
+    device = {"device_id": lock.device_id}
+    move = {**device, "motor": "back", "direction": "up", "duration_ms": 100}
+    notify = client.start_notify.await_args.args[1]
+    notify(None, bytearray(12) + bytearray([0x80 if reported is not False else 0]))
+    if reported is None:
+        with virtual_time(FakeClock()), pytest.raises(HomeAssistantError, match="did not report"):
+            await _call(hass, client, "switch", "turn_off", {"entity_id": lock.entity_id})
+    state = {False: "off", True: "on", None: "unknown"}[reported]
+    assert hass.states.get(lock.entity_id).state == state
+    client.write_gatt_char.reset_mock()
+    client.disconnect.reset_mock()
+    mock_establish_connection.reset_mock()
+    with _lookup(advertisement(7)):
+        await _change_split(hass, entry, current=False, selected=True)
+        await hass.async_block_till_done()
+        assert hass.states.get(lock.entity_id).state == state
+    with _lookup(advertisement(10027)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+        with virtual_time(FakeClock()):
+            assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [
+                b"M :0:",
+                b"M ::0",
+            ]
+    assert hass.states.get(lock.entity_id).state == "unavailable"
+    notify(None, bytearray(13))  # The same bytes must not unlock the lockless model.
+    client.write_gatt_char.reset_mock()
+
+    async def report_unlocked(_uuid, frame, **_kwargs):
+        if frame == b"GET STATE":
+            notify(None, bytearray(13))
+
+    if reported is False:
+        client.write_gatt_char.side_effect = report_unlocked
+    with _lookup(advertisement(7)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+        assert registry.async_get(lock.entity_id).id == lock.id
+        assert client.start_notify.await_args.args[1] is notify
+        assert _writes(client) == [b"GET STATE"]
+        if reported is False:
+            assert hass.states.get(lock.entity_id).state == "off"
+            with virtual_time(FakeClock()):
+                assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [
+                    b"M :0:",
+                    b"M ::0",
+                ]
+            client.write_gatt_char.side_effect = None
+        else:
+            assert hass.states.get(lock.entity_id).state == "unknown"
+            with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+                await _call(hass, client, const.DOMAIN, "timed_move", move)
+            assert _writes(client) == [b"GET STATE"]
+        assert await _call(hass, client, const.DOMAIN, "stop_all", device) == [b"STOP"]
+        client.disconnect.assert_not_awaited()
+        mock_establish_connection.assert_not_awaited()
+        runtime = entry_runtime(hass, entry.entry_id)
+        assert isinstance(runtime, AdjustableBedCoordinator)
+        assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+        with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+            await _call(hass, client, const.DOMAIN, "timed_move", move)
+        assert _writes(client) == [b"GET STATE"]
+        notify(None, bytearray(13))  # A report from the old link does not count.
+        assert hass.states.get(lock.entity_id).state == "unknown"
+        client.start_notify.await_args.args[1](None, bytearray(13))
+        assert hass.states.get(lock.entity_id).state == "off"
+        with virtual_time(FakeClock()):
+            assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [
+                b"M :0:",
+                b"M ::0",
+            ]
+
+
+async def test_reconnect_uses_the_advertised_lock_capability_without_resaving_the_entry(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    client = mock_bleak_client
+    client.start_notify.await_args.args[1](None, bytearray(12) + bytearray([0x80]))
+    back = er.async_get(hass).async_get(_entity_id(hass, "cover", "back"))
+    move = {"device_id": back.device_id, "motor": "back", "direction": "up", "duration_ms": 100}
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    with _lookup(advertisement(10027)), virtual_time(FakeClock()):
+        assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [b"M :0:", b"M ::0"]
+    assert _writes(client) == [b"GET STATE", b"M :0:", b"M ::0"]
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    with _lookup(advertisement(7)), pytest.raises(HomeAssistantError, match="Wait for the bed"):
+        await _call(hass, client, const.DOMAIN, "timed_move", move)
+    assert _writes(client) == [b"GET STATE"]
+    assert entry_runtime(hass, entry.entry_id) is runtime
+    assert entry.data[PRODUCT] == 7
+
+
+@pytest.mark.parametrize("read_error", [BleakError, asyncio.CancelledError])
+async def test_failed_restore_read_retries_before_moving(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    read_error,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10027,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    notify = client.start_notify.await_args.args[1]
+    back = _entity_id(hass, "cover", "back")
+    device = {"device_id": er.async_get(hass).async_get(back).device_id}
+    move = {**device, "motor": "back", "direction": "up", "duration_ms": 100}
+    replies = iter([read_error, None])
+
+    async def receiver(_uuid, frame, **_kwargs):
+        if frame == b"GET STATE":
+            if fault := next(replies):
+                raise fault("restore read failed")
+            notify(None, bytearray(13))
+
+    client.write_gatt_char.side_effect = receiver
+    client.write_gatt_char.reset_mock()
+    with _lookup(advertisement(7)), virtual_time(FakeClock()):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+        assert _writes(client) == [b"GET STATE"]
+        await hass.services.async_call(const.DOMAIN, "stop_all", device, blocking=True)
+        assert _writes(client) == [b"GET STATE", b"STOP"]
+        await hass.services.async_call(const.DOMAIN, "timed_move", move, blocking=True)
+        assert _writes(client) == [b"GET STATE", b"STOP", b"GET STATE", b"M :0:", b"M ::0"]
+        lock = _entity_id(hass, "switch", "remote_control_lock")
+        assert hass.states.get(lock).state == "off"
+
+
+@pytest.mark.parametrize("early_release", [False, True])
+async def test_head_two_command_rechecks_the_saved_layout_after_the_state_read(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    early_release,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10027,
+            SPLIT: True,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    client = mock_bleak_client
+    second = er.async_get(hass).async_get(_entity_id(hass, "cover", "second_head"))
+    device = {"device_id": second.device_id}
+    move = {**device, "motor": "second_head", "direction": "up", "duration_ms": 100}
+    lease = {"hold_owner": "dashboard", "hold_generation": 1} if early_release else {}
+    if early_release:
+        move = {**move, **lease, "duration_ms": 750}
+    notify = client.start_notify.await_args.args[1]
+    read_started, finish_read, start_listener = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    command_guard = runtime.async_command_operation_guard
+
+    @asynccontextmanager
+    async def defer_layout_listener():
+        await start_listener.wait()
+        async with command_guard():
+            yield
+
+    async def receiver(_uuid, frame, **_kwargs):
+        if frame == b"GET STATE":
+            read_started.set()
+            await finish_read.wait()
+            notify(None, bytearray(13))
+
+    client.write_gatt_char.side_effect = receiver
+    client.write_gatt_char.reset_mock()
+    with patch.object(runtime, "async_command_operation_guard", defer_layout_listener):
+        async with asyncio.timeout(3):
+            async with command_guard():
+                command = asyncio.create_task(
+                    hass.services.async_call(const.DOMAIN, "timed_move", move, blocking=True)
+                )
+                while runtime.command_scheduler.active is None:
+                    await asyncio.sleep(0)
+                hass.config_entries.async_update_entry(entry, data={**entry.data, PRODUCT: 7})
+            try:
+                await read_started.wait()
+                if early_release:
+                    active = runtime.command_scheduler.active
+                    assert active is not None
+                    release = asyncio.create_task(
+                        hass.services.async_call(
+                            const.DOMAIN,
+                            "stop_all",
+                            {**device, **lease, "hold_cancelled": True},
+                            blocking=True,
+                        )
+                    )
+                    await active.context.cancel_event.wait()
+                    finish_read.set()
+                    await asyncio.gather(command, release)
+                else:
+                    with _lookup(advertisement(7)):
+                        await _change_split(hass, entry, current=True, selected=False)
+                    assert entry.data[SPLIT] is False
+                    finish_read.set()
+                    with pytest.raises(HomeAssistantError, match="second.head"):
+                        await command
+                assert _writes(client) == [b"GET STATE"]
+                if early_release:
+                    assert await _call(hass, client, const.DOMAIN, "stop_all", device) == [b"STOP"]
+            finally:
+                finish_read.set()
+                start_listener.set()
+        await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("service", "control"), [("hold_control", {"control": "flat"}), ("goto_preset", {"preset": 4})]
+)
+async def test_saved_layout_changes_during_a_position_hold(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    service,
+    control,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    flat = _entity_id(hass, "button", "preset_flat")
+    device_id = er.async_get(hass).async_get(flat).device_id
+    client = mock_bleak_client
+    client.write_gatt_char.reset_mock()
+    holding, resume = asyncio.Event(), asyncio.Event()
+
+    async def pause_hold(delay, _cancel):
+        delay.close()
+        holding.set()
+        await resume.wait()
+
+    async def move():
+        await hass.services.async_call(
+            const.DOMAIN,
+            service,
+            {"device_id": device_id, "duration": 0.5, **control},
+            blocking=True,
+        )
+
+    with (
+        patch("custom_components.adjustable_bed.beds.leggett.gen2.cancellable", pause_hold),
+        _lookup(advertisement(10017)),
+    ):
+        async with asyncio.timeout(3):
+            command = asyncio.create_task(move())
+            try:
+                await holding.wait()
+                await _change_split(hass, entry, current=False, selected=False)
+                assert entry.data[PRODUCT] == 10017
+            finally:
+                resume.set()
+            (result,) = await asyncio.gather(command, return_exceptions=True)
+        assert not any(frame.startswith(b"MEM ") for frame in _writes(client))
+        assert isinstance(result, HomeAssistantError)
+        await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "key", "fields", "product"),
+    [
+        ("cover", "open_cover", "pillow", {}, 10012),
+        ("button", "press", "preset_flat", {}, 10017),
+        ("button", "press", "program_memory_4", {}, 10017),
+        ("switch", "turn_on", "remote_control_lock", {}, 10027),
+        ("number", "set_value", "light_level", {"value": 65}, 10012),
+        ("button", "press", "massage_foot_up", {}, 10012),
+    ],
+)
+async def test_saved_layout_changes_while_the_command_waits_to_write(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    domain,
+    service,
+    key,
+    fields,
+    product,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+            const.CONF_HAS_MASSAGE: True,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    controller = runtime.controller
+    assert controller is not None
+    entity_id = _entity_id(hass, domain, key)
+    client = mock_bleak_client
+    client.write_gatt_char.reset_mock()
+    pending = asyncio.Event()
+    write_lane = controller._gatt_write_lane
+
+    @asynccontextmanager
+    async def observe_lane(skip_if_busy):
+        pending.set()
+        async with write_lane(skip_if_busy) as acquired:
+            yield acquired
+
+    with (
+        patch.object(controller, "_gatt_write_lane", observe_lane),
+        _lookup(advertisement(product)),
+        virtual_time(FakeClock()),
+    ):
+        async with asyncio.timeout(3):
+            async with controller.ble_lock:
+                command = asyncio.create_task(
+                    hass.services.async_call(
+                        domain,
+                        service,
+                        {"entity_id": entity_id, **fields},
+                        blocking=True,
+                    )
+                )
+                await pending.wait()
+                await _change_split(hass, entry, current=False, selected=False)
+                assert entry.data[PRODUCT] == product
+            (result,) = await asyncio.gather(command, return_exceptions=True)
+        assert _writes(client) == []
+        assert isinstance(result, HomeAssistantError)
+        await hass.async_block_till_done()
+
+
+async def test_active_second_head_releases_when_a_new_layout_is_saved(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+            SPLIT: True,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    client.write_gatt_char.reset_mock()
+    second = er.async_get(hass).async_get(_entity_id(hass, "cover", "second_head"))
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def receiver(_uuid, frame, **_kwargs):
+        if frame == b"M :4:" and not started.is_set():
+            started.set()
+            await finish.wait()
+
+    client.write_gatt_char.side_effect = receiver
+    fields = {
+        "device_id": second.device_id,
+        "motor": "second_head",
+        "direction": "up",
+        "duration_ms": 750,
+        "hold_owner": "dashboard",
+        "hold_generation": 1,
+    }
+    with _lookup(advertisement(7)):
+        async with asyncio.timeout(3):
+            command = asyncio.create_task(
+                hass.services.async_call(const.DOMAIN, "timed_move", fields, blocking=True)
+            )
+            await started.wait()
+            try:
+                await _change_split(hass, entry, current=True, selected=False)
+            finally:
+                finish.set()
+            (result,) = await asyncio.gather(command, return_exceptions=True)
+            assert isinstance(result, HomeAssistantError)
+        await hass.async_block_till_done()
+    assert _writes(client) == [b"M :4:", b"M ::4"]
+
+
+async def test_gen2_child_checks_its_lock_and_saved_model_at_dispatch(
+    hass,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    left = {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2, PRODUCT: 7}
+    right = {**left, CONF_ADDRESS: "AA:BB:CC:DD:EE:11"}
+    pair = build_pair_entry_data(left, right, name="Dual bed")
+    entry = MockConfigEntry(domain=const.DOMAIN, title="Dual bed", data=pair, version=5)
+    entry.add_to_hass(hass)
+    with _lookup(None):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, PairedBedCoordinator)
+    first = runtime.child_for_side(const.SIDE_LEFT)
+    other = runtime.child_for_side(const.SIDE_RIGHT)
+    assert isinstance(first, AdjustableBedCoordinator)
+    assert isinstance(other, AdjustableBedCoordinator)
+    assert await first.async_ensure_connected()
+    controller = first.controller
+    assert isinstance(controller, LeggettGen2Controller)
+    client = mock_bleak_client
+    controller._handle_state_notification(None, bytearray(12) + bytearray([0x80]))
+    # The other child's known unlock cannot admit motion on this receiver.
+    other.handle_controller_state_updates(REMOTE_CONTROL_LOCK(False))
+    pillow = _entity_id(hass, "cover", "pillow")
+    target = {"device_id": er.async_get(hass).async_get(pillow).device_id}
+    move = {**target, "motor": "pillow", "direction": "up", "duration_ms": 100}
+    with pytest.raises(HomeAssistantError, match="Control lock"):
+        await _call(hass, client, const.DOMAIN, "timed_move", move)
+    client.write_gatt_char.assert_not_awaited()
+
+    controller._handle_state_notification(None, bytearray(13))
+    pending = asyncio.Event()
+    write_lane = controller._gatt_write_lane
+
+    @asynccontextmanager
+    async def observe_lane(skip_if_busy):
+        pending.set()
+        async with write_lane(skip_if_busy) as acquired:
+            yield acquired
+
+    with (
+        patch.object(controller, "_gatt_write_lane", observe_lane),
+        patch.object(hass.config_entries, "async_reload", return_value=True),
+        virtual_time(FakeClock()),
+    ):
+        async with asyncio.timeout(3):
+            async with controller.ble_lock:
+                command = asyncio.create_task(
+                    hass.services.async_call(const.DOMAIN, "timed_move", move, blocking=True)
+                )
+                await pending.wait()
+                children = [
+                    {**child, PRODUCT: 10012}
+                    if child[const.CONF_SIDE] == const.SIDE_LEFT
+                    else child
+                    for child in entry.data[const.CONF_PAIR_CHILDREN]
+                ]
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, const.CONF_PAIR_CHILDREN: children}
+                )
+            (result,) = await asyncio.gather(command, return_exceptions=True)
+        assert isinstance(result, HomeAssistantError)
+        assert _writes(client) == []
+        assert await _call(hass, client, const.DOMAIN, "stop_all", target) == [b"STOP"]
+        await hass.async_block_till_done()
+
+
+async def test_reconnected_lamp_requires_current_power_feedback(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10012,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    client = mock_bleak_client
+    light = _entity_id(hass, "light", "under_bed_lights")
+    on = bytearray([0, 0, 0, 0, 0, 0, 1, 255, 255, 255, 255])
+    old_notify = client.start_notify.await_args.args[1]
+    old_notify(None, on)
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    with _lookup(advertisement(10013)):
+        assert await runtime.async_ensure_connected()
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    with _lookup(advertisement(10012)):
+        assert await runtime.async_ensure_connected()
+        old_notify(None, on)
+        client.write_gatt_char.reset_mock()
+        for action in ("turn_on", "turn_off"):
+            with pytest.raises(HomeAssistantError, match="light's state is not known"):
+                await hass.services.async_call("light", action, {"entity_id": light}, blocking=True)
+        assert b"UBL TOGGLE" not in _writes(client)
+        client.start_notify.await_args.args[1](None, on)
+        assert await _call(hass, client, "light", "turn_on", {"entity_id": light}) == []
+        assert await _call(hass, client, "light", "turn_off", {"entity_id": light}) == [
+            b"UBL TOGGLE"
+        ]
+
+
+@pytest.mark.parametrize("reports_on_retry", [False, True])
+async def test_a_silent_lock_refresh_gets_one_more_attempt(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    reports_on_retry,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10027,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    notify = client.start_notify.await_args.args[1]
+    device_id = er.async_get(hass).async_get(_entity_id(hass, "cover", "back")).device_id
+    move = {"device_id": device_id, "motor": "back", "direction": "up", "duration_ms": 100}
+    call = hass.services.async_call
+    requests = 0
+
+    async def receiver(_uuid, frame, **_kwargs):
+        nonlocal requests
+        if frame == b"GET STATE":
+            requests += 1
+            if reports_on_retry and requests == 2:
+                notify(None, bytearray(13))
+
+    client.write_gatt_char.side_effect = receiver
+    client.write_gatt_char.reset_mock()
+    with _lookup(advertisement(7)), virtual_time(FakeClock()):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+        assert _writes(client) == [b"GET STATE"]
+        if reports_on_retry:
+            await call(const.DOMAIN, "timed_move", move, blocking=True)
+            assert _writes(client) == [b"GET STATE", b"GET STATE", b"M :0:", b"M ::0"]
+        else:
+            for _ in range(3):
+                with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+                    await call(const.DOMAIN, "timed_move", move, blocking=True)
+            assert _writes(client) == [b"GET STATE", b"GET STATE"]
+            notify(None, bytearray(13))
+            assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [
+                b"M :0:",
+                b"M ::0",
+            ]
+
+
+async def test_switching_lp_sense_scales_refreshes_the_live_setting(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 10,
+            SPLIT: False,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = mock_bleak_client
+    notify = client.start_notify.await_args.args[1]
+    report = bytearray(12) + bytearray([2])
+    select = _entity_id(hass, "select", "controller_select_leggett_gen2_lp_sense")
+    notify(None, report)
+    assert hass.states.get(select).state == "low"
+
+    async def receiver(_uuid, frame, **_kwargs):
+        if frame == b"GET STATE":
+            notify(None, report)
+
+    client.write_gatt_char.side_effect = receiver
+    client.write_gatt_char.reset_mock()
+    with _lookup(advertisement(12)):
+        await _change_split(hass, entry, current=False, selected=False)
+        await hass.async_block_till_done()
+    assert _writes(client) == [b"GET STATE"]
+    assert hass.states.get(select).state == "medium"
+    assert client.start_notify.await_args.args[1] is notify
+
+
+@pytest.mark.parametrize(
+    ("reconnected_product", "reported"), [(7, True), (10012, True), (5, False)]
+)
+async def test_reconnect_does_not_reuse_the_previous_links_unlock(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    reconnected_product,
+    reported,
+):
+    entry = entry_for(
+        hass,
+        **{
+            CONF_ADDRESS: ADDRESS,
+            const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2,
+            PRODUCT: 7,
+        },
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    client = mock_bleak_client
+    old_notify = client.start_notify.await_args.args[1]
+    lock = _entity_id(hass, "switch", "remote_control_lock")
+    if reported:
+        old_notify(None, bytearray(13))
+    assert hass.states.get(lock).state == ("off" if reported else "unknown")
+    device = {"device_id": er.async_get(hass).async_get(lock).device_id}
+    move = {**device, "motor": "back", "direction": "up", "duration_ms": 100}
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    with _lookup(advertisement(reconnected_product)), virtual_time(FakeClock()):
+        if not reported:
+            assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [
+                b"M :0:",
+                b"M ::0",
+            ]
+            assert _writes(client) == [b"GET STATE", b"M :0:", b"M ::0"]
+            return
+        with pytest.raises(HomeAssistantError, match="Wait for the bed"):
+            await _call(hass, client, const.DOMAIN, "timed_move", move)
+        assert _writes(client) == [b"GET STATE"]
+        old_notify(None, bytearray(13))
+        assert hass.states.get(lock).state == "unknown"
+        back = _entity_id(hass, "cover", "back")
+        assert await _call(hass, client, "cover", "stop_cover", {"entity_id": back}) == [b"M ::0"]
+        assert await _call(hass, client, const.DOMAIN, "stop_all", device) == [b"STOP"]
+        client.start_notify.await_args.args[1](None, bytearray(13))
+        assert await _call(hass, client, const.DOMAIN, "timed_move", move) == [b"M :0:", b"M ::0"]
 
 
 @pytest.mark.parametrize("with_initial_report", [False, True])
