@@ -1127,7 +1127,8 @@ def _jiecang_profile(data: Mapping[str, Any]) -> jiecang_profiles.JiecangProfile
 def _jiecang_layouts(data: Mapping[str, Any]) -> Mapping[str, str]:
     profile = _jiecang_profile(data)
     keys = profile.layouts if profile is not None else JIECANG_APP_LAYOUTS
-    return {key: JIECANG_APP_LAYOUTS[key] for key in keys}
+    manual = {key: JIECANG_APP_LAYOUTS[key] for key in keys}
+    return {"auto": "Detect from bed", **manual} if profile is jiecang_profiles.DREAMASK_V2 else manual
 
 
 def _jiecang_transports(data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -1137,7 +1138,7 @@ def _jiecang_transports(data: Mapping[str, Any]) -> Mapping[str, str]:
 
 
 def _jiecang_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    """Require the app's own layout and transport; nothing is inferred from hardware."""
+    """Require a layout and transport the selected app knows how to use."""
     profile = _jiecang_profile(data)
     if profile is None:
         return {CONF_JIECANG_APP_PROFILE: "jiecang_app_required"}
@@ -1147,7 +1148,7 @@ def _jiecang_errors(data: Mapping[str, Any]) -> dict[str, str]:
         else "jiecang_app_required"
     )
     errors = {}
-    if data.get(CONF_JIECANG_APP_LAYOUT) not in profile.layouts:
+    if data.get(CONF_JIECANG_APP_LAYOUT) not in _jiecang_layouts(data):
         errors[CONF_JIECANG_APP_LAYOUT] = error
     if data.get(CONF_JIECANG_APP_TRANSPORT, "auto") not in ("auto", *profile.transports):
         errors[CONF_JIECANG_APP_TRANSPORT] = error
@@ -1158,6 +1159,17 @@ def _jiecang_title(data: Mapping[str, Any]) -> str:
     from .const import JIECANG_APP_PROFILES
 
     return JIECANG_APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""), "Jiecang app")
+
+
+_JIECANG_APP_OWNS: Final = {
+    CONF_MOTOR_COUNT: SET_BY_PROFILE,
+    CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    CONF_DISABLE_ANGLE_SENSING: True,
+}
+_JIECANG_APP_LIGHT: Final = Question(CONF_HAS_LIGHT, default=HAS_LIGHT_DEFAULTS[BED_TYPE_JIECANG_APP])
+_JIECANG_APP_TRANSPORT: Final = Question(
+    CONF_JIECANG_APP_TRANSPORT, _jiecang_transports, "auto", advanced=True
+)
 
 
 def _mattress1st_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -1348,15 +1360,22 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
     # The family step asks the app; the app's layout sets the axes and its own
     # cadence, and none of these apps reports positions.
     BED_TYPE_JIECANG_APP: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-        },
+        owns=_JIECANG_APP_OWNS,
         questions=(
             Question(CONF_JIECANG_APP_LAYOUT, _jiecang_layouts),
-            Question(CONF_HAS_LIGHT, default=HAS_LIGHT_DEFAULTS[BED_TYPE_JIECANG_APP]),
-            Question(CONF_JIECANG_APP_TRANSPORT, _jiecang_transports, "auto", advanced=True),
+            _JIECANG_APP_LIGHT,
+            _JIECANG_APP_TRANSPORT,
+        ),
+        validate=_jiecang_errors,
+        title=_jiecang_title,
+    ),
+    f"{BED_TYPE_JIECANG_APP}@{jiecang_profiles.DREAMASK_V2.key}": SetupProfile(
+        owns=_JIECANG_APP_OWNS,
+        questions=(
+            Question(CONF_JIECANG_APP_LAYOUT, _jiecang_layouts, "auto"),
+            _JIECANG_APP_LIGHT,
+            Question(CONF_HAS_MASSAGE, default=False),
+            _JIECANG_APP_TRANSPORT,
         ),
         validate=_jiecang_errors,
         title=_jiecang_title,

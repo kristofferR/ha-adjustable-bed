@@ -1721,7 +1721,7 @@ jiecang_wake:
       default: flat
       selector:
         select:
-          options: [flat, zero_g, anti_snore, memory_1, memory_2]
+          options: [flat, zero_g, anti_snore, memory_1, memory_2, yoga]
           translation_key: jiecang_wake_preset
     head_level:
       default: 0

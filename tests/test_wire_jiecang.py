@@ -987,3 +987,64 @@ def test_dream_relax_sessions(snapshot, instant, model, link, massage, light):
     if light:
         report = x.feedback("lights_toggle", "f1f10f000f7e", "0000050000000000" + "40")
         assert dict(report)["under_bed_lights_on"] is True
+
+
+@pytest.mark.parametrize(
+    ("layout", "transport", "down"),
+    [
+        ("standard_2", "g1", _DOWN),
+        ("standard_3_neck", "g3", _DOWN),
+        ("standard_3_lumbar", "g1", _DOWN),
+        ("standard_3_hi_low", "g1", _DOWN),
+        ("standard_3_split_upper", "g3", _DOWN),
+        ("standard_4_legacy", "g1", _DOWN),
+        ("standard_4_bilateral", "g1", _DIVIDED_DOWN),
+        ("split_series", "g1", _DOWN),
+        ("split_after_bilateral", "g3", _DOWN),
+        ("g2_legacy", "g2", _DOWN),
+    ],
+)
+def test_dreamask_v2_wire_both_instants(snapshot, instant, layout, transport, down):
+    sid = f"jiecang_app:dreamask_v2:{layout}:{transport}"
+    case = snapshot["scenarios"][sid]
+    wire_store.require_full(case, snapshot)
+    timeline = wire_contract.timeline(case, snapshot["chars"], instant)
+    rows = dict(wire_contract.ordered(
+        case["commands"], case["info"]["second"]["commands"] if instant else {},
+    ))
+
+    def writes(name):
+        return [
+            (op.at_ms - rows[name]["at_ms"], op.payload.hex())
+            for op in timeline.operations if op.command == name and op.kind in (True, False)
+        ]
+
+    startup = writes("connect")
+    clock = [frame for _, frame in startup if frame.startswith("f1f150")]
+    if transport == "g2":
+        assert not startup
+    else:
+        assert [row for row in startup if not row[1].startswith("f1f150")] == _pairs(_PHONE, 1000)
+        assert clock == ["f1f150073807100402133af97e" if instant else "f1f1500738010205030407a57e"]
+    assert writes("sync_clock")[0][1].startswith("f1f15007380710" if instant else "f1f15007380102")
+    assert writes("alarm:enabled") == [
+        (0, "f1f1510801012a061e060000af7e" if transport == "g2" else "f1f1510801012a061e060203b47e"),
+    ]
+    assert writes("lease:expire") == [
+        *((i * 100, down) for i in range(20)), (2050, _LONG), (2150, _LONG),
+    ]
+    assert writes("wake:yoga")[-6:] == [
+        *((800 + i * 7, "f1f1280200002a7e") for i in range(3)),
+        *((1600 + i * 7, _LONG) for i in range(3)),
+    ]
+    if layout == "standard_3_neck":
+        assert rows["fault:link_loss"]["intended"]
+        assert writes("fault:link_loss") == [(i * 100, _UP) for i in range(4)]
+    if layout == "standard_3_lumbar":
+        assert writes("button:dreamask_automatic_light") == [(0, _AUTO)]
+        assert not any(frame.startswith("f2f253") for _, _, _, _, frame, _ in timeline.device)
+    if layout == "standard_4_bilateral":
+        assert writes("lights_toggle") == [
+            (0, "f1f15207ffffff00000000567e"), (150, _RELAY), (230, _SHORT), (237, _LONG),
+        ]
+        assert not any(frame.startswith("f2f252") for _, _, _, _, frame, _ in timeline.device)

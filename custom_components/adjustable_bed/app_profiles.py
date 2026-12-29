@@ -709,7 +709,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     # The family step picks the app, so no question asks its key.
     BED_TYPE_JIECANG_APP: SideProfile(
         "Jiecang / Comfort Motion app",
-        frozenset({CONF_JIECANG_APP_PROFILE, CONF_HAS_MASSAGE}),
+        frozenset({CONF_JIECANG_APP_PROFILE}),
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P Adjustable Base app (older)"),

@@ -1,6 +1,6 @@
 """Jiecang BLE receivers built from the app command tables and parser vectors.
 
-ERGOBALANCE 1.0.8 (Dreamask), Dream Motion 1.0.5 and Dream Motion HD 1.0.4
+ERGOBALANCE 1.0.8 and 2.0.0 (Dreamask), Dream Motion 1.0.5 and Dream Motion HD 1.0.4
 (F001 correction), Beyosa 1.0.0, Duroflex Wave 1.0.2, NeomotionF 1.0.1
 (light correction) and Progressive Sleep 1.4.8 (alarm correction). Dreamotion
 Smart 1.1.8 uses the corrected direct-control subset. Its later bed audio
@@ -696,6 +696,165 @@ def _dream_recipe(route: Route) -> Recipe | None:
                if app in (*_DREAM, "beyosa", "duroflex_wave", "neomotion") else {}),
         },
         observe_after={"alarm:enabled": ("alarm",)} if bed.time and app not in _DREAM else {},
+    )
+
+
+_DREAMASK_PARTS = {
+    "standard_2": (0x003, "01 02 03 04 05 06"),
+    "standard_3_neck": (0x043, "01 02 03 04 19 1a"),
+    "standard_3_lumbar": (0x083, "01 02 03 04 1b 1c"),
+    "standard_3_hi_low": (0x103, "01 02 03 04 19 1a"),
+    "standard_3_split_upper": (0x00B, "01 02 03 04 20 21 23 24"),
+    "standard_4_bilateral": (0x03C, "01 02 03 04 20 21 23 24 2a 2b 2c 2d"),
+    "standard_4_legacy": (0x0C3, "01 02 03 04 19 1a 1b 1c"),
+    "split_series": (0x00F, "01 02 03 04 20 21 23 24"),
+    "split_after_bilateral": (0x00F, "01 02 03 04 20 21 23 24"),
+}
+
+
+class DreamaskV2Bed(DreamBed):
+    """Reference receiver for the ERGOBALANCE 2.0 part and feature reports."""
+
+    def __init__(self, route: Route, layout: str, link: Link) -> None:
+        super().__init__(route, "dreamask", "standard_2", link)
+        self.layout = layout
+        self.parts, opcodes = _DREAMASK_PARTS[layout]
+        payload = b"\0\0" if layout == _BILATERAL else b"\x01"
+        self.moves = {bytes([op]) + payload for op in bytes.fromhex(opcodes)}
+        self.divided = layout in (_BILATERAL, "split_after_bilateral")
+        self.split = layout in ("split_series", "split_after_bilateral")
+        self.right = self.divided or self.split or layout == "standard_3_split_upper"
+        self.software = b"\x0e" if link == G2 else b"\xdf\x04"
+        self.picker = self.light and not self.divided
+        self.legacy_light_only = route.receiver_options.get("legacy_light_only") is True
+        self.automatic_report = self.picker and not route.receiver_options.get("blind_automatic_light")
+        self.alarm = bytes.fromhex("01012a061e060203")
+        if route.receiver_options.get("wide_rgb"):
+            self.rgb = bytes.fromhex("332211ffffff")
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "subscribe" and self.link == G2:
+            result = Receiver.respond(self, action, uuid, data, now_ms, notify)
+            notify(uuid, _report(0x0E, self.software))
+            notify(uuid, _report(0x51, self.alarm))
+            return result
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and uuid == self.link.rx:
+            if self.automatic_report:
+                # Independent feedback. No command is known to solicit it.
+                self._automatic(notify)
+            if self.legacy_light_only:
+                self.status(notify, 5, 0, 0, self.lamp)
+        return result
+
+    def _query(self, key: bytes, notify: Notify) -> None:
+        if key == b"\x00\x40\0":
+            notify(self.link.rx, _report(0x0E, self.software))
+            return
+        if key == b"\x00\x01\0" and self.legacy_light_only:
+            return
+        super()._query(key, notify)
+        if key == b"\x00\x40":
+            notify(self.link.rx, _report(0x0F, self.parts.to_bytes(2, "little")))
+            # Synthetic association. The app does not tie 11 to a request.
+            notify(self.link.rx, _report(0x11, bytes([8 if self.light else 0])))
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3 and 10 <= len(data) - 4 <= 15:
+            raise ValueError("G3 has no valid name frame in this range")
+        super().rename(data)
+
+    def _massage(self, key: bytes, notify: Notify) -> bool:
+        if len(key) == 3 and key[0] in (0x12, 0x14, 0x22) and key[2] in (0, 2, 3, 4):
+            op, prefix, value = key
+            if prefix == 0 and self.divided and op in (0x12, 0x22):
+                self.pending = (LONG,)
+            elif prefix != 8 or op == 0x22 and not self.right:
+                return False
+            self.levels[int(op != 0x12)] = value
+            self._levels(notify)
+            return True
+        return super()._massage(key, notify)
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        if key == SHORT:
+            return
+        if key == b"\x11\x08":
+            self.levels = [0, 0]
+            if self.massage:
+                self._levels(notify)
+            return
+        if key == b"\x29\0\0" and self.picker:
+            self.automatic = not self.automatic
+            return
+        if self.light and key[0] == 0x52:
+            if len(key) != 8 or key[-1] not in (0, 1):
+                raise ValueError("Invalid under-bed light frame")
+            self.rgb = key[1:-1]
+            self.lamp = bool(key[-1])
+            if not self.legacy_light_only:
+                self._settings(notify)
+            return
+        if key in (b"\x0a\0\0", b"\x0c\0\0"):
+            notify(self.link.rx, _report(0x10, b"\x03"))
+        super().command(key, now_ms, notify)
+
+    def refresh(self, key: bytes) -> None:
+        if key == b"\x28\0\0" or key == b"\x0d\0\0" and not self.split:
+            self.pending = (LONG, LONG, LONG)
+        else:
+            super().refresh(key)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if not declared and error == "ServiceValidationError":
+            if name in {"head_up", "head_down", "neck_up", "neck_down", "lumbar_up",
+                        "lumbar_down", "bed_height_up", "bed_height_down"}:
+                return "The selected layout does not expose that actuator."
+            if name in {"massage_head_up", "massage_head_down", "massage_foot_up", "massage_foot_down"}:
+                return "The zone has a level control rather than a separate step control."
+            if not self.light and name in {"lights_on", "lights_off", "lights_toggle"}:
+                return "This receiver does not expose a light."
+            if not self.massage and name in {"massage_off", "massage_mode_step"}:
+                return "The receiver has no enabled massage zones."
+            if not self.picker and name in {"light_color", *_AUTO}:
+                return "This layout does not expose the light picker."
+            if name in _AUTO and not self.automatic_report:
+                return "Without a power report the automatic light is a toggle button."
+            if not self.can_rename and name == "rename_device":
+                return "The G2 receiver has no name channel."
+        if declared and name == "fault:link_loss" and error in {"ConnectionError", "BedNotConnectedError"}:
+            return "The active motion link dropped before the next write or release."
+        return super().intended(name, error, detail, declared=declared)
+
+
+def _dreamask_v2_recipe(route: Route) -> Recipe | None:
+    layout = route.receiver_options["physical_layout"]
+    if layout not in _DREAMASK_PARTS:
+        return None
+    link = next((link for link in (G1, G2, G3) if link.present(route)), None)
+    if link is None:
+        return None
+    bed = DreamaskV2Bed(route, layout, link)
+    alarm = {
+        "reference_time": "local_start", "record_identity": None,
+        "weekdays": [0, 2, 4], "hour": 6, "minute": 30, "wake_action": "yoga",
+        "head_massage_level": 2 if bed.massage else 0,
+        "foot_massage_level": 3 if bed.massage else 0,
+    }
+    return Recipe(
+        bed, renew=(1200, 800), stop_ms=1350,
+        loss_after_ms=350 if bed.drop_motion else None,
+        observe_after_notify=("layout", "memory_completion"),
+        extra={
+            "alarm:enabled": method("configure_alarm", {"alarm": {**alarm, "enabled": True}}),
+            "alarm:disabled": method("configure_alarm", {"alarm": {
+                **alarm, "enabled": False, "wake_action": "flat",
+                "head_massage_level": 0, "foot_massage_level": 0,
+            }}),
+            "wake:yoga": method("execute_wake_routine", preset="yoga", head_level=int(bed.massage)),
+            "wake:memory_2": method("execute_wake_routine", preset="memory_2"),
+            **({"fault:link_loss": method("move_back_up")} if bed.drop_motion else {}),
+        },
     )
 
 
@@ -1507,6 +1666,8 @@ class DreamRelax(Receiver):
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "jiecang_app" and route.entry_data.get("jiecang_app_profile") == "dreamask_v2":
+        return _dreamask_v2_recipe(route)
     if route.bed_type == "dream_relax":
         link = next((candidate for candidate in (G1, G3) if candidate.present(route)), None)
         if link is None or route.variant not in DREAM_RELAX_BEDS:

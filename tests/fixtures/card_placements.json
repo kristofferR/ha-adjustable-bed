@@ -9884,6 +9884,9 @@
  "sensor:dream_motion_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:dreamask_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:dreamotion_smart_back": {
   "card_section": "massage"
  },

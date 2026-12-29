@@ -182,10 +182,13 @@ def query(payload: bytes = b"") -> bytes:
     return frame(0, payload)
 
 
-def rgb(red: int, green: int, blue: int, brightness: int, seconds: int, on: bool) -> bytes:
+def rgb(
+    red: int, green: int, blue: int, brightness: int, seconds: int, on: bool,
+    *, preserve_reported_brightness: bool = False,
+) -> bytes:
     for name, value in (("red", red), ("green", green), ("blue", blue)):
         _range(name, value, 0, 255)
-    _range("brightness", brightness, 0, 100)
+    _range("brightness", brightness, 0, 255 if preserve_reported_brightness else 100)
     _range("light timeout", seconds, 0, 0xFFFF)
     return frame(0x52, bytes((blue, green, red, brightness, seconds >> 8, seconds & 255, int(on))))
 
@@ -331,6 +334,77 @@ class Notification:
     massage_back: int | None = None
     massage_legs: int | None = None
     legacy_light: bool | None = None
+
+
+@dataclass(frozen=True)
+class SoftwareReport:
+    """The two Dreamask configuration bytes, with absent extension bits zeroed."""
+
+    options: int
+    extension: int | None
+
+
+@dataclass(frozen=True)
+class ClockAlarmReport:
+    """Unvalidated fields that a profile may reconcile with its previous settings."""
+
+    enabled: bool
+    weekdays: tuple[bool, ...]
+    hour: int
+    minute: int
+    wake_code: int
+    back_level: int
+    leg_level: int
+
+
+@dataclass(frozen=True)
+class DreamaskReport(Notification):
+    software: SoftwareReport | None = None
+    parts: int | None = None
+    controls: int | None = None
+    memory_completion: int | None = None
+    clock_alarm: ClockAlarmReport | None = None
+
+
+def parse_dreamask_report(data: bytes, *, massage_levels: tuple[int, ...]) -> DreamaskReport | None:
+    """Decode Dreamask 2.0's extended configuration and full-width readback."""
+    prefix = data[:3]
+    if len(data) >= 7:
+        if prefix == b"\xf2\xf2\x0e":
+            return DreamaskReport(
+                software=SoftwareReport(data[4], data[5] if data[3] >= 2 else None)
+            )
+        if prefix == b"\xf2\xf2\x0f":
+            return DreamaskReport(parts=data[4] | ((data[5] & 1) << 8))
+        if prefix == b"\xf2\xf2\x10":
+            return DreamaskReport(memory_completion=data[4])
+        if prefix == b"\xf2\xf2\x11":
+            return DreamaskReport(controls=data[4])
+        if prefix == b"\xf2\xf2\x51":
+            alarm = None
+            if len(data) >= 14:
+                alarm = ClockAlarmReport(
+                    data[4] == 1,
+                    tuple(bool(data[6] & (1 << bit)) for bit in range(1, 8)),
+                    data[7], data[8], data[9], data[10], data[11],
+                )
+            return DreamaskReport(alarm_visible=True, clock_alarm=alarm)
+    if data[:4] == b"\xf2\xf2\x52\x07" and len(data) >= 13:
+        return DreamaskReport(
+            rgb=RGBState(
+                data[6], data[5], data[4], data[7], int.from_bytes(data[8:10], "big"), data[10] != 0
+            )
+        )
+    update = parse_notification(data, massage_levels=massage_levels)
+    if update is None or update.reapply_layout:
+        return None
+    return DreamaskReport(
+        clock_requested=update.clock_requested,
+        automatic_light=update.automatic_light,
+        massage_back=update.massage_back,
+        massage_legs=update.massage_legs,
+        legacy_light=update.legacy_light,
+    )
 
 
 def parse_notification(

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
 from ...const import DOMAIN
+from ...errors import invalid
 from ...import_executor import async_import_modules
 from ...services import (
     ATTR_FOOT_LEVEL,
@@ -15,33 +18,78 @@ from ...services import (
     DEVICE_IDS,
     SIDE_FIELD,
     _call_targets,
+    _capture_command_admission,
+    _execute_preflighted,
+    _family_command,
+    _LiveCommandChecks,
     _preflight_and_execute,
+    _preflight_each,
+    _release_preflighted,
 )
+
+if TYPE_CHECKING:
+    from ...paired_coordinator import BedChild
+    from ..base import BedController
 
 SERVICE_JIECANG_WAKE = "jiecang_wake"
 SERVICE_JIECANG_STOP_WAKE = "jiecang_stop_wake"
-JIECANG_WAKE_PRESETS = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2")
+JIECANG_WAKE_PRESETS = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2", "yoga")
 
 
 async def handle_jiecang_wake(call: ServiceCall) -> None:
     """Start the app's wake routine with its preset and massage levels."""
-    await async_import_modules(call.hass, "beds.jiecang.controller")
+    targets = _call_targets(call)
+    admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
+    await async_import_modules(call.hass, "beds.jiecang.controller", "beds.jiecang.dreamask")
     from .controller import JiecangProfileController
+    from .dreamask import DreamaskController
 
-    async def wake(controller: JiecangProfileController) -> None:
-        await controller.execute_wake_routine(
-            preset=call.data[ATTR_PRESET],
-            head_level=call.data[ATTR_HEAD_LEVEL],
-            foot_level=call.data[ATTR_FOOT_LEVEL],
+    preset = call.data[ATTR_PRESET]
+    head_level = call.data[ATTR_HEAD_LEVEL]
+    foot_level = call.data[ATTR_FOOT_LEVEL]
+    def needs_live(controller: BedController) -> bool:
+        return isinstance(controller, DreamaskController) and controller.wake_requires_live_capabilities(
+            preset, head_level, foot_level,
         )
 
-    await _preflight_and_execute(
-        _call_targets(call),
-        JiecangProfileController,
-        wake,
-        supported=lambda controller: controller.supports_wake_routine,
+    def validate_options(_child: BedChild, controller: BedController) -> None:
+        if isinstance(controller, DreamaskController):
+            controller.validate_wake(preset, head_level, foot_level)
+
+    links = _LiveCommandChecks(
+        targets, needs_live, validate_options, sequential_error="dreamask_wake_sequential",
+    )
+
+    async def validate(child: BedChild, controller: BedController) -> None:
+        if not isinstance(controller, JiecangProfileController) or not controller.supports_wake_routine:
+            raise invalid("feature_not_supported", device_name=child.name, feature="this action")
+        if isinstance(controller, DreamaskController) and needs_live(controller):
+            await controller.async_validate_wake(preset, head_level, foot_level)
+            links.record(child, controller)
+        elif preset == "yoga":
+            raise invalid("option_unavailable")
+
+    async def wake(controller: JiecangProfileController) -> None:
+        await links.execute(controller, run_wake)
+
+    async def run_wake(controller: BedController) -> None:
+        await controller.execute_wake_routine(preset=preset, head_level=head_level, foot_level=foot_level)
+
+    preflighted = await _preflight_each(
+        targets, validate, require_live=needs_live, retain_sequential_link=needs_live,
+    )
+    try:
+        links.require_current()
+    except BaseException:
+        await _release_preflighted(preflighted)
+        raise
+    await _execute_preflighted(
+        targets,
+        preflighted,
+        _family_command(JiecangProfileController, wake),
         cancel_running=True,
         resource=None,
+        admissions=admissions,
     )
 
 

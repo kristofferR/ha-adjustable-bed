@@ -3800,6 +3800,9 @@
       "vitapur_refresh": {
         "name": "Refresh bed settings"
       },
+      "dreamask_automatic_light": {
+        "name": "Toggle automatic light"
+      },
       "dream_motion_automatic_light": {
         "name": "Toggle automatic light"
       },
@@ -10294,6 +10297,9 @@
       },
       "vitapur_alarm_time": {
         "name": "Wake alarm"
+      },
+      "dreamask_alarm_time": {
+        "name": "Alarm time"
       },
       "dream_motion_alarm_time": {
         "name": "Wake alarm"
@@ -24265,6 +24271,24 @@
     "neomotion_light_state": {
       "message": "Wait for the bed to report its light settings before changing them."
     },
+    "dreamask_wake_capabilities_unknown": {
+      "message": "The bed has not reported the options needed for this wake routine. Try again after it reports its settings."
+    },
+    "dreamask_wake_sequential": {
+      "message": "Run this wake routine on one side at a time, or use concurrent Bluetooth connections for the pair. Flat without massage can run on both sides when their layouts are selected manually."
+    },
+    "live_capabilities_sequential": {
+      "message": "Run this action on one side at a time, or use concurrent Bluetooth connections for the pair. This action needs current settings from each receiver."
+    },
+    "dreamask_gatt": {
+      "message": "This bed does not expose command and notification roles for the selected Bluetooth receiver."
+    },
+    "dreamask_name": {
+      "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
+    },
+    "dreamask_name_length": {
+      "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
+    },
     "neomotion_name": {
       "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
     },
@@ -28607,6 +28631,7 @@
         "smart_bed_lea": "Smart Bed and Smart Bed LEA apps",
         "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
+        "dreamask_v2": "ERGOBALANCE 2.0 app",
         "dreamotion": "Dream Motion app (version 1)",
         "dream_motion": "Dream Motion app (version 2)",
         "dream_comfort": "Dream Comfort app",
@@ -30118,7 +30143,8 @@
         "zero_g": "Zero gravity",
         "anti_snore": "Anti-snore",
         "memory_1": "Memory 1",
-        "memory_2": "Memory 2"
+        "memory_2": "Memory 2",
+        "yoga": "Yoga"
       }
     },
     "linak_move_simultaneously_second_motor": {

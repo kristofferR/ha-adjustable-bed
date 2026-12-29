@@ -18,6 +18,7 @@ import pytest
 
 from custom_components.adjustable_bed.beds.base import BedController
 from custom_components.adjustable_bed.beds.jiecang.app import JiecangAppController
+from custom_components.adjustable_bed.beds.jiecang.dreamask import DreamaskController
 from custom_components.adjustable_bed.beds.logicdata.app import LogicdataAppController
 from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS
 from custom_components.adjustable_bed.execution import STREAM_HOLD
@@ -26,7 +27,7 @@ from tests.hold_lease_wire import intervals, leased_hold
 from tests.jiecang_vectors import FROZEN_FRAMES as JIECANG_FRAMES
 from tests.logicdata_vectors import FROZEN_FRAMES as LOGICDATA_FRAMES
 
-JIECANG_STREAM = ("dreamask", "dreamotion", "dreamhd")
+JIECANG_STREAM = ("dreamask", "dreamask_v2", "dreamotion", "dreamhd")
 LOGICDATA_STREAM = ("phone", "tablet", "sleep_smart")
 CASES = [("jiecang", key) for key in JIECANG_STREAM] + [
     ("logicdata", key) for key in LOGICDATA_STREAM
@@ -107,7 +108,13 @@ def _jiecang(coordinator: Any, key: str) -> tuple[BedController, Any, bytes, lis
         ),
         write_gatt_char=AsyncMock(),
     )
-    controller = JiecangAppController(coordinator, profile=key, layout="standard_2")
+    controller: BedController
+    if key == "dreamask_v2":
+        controller = DreamaskController(
+            coordinator, layout="standard_2", transport="g1", has_light=True, has_massage=False,
+        )
+    else:
+        controller = JiecangAppController(coordinator, profile=key, layout="standard_2")
     profile = jiecang.APP_PROFILES[key]
     held = jiecang.motion_command(profile, "standard_2", "back", True)
     return controller, client, held, [command for _, command in profile.hold.releases]
