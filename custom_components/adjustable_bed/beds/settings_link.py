@@ -29,7 +29,7 @@ from ..command_scheduler import note_frame_written
 from ..const import ADAPTER_AUTO, CONF_PREFERRED_ADAPTER
 from ..errors import BedNotConnectedError, failed
 from .cancellation import settled
-from .proxy_write import proxy_disconnect_confirmation, write_proxy_response
+from .proxy_write import close_proxy_link, proxy_disconnect_confirmation, write_proxy_response
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -188,18 +188,10 @@ async def _close(
     errors: SettingsErrors,
 ) -> None:
     if proxy is not None:
-        if not lock.proxy_disconnect_pending:
-            confirm = proxy_disconnect_confirmation(
-                client,
-                proxy,
-                error_key=errors.unconfirmed,
-                timeout=_TIMEOUT,
-            )
-            if not lock.reserve_proxy_write(confirm, caller=asyncio.current_task()):
-                raise BedNotConnectedError(errors.unconfirmed)
-            # Even a completed write keeps the address until physical teardown.
-            lock.finish_proxy_write(confirm, settled=False)
-        await lock.async_confirm_proxy_disconnect()
+        confirm = proxy_disconnect_confirmation(
+            client, proxy, error_key=errors.unconfirmed, timeout=_TIMEOUT,
+        )
+        await close_proxy_link(lock, confirm, error_key=errors.unconfirmed)
         return
     if not client.is_connected:
         return

@@ -39,6 +39,11 @@ from .bed_traits import bed_traits
 from .beds.cancellation import settled
 from .beds.gmmotor.sessions import LIVE_ENABLED as GMMOTOR_LIVE_ENABLED
 from .beds.gmmotor.sessions import sleep_intent
+from .beds.proxy_write import (
+    PROXY_DISCONNECT_TIMEOUT,
+    close_proxy_link,
+    proxy_disconnect_confirmation,
+)
 from .ble_auth import is_ble_authentication_error as _is_ble_authentication_error
 from .bluetooth_diagnostics import connection_reachability, seen_by_connectable_scanner
 from .bluetooth_freshness import async_check_advertisement, async_gate_connection
@@ -54,6 +59,7 @@ from .bluetooth_transport import (
     async_prepare_fresh_proxy_gatt,
     client_source,
     client_uses_esphome_proxy,
+    esphome_backend,
     is_esphome_proxy_path,
     require_fresh_proxy_device,
     require_fresh_proxy_reconnect,
@@ -97,6 +103,7 @@ from .const import (
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_KEESON,
+    BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_OKIN,
@@ -108,6 +115,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEDELI,
     BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
@@ -1795,7 +1803,9 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_DANDY_HOME,
                         BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE,
+                        BED_TYPE_LACE_SMART_BED,
                         BED_TYPE_LATTOFLEX,
+                        BED_TYPE_MEDELI,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
@@ -3482,7 +3492,9 @@ class CoordinatorConnectionMixin:
         self._schedule_pending_capability_reload()
 
     @contextlib.asynccontextmanager
-    async def async_transport_operation(self: AdjustableBedCoordinator, operation: str) -> AsyncGenerator[None]:
+    async def async_transport_operation(
+        self: AdjustableBedCoordinator, operation: str, *, proxy_disconnect_timeout: float | None = None,
+    ) -> AsyncGenerator[None]:
         """Hold the bed out of use for the whole of a transport operation.
 
         Removing or recreating a Bluetooth bond must not race a command or a
@@ -3499,6 +3511,9 @@ class CoordinatorConnectionMixin:
         Inside the block the bed is disconnected with its idle and reconnect
         timers cancelled. Failing to reach that state raises, so a caller can
         refuse to touch the bond rather than remove it blindly.
+
+        A proxy disconnect timeout requires confirmation from the original
+        ESPHome backend before a setup probe can use the address.
         """
         _LOGGER.info("Releasing %s for a %s operation", self._address, operation)
         # Command lock, then connection lock, then the per-address connect lock:
@@ -3507,21 +3522,28 @@ class CoordinatorConnectionMixin:
         # a bond removal is exactly what the address lock exists to prevent, and
         # taking it last is what keeps this from deadlocking against a command
         # that already holds the command lock and is waiting for the address.
+        connect_lock = async_get_connect_lock(self.hass, self._address)
         async with (
             self._command_lock,
             self._lock,
-            async_get_connect_lock(self.hass, self._address),
+            connect_lock,
         ):
             client = self._client
+            verify_proxy = proxy_disconnect_timeout is not None or self._bed_type in (
+                BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED,
+            )
             try:
-                released = await self._async_disconnect_locked(f"transport_operation_{operation}")
-            except Exception:
-                # Only BleakError is handled as a failed teardown; anything else
-                # unwinds before the fallback below can run, and the caller is
-                # about to abort. Try the same fallback close first: an occupied
-                # link is the one thing this gate exists to prevent.
+                released = await self._async_disconnect_locked(
+                    f"transport_operation_{operation}", proxy_disconnect_timeout=proxy_disconnect_timeout,
+                )
+            except Exception as err:
+                if verify_proxy and connect_lock.proxy_disconnect_pending:
+                    raise BedNotConnectedError("setup_connection_still_connected") from err
+                # An unexpected error can bypass the ordinary disconnect cleanup.
                 await self._async_force_close(client)
                 raise
+            if verify_proxy and connect_lock.proxy_disconnect_pending:
+                raise BedNotConnectedError("setup_connection_still_connected")
             if client is not None and client.is_connected:
                 # The link outlived the disconnect, either because bleak raised
                 # or because it returned without actually closing the link.
@@ -3569,6 +3591,7 @@ class CoordinatorConnectionMixin:
         reason: str = "intentional",
         *,
         restore_when_cancelled: bool = True,
+        proxy_disconnect_timeout: float | None = None,
     ) -> bool:
         """Disconnect from the bed. The caller MUST already hold ``self._lock``.
 
@@ -3595,21 +3618,30 @@ class CoordinatorConnectionMixin:
             ).live_enabled = False
             self.handle_controller_state_update(GMMOTOR_LIVE_ENABLED, False)
 
-        # An explicit release ends app intent even if the physical link already dropped.
-        for controller in (self._controller, self._offline_controller):
-            if controller is not None:
-                controller.on_connection_release(reason)
-        # Recovery may have launched while this caller waited for the lock.
-        self._cancel_auto_reconnect()
-        await self._async_cancel_furnimove_bond_request()
-        self._cancel_diagnostic_polling()
-        self._cancel_disconnect_timer()
-        self._cancel_controller_state_refresh_retry()
-        if self._controller_state_refresh_task is not None:
-            self._controller_state_refresh_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._controller_state_refresh_task
-            self._controller_state_refresh_task = None
+        reserved_teardown = None
+        if self._bed_type in (BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED):
+            if proxy_disconnect_timeout is None:
+                proxy_disconnect_timeout = PROXY_DISCONNECT_TIMEOUT
+            if (
+                (client := self._client) is not None
+                and not connect_lock.proxy_disconnect_pending
+                and (proxy := esphome_backend(client)) is not None
+            ):
+                reserved_teardown = proxy_disconnect_confirmation(
+                    client, proxy, error_key="setup_connection_still_connected",
+                    timeout=proxy_disconnect_timeout,
+                )
+                # Keep the original peer even if a callback retires its client
+                # while we stop polling or unsubscribe.
+                if not connect_lock.reserve_proxy_write(reserved_teardown, caller=asyncio.current_task()):
+                    return False
+        try:
+            await self._async_prepare_connection_release(reason)
+        except BaseException:
+            if reserved_teardown is not None:
+                connect_lock.finish_proxy_write(reserved_teardown, settled=False)
+            raise
+
         controller = self._controller
         cancelled: asyncio.CancelledError | None = None
         if self._client is not None or connect_lock.proxy_disconnect_pending:
@@ -3622,6 +3654,17 @@ class CoordinatorConnectionMixin:
             # Track disconnect reason for diagnostics (issue #168)
             self._last_disconnect_reason = reason
             client = self._client
+            confirm_proxy = None
+            if (
+                proxy_disconnect_timeout is not None
+                and client is not None
+                and not connect_lock.proxy_disconnect_pending
+                and (proxy := esphome_backend(client)) is not None
+            ):
+                confirm_proxy = proxy_disconnect_confirmation(
+                    client, proxy, error_key="setup_connection_still_connected",
+                    timeout=proxy_disconnect_timeout,
+                )
             resumable = self._link_ready or self._retained_session_client is self._client
             try:
                 try:
@@ -3647,8 +3690,14 @@ class CoordinatorConnectionMixin:
                                 await controller.async_prepare_disconnect(client)
                             except Exception as err:
                                 _LOGGER.debug("Error preparing protocol disconnect: %s", err)
+                    if reserved_teardown is not None:
+                        connect_lock.finish_proxy_write(reserved_teardown, settled=False)
                     if connect_lock.proxy_disconnect_pending:
                         await connect_lock.async_confirm_proxy_disconnect()
+                    elif confirm_proxy is not None:
+                        await close_proxy_link(
+                            connect_lock, confirm_proxy, error_key="setup_connection_still_connected",
+                        )
                     elif client is not None and connect_lock.retained_setup_client is client:
                         await connect_lock.async_release_setup_client(expected_client=client)
                     elif client is not None:
@@ -3660,13 +3709,17 @@ class CoordinatorConnectionMixin:
                     # Finish the bookkeeping first; the cancellation is raised afterwards.
                     cancelled = err
                 finally:
+                    if reserved_teardown is not None:
+                        connect_lock.finish_proxy_write(reserved_teardown, settled=False)
                     # A link that never finished startup does not keep its controller.
                     if not resumable and controller is not None and self._controller is controller:
                         self._controller = None
                         controller.on_disconnect()
                 # Bleak may fail to close the link. Keep the intentional flag
                 # through restoration: a delayed close callback is still ours.
-                if connect_lock.proxy_disconnect_pending:
+                if connect_lock.proxy_disconnect_pending and (
+                    proxy_disconnect_timeout is None or (client is not None and client.is_connected)
+                ):
                     if cancelled is not None:
                         raise cancelled
                     return False
@@ -3730,7 +3783,24 @@ class CoordinatorConnectionMixin:
         self._schedule_pending_capability_reload()
         if cancelled is not None:
             raise cancelled
-        return True
+        return proxy_disconnect_timeout is None or not connect_lock.proxy_disconnect_pending
+
+    async def _async_prepare_connection_release(self: AdjustableBedCoordinator, reason: str) -> None:
+        """Stop pending session work even when the physical link has dropped."""
+        for controller in (self._controller, self._offline_controller):
+            if controller is not None:
+                controller.on_connection_release(reason)
+        # Recovery may have launched while this caller waited for the lock.
+        self._cancel_auto_reconnect()
+        await self._async_cancel_furnimove_bond_request()
+        self._cancel_diagnostic_polling()
+        self._cancel_disconnect_timer()
+        self._cancel_controller_state_refresh_retry()
+        if self._controller_state_refresh_task is not None:
+            self._controller_state_refresh_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._controller_state_refresh_task
+            self._controller_state_refresh_task = None
 
     def _reset_disconnect_timer(self: AdjustableBedCoordinator) -> None:
         """Reset the disconnect timer."""

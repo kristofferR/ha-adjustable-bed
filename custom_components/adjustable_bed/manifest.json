@@ -483,6 +483,9 @@
       "local_name": "AHr[Mm]*"
     },
     {
+      "local_name": "AI [tT][hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "AI-*"
     },
     {
@@ -507,6 +510,9 @@
       "local_name": "AIS-*"
     },
     {
+      "local_name": "AIT[hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "AIl-*"
     },
     {
@@ -517,6 +523,9 @@
     },
     {
       "local_name": "AIs-*"
+    },
+    {
+      "local_name": "AIt[hH][iI][nN][kK][eE][rR]*"
     },
     {
       "local_name": "AJR[MNm]*"
@@ -666,6 +675,9 @@
       "local_name": "Ahr[Mm]*"
     },
     {
+      "local_name": "Ai [tT][hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "Ai-*"
     },
     {
@@ -681,6 +693,9 @@
       "local_name": "AiS-*"
     },
     {
+      "local_name": "AiT[hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "Ail-*"
     },
     {
@@ -691,6 +706,9 @@
     },
     {
       "local_name": "Ais-*"
+    },
+    {
+      "local_name": "Ait[hH][iI][nN][kK][eE][rR]*"
     },
     {
       "local_name": "AjR[Mm]*"
@@ -1086,11 +1104,7 @@
       "local_name": "C0RM*"
     },
     {
-      "local_name": "C1-1-*",
-      "connectable": true
-    },
-    {
-      "local_name": "C1-2-*",
+      "local_name": "C1-[12]-*",
       "connectable": true
     },
     {
@@ -1542,13 +1556,10 @@
       "local_name": "EBRM*"
     },
     {
-      "local_name": "EC204*01*"
-    },
-    {
-      "local_name": "EC205*01*"
-    },
-    {
       "local_name": "EC205*02*"
+    },
+    {
+      "local_name": "EC20[45]*01*"
     },
     {
       "local_name": "ECRM*"
@@ -2174,10 +2185,7 @@
       "local_name": "IMr[Mm]*"
     },
     {
-      "local_name": "INFI1*"
-    },
-    {
-      "local_name": "INFI2*"
+      "local_name": "INFI[12]*"
     },
     {
       "local_name": "INMI*"
@@ -2532,11 +2540,7 @@
       "connectable": true
     },
     {
-      "local_name": "KSWF16S*",
-      "connectable": true
-    },
-    {
-      "local_name": "KSWF19S*",
+      "local_name": "KSWF1[69]S*",
       "connectable": true
     },
     {
@@ -2730,6 +2734,18 @@
       "local_name": "LRR[MN]*"
     },
     {
+      "local_name": "LS [23][mM]*"
+    },
+    {
+      "local_name": "LS-[23][mM]*"
+    },
+    {
+      "local_name": "LS2[Mm]*"
+    },
+    {
+      "local_name": "LS3[Mm]*"
+    },
+    {
       "local_name": "LSR[MN]*"
     },
     {
@@ -2752,6 +2768,18 @@
     },
     {
       "local_name": "LZR[MN]*"
+    },
+    {
+      "local_name": "Ls [23][mM]*"
+    },
+    {
+      "local_name": "Ls-[23][mM]*"
+    },
+    {
+      "local_name": "Ls2[Mm]*"
+    },
+    {
+      "local_name": "Ls3[Mm]*"
     },
     {
       "local_name": "Luffabenz*"
@@ -2883,7 +2911,25 @@
       "local_name": "MCR[MN]*"
     },
     {
+      "local_name": "MDL [23][mM]*"
+    },
+    {
+      "local_name": "MDL-[23][mM]*"
+    },
+    {
+      "local_name": "MDL[23][mM]*"
+    },
+    {
       "local_name": "MDR[MN]*"
+    },
+    {
+      "local_name": "MDl [23][mM]*"
+    },
+    {
+      "local_name": "MDl-[23][mM]*"
+    },
+    {
+      "local_name": "MDl[23][mM]*"
     },
     {
       "local_name": "MEDIUM*"
@@ -3019,6 +3065,24 @@
       "local_name": "Mar[Mm]*"
     },
     {
+      "local_name": "MdL [23][mM]*"
+    },
+    {
+      "local_name": "MdL-[23][mM]*"
+    },
+    {
+      "local_name": "MdL[23][mM]*"
+    },
+    {
+      "local_name": "Mdl [23][mM]*"
+    },
+    {
+      "local_name": "Mdl-[23][mM]*"
+    },
+    {
+      "local_name": "Mdl[23][mM]*"
+    },
+    {
       "local_name": "MindLax*",
       "connectable": true
     },
@@ -3071,52 +3135,16 @@
       "local_name": "MpE_[hH][jJ]012*"
     },
     {
-      "local_name": "MpeV2B-1*"
+      "local_name": "MpeV2B-[12379]*"
     },
     {
-      "local_name": "MpeV2B-2*"
+      "local_name": "MpeV2L-[12379]*"
     },
     {
-      "local_name": "MpeV2B-3*"
+      "local_name": "MpeV3B-[579]*"
     },
     {
-      "local_name": "MpeV2B-7*"
-    },
-    {
-      "local_name": "MpeV2B-9*"
-    },
-    {
-      "local_name": "MpeV2L-1*"
-    },
-    {
-      "local_name": "MpeV2L-2*"
-    },
-    {
-      "local_name": "MpeV2L-3*"
-    },
-    {
-      "local_name": "MpeV2L-7*"
-    },
-    {
-      "local_name": "MpeV2L-9*"
-    },
-    {
-      "local_name": "MpeV3B-5*"
-    },
-    {
-      "local_name": "MpeV3B-7*"
-    },
-    {
-      "local_name": "MpeV3B-9*"
-    },
-    {
-      "local_name": "MpeV3L-5*"
-    },
-    {
-      "local_name": "MpeV3L-7*"
-    },
-    {
-      "local_name": "MpeV3L-9*"
+      "local_name": "MpeV3L-[579]*"
     },
     {
       "local_name": "Mpe_[hH][jJ]001*"
@@ -5735,6 +5763,9 @@
       "local_name": "aHr[Mm]*"
     },
     {
+      "local_name": "aI [tT][hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "aI-*"
     },
     {
@@ -5750,6 +5781,9 @@
       "local_name": "aIS-*"
     },
     {
+      "local_name": "aIT[hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "aIl-*"
     },
     {
@@ -5760,6 +5794,9 @@
     },
     {
       "local_name": "aIs-*"
+    },
+    {
+      "local_name": "aIt[hH][iI][nN][kK][eE][rR]*"
     },
     {
       "local_name": "aJR[Mm]*"
@@ -5855,6 +5892,9 @@
       "local_name": "ahr[Mm]*"
     },
     {
+      "local_name": "ai [tT][hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "ai-*"
     },
     {
@@ -5870,6 +5910,9 @@
       "local_name": "aiS-*"
     },
     {
+      "local_name": "aiT[hH][iI][nN][kK][eE][rR]*"
+    },
+    {
       "local_name": "ail-*"
     },
     {
@@ -5880,6 +5923,9 @@
     },
     {
       "local_name": "ais-*"
+    },
+    {
+      "local_name": "ait[hH][iI][nN][kK][eE][rR]*"
     },
     {
       "local_name": "ajR[Mm]*"
@@ -6123,11 +6169,7 @@
       "connectable": true
     },
     {
-      "local_name": "base-i4*",
-      "connectable": true
-    },
-    {
-      "local_name": "base-i5*",
+      "local_name": "base-i[45]*",
       "connectable": true
     },
     {
@@ -6215,11 +6257,7 @@
       "local_name": "bzr[Mm]*"
     },
     {
-      "local_name": "c1-1-*",
-      "connectable": true
-    },
-    {
-      "local_name": "c1-2-*",
+      "local_name": "c1-[12]-*",
       "connectable": true
     },
     {
@@ -6862,10 +6900,34 @@
       "local_name": "l22*"
     },
     {
+      "local_name": "lS [23][mM]*"
+    },
+    {
+      "local_name": "lS-[23][mM]*"
+    },
+    {
+      "local_name": "lS2[Mm]*"
+    },
+    {
+      "local_name": "lS3[Mm]*"
+    },
+    {
       "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"
+    },
+    {
+      "local_name": "ls [23][mM]*"
+    },
+    {
+      "local_name": "ls-[23][mM]*"
+    },
+    {
+      "local_name": "ls2[Mm]*"
+    },
+    {
+      "local_name": "ls3[Mm]*"
     },
     {
       "local_name": "m3R[Mm]*"
@@ -6943,6 +7005,24 @@
     },
     {
       "local_name": "mAr[Mm]*"
+    },
+    {
+      "local_name": "mDL [23][mM]*"
+    },
+    {
+      "local_name": "mDL-[23][mM]*"
+    },
+    {
+      "local_name": "mDL[23][mM]*"
+    },
+    {
+      "local_name": "mDl [23][mM]*"
+    },
+    {
+      "local_name": "mDl-[23][mM]*"
+    },
+    {
+      "local_name": "mDl[23][mM]*"
     },
     {
       "local_name": "mLR[Mm]*"
@@ -7042,6 +7122,24 @@
     },
     {
       "local_name": "massage-topper*"
+    },
+    {
+      "local_name": "mdL [23][mM]*"
+    },
+    {
+      "local_name": "mdL-[23][mM]*"
+    },
+    {
+      "local_name": "mdL[23][mM]*"
+    },
+    {
+      "local_name": "mdl [23][mM]*"
+    },
+    {
+      "local_name": "mdl-[23][mM]*"
+    },
+    {
+      "local_name": "mdl[23][mM]*"
     },
     {
       "local_name": "mlR[Mm]*"

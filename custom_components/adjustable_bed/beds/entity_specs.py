@@ -625,6 +625,7 @@ type SleepNight = Literal[
     "sleep_duration", "total_time_in_bed", "time_to_fall_asleep", "time_to_rem_sleep",
     "deep_sleep_time", "moderate_sleep_time", "light_sleep_time", "rem_sleep_time", "awake_time",
     "sleep_efficiency", "times_awake", "times_out_of_bed", "night_body_movements",
+    "snoring_minutes",
     "average_heart_rate", "average_breathing_rate", "heart_rate_variability", "fatigue",
 ]
 _CLOCK: Final = (SensorDeviceClass.TIMESTAMP, None)
@@ -649,6 +650,7 @@ _SLEEP_NIGHTS: Final[
     "sleep_efficiency": ("mdi:percent", (None, PERCENTAGE)),
     "times_awake": ("mdi:counter", (None, None)),
     "times_out_of_bed": ("mdi:counter", (None, None)),
+    "snoring_minutes": ("mdi:sleep", _MINUTES),
     "night_body_movements": ("mdi:motion-sensor", (None, None)),
     "average_heart_rate": ("mdi:heart-pulse", (None, "bpm")),
     "average_breathing_rate": ("mdi:lungs", (None, "breaths/min")),

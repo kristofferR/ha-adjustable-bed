@@ -7551,6 +7551,9 @@
   "card_section": "audio",
   "card_role": "volume"
  },
+ "number:lace_back_massage": {
+  "card_section": "massage"
+ },
  "number:lattoflex_heating_level": {
   "card_section": "climate"
  },
@@ -7706,6 +7709,9 @@
  },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
+ },
+ "number:medeli_lace_leg_massage": {
+  "card_section": "massage"
  },
  "number:mianchong_zone_1": {
   "card_section": "firmness"
@@ -11269,6 +11275,21 @@
  "sensor:mattresspoint_massage_timer": {
   "card_section": "hidden"
  },
+ "sensor:medeli_lace_anti_snore_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:medeli_lace_bed_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:medeli_lace_bed_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:medeli_lace_sleep_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:medeli_lace_wake_schedule": {
+  "card_section": "hidden"
+ },
  "sensor:meise_motion_alarm_time": {
   "card_section": "hidden"
  },
@@ -12212,6 +12233,9 @@
   "card_section": "hidden"
  },
  "sensor:smartoffice_tv_status": {
+  "card_section": "hidden"
+ },
+ "sensor:snoring_minutes": {
   "card_section": "hidden"
  },
  "sensor:sofasis_firmware": {
@@ -13369,6 +13393,9 @@
  },
  "switch:mattresspoint_massage": {
   "card_section": "massage"
+ },
+ "switch:medeli_lace_report": {
+  "card_section": "utility"
  },
  "switch:meise_motion_massage": {
   "card_section": "massage"

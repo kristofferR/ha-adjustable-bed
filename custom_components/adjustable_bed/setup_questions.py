@@ -168,6 +168,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -192,6 +193,7 @@ from .const import (
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -8385,6 +8387,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_bevmarks_settings, title=lambda _data: "Bevmarks",
         imports=("profiles.bevmarks",),
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+                  CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_COUNT: 1,
+                  CONF_MOTOR_PULSE_DELAY_MS: 100},
+            title=lambda _data, title=title: title,
+        )
+        for bed_type, title in (
+            (BED_TYPE_MEDELI, "Medeli Smart Bed"),
+            (BED_TYPE_LACE_SMART_BED, "Lace Smart Bed"),
+        )
+    },
     BED_TYPE_LEISI: SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},

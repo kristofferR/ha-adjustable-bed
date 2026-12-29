@@ -94,9 +94,9 @@ def _covers(wider: Matcher, matcher: Matcher) -> bool:
 
 
 def _compact_names(matchers: Iterable[Matcher]) -> list[Matcher]:
-    """Keep HA's three-character index literal and combine exact fourth characters."""
+    """Combine fourth characters or model digits after HA's literal index."""
     result: list[Matcher] = []
-    groups: dict[tuple[str, bool | None], set[str]] = {}
+    groups: dict[tuple[str, str, bool | None], set[str]] = {}
     for matcher in matchers:
         name = matcher.get("local_name")
         flag = matcher.get("connectable")
@@ -104,17 +104,20 @@ def _compact_names(matchers: Iterable[Matcher]) -> list[Matcher]:
             isinstance(name, str)
             and (flag is None or isinstance(flag, bool))
             and matcher.keys() <= {"local_name", "connectable"}
-            and (parts := re.fullmatch(r"([A-Za-z0-9]{3})([A-Za-z0-9]|\[[a-z][A-Z]\])\*", name))
+            and (
+                parts := re.fullmatch(r"([A-Za-z0-9]{3})([A-Za-z0-9]|\[[a-z][A-Z]\])(\*)", name)
+                or re.fullmatch(r"([A-Za-z0-9 -]{3,})([0-9])(.*\*)", name)
+            )
         ):
-            groups.setdefault((parts[1], flag), set()).update(parts[2].strip("[]"))
+            groups.setdefault((parts[1], parts[3], flag), set()).update(parts[2].strip("[]"))
         else:
             result.append(matcher)
 
-    for (prefix, flag), letters in groups.items():
-        suffix = "".join(sorted(letters))
-        if len(suffix) > 1:
-            suffix = f"[{suffix}]"
-        row: Matcher = {"local_name": f"{prefix}{suffix}*"}
+    for (prefix, suffix, flag), letters in groups.items():
+        choices = "".join(sorted(letters))
+        if len(choices) > 1:
+            choices = f"[{choices}]"
+        row: Matcher = {"local_name": f"{prefix}{choices}{suffix}"}
         if flag is not None:
             row["connectable"] = flag
         result.append(row)
