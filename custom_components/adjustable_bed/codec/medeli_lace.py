@@ -120,6 +120,10 @@ class _ReplyBuffer:
             self._before_report -= min(end, self._before_report) - min(start, self._before_report)
         del self._pending[start:end]
 
+    @property
+    def _may_have_stale_report(self) -> bool:
+        return self._tracks_report_queries and self._before_report != 0
+
     def _take(self, start: int, data: bytes) -> ReceivedFrame:
         frame = ReceivedFrame(
             data,
@@ -149,16 +153,22 @@ class MedeliBuffer(_ReplyBuffer):
             if not 16 <= size <= 256:
                 self._discard(0, 2)
                 continue
-            if (
-                self._tracks_report_queries
-                and self._before_report != 0
-                and pending[8:10] == b"\x00\x23"
-            ):
-                boundary = self._stale_report_end(size)
-                if boundary is None:
-                    break
-                self._discard(0, boundary)
-                continue
+            if self._may_have_stale_report:
+                # A report can expire before its group arrives. A second
+                # preamble and length here cannot be part of the fixed header.
+                restart = pending.find(_MAGIC, 3, 11)
+                if (
+                    restart >= 0
+                    and 16 <= int.from_bytes(pending[restart + 2 : restart + 4], "big") <= 256
+                ):
+                    self._discard(0, restart)
+                    continue
+                if pending[8:10] == b"\x00\x23":
+                    boundary = self._stale_report_end(size)
+                    if boundary is None:
+                        break
+                    self._discard(0, boundary)
+                    continue
             if len(pending) < size:
                 break
             frames.append(self._take(0, bytes(pending[:size])))
@@ -200,6 +210,14 @@ class LaceBuffer(_ReplyBuffer):
 
     def push(self, chunk: bytes) -> list[ReceivedFrame]:
         pending = self._pending
+        # Two consecutive preamble starts cannot belong to the same report.
+        # Retire the old byte before Lace discards both as leading noise.
+        if (
+            self._may_have_stale_report
+            and pending == _MAGIC[:1]
+            and chunk.startswith(_MAGIC[:1])
+        ):
+            self.clear()
         pending.extend(chunk)
         if len(pending) > 4096:
             self.clear()

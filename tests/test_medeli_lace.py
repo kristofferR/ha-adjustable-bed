@@ -1222,7 +1222,13 @@ async def test_restarting_snore_report_keeps_split_light_status(hass, receiver, 
 
 @pytest.mark.parametrize(
     ("route", "prefix_length", "status_split"),
-    [(MEDELI_TYPE, 36, 17), (MEDELI_TYPE, 122, 1), (LACE_TYPE, 36, 17)],
+    [
+        (MEDELI_TYPE, 6, 1),  # Report ends before its group is available.
+        (MEDELI_TYPE, 36, 17),
+        (MEDELI_TYPE, 122, 1),
+        (LACE_TYPE, 1, 1),  # Each notification carries just its first preamble byte.
+        (LACE_TYPE, 36, 17),
+    ],
 )
 async def test_old_report_prefix_does_not_consume_split_status_or_fresh_report(
     hass,
@@ -1241,7 +1247,7 @@ async def test_old_report_prefix_does_not_consume_split_status_or_fresh_report(
     assert hass.states.get(light).state == "off"
 
     old_payload = b"\x00\x01" + bytes(106)
-    if status_split == 1:
+    if prefix_length == 122:
         # The status preamble byte can look like the missing report checksum.
         old_checksum = reply(Group.SNORE_HISTORY, old_payload)[-1]
         old_payload = old_payload[:-1] + bytes(((0x58 - old_checksum) % 256,))
