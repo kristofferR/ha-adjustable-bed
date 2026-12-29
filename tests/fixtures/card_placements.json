@@ -6504,6 +6504,10 @@
   "card_section": "motors",
   "card_motor": "lumbar_lower"
  },
+ "cover:lumbar_pillow": {
+  "card_section": "motors",
+  "card_motor": "lumbar_pillow"
+ },
  "cover:lumbar_upper": {
   "card_section": "motors",
   "card_motor": "lumbar_upper"
@@ -6655,6 +6659,10 @@
  "cover:pillow": {
   "card_section": "motors",
   "card_motor": "pillow"
+ },
+ "cover:pillow_2": {
+  "card_section": "motors",
+  "card_motor": "pillow_2"
  },
  "cover:qms_trimix_back": {
   "card_section": "motors",
@@ -8773,6 +8781,27 @@
  "select:bedsmart_side": {
   "card_section": "motors"
  },
+ "select:best_mattress_color_mode": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_groove_mode": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_snore_position": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_strip_tone": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_color": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_sound": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_timer": {
+  "card_section": "utility"
+ },
  "select:bevmarks_massage_mode": {
   "card_section": "massage"
  },
@@ -10110,6 +10139,12 @@
   "card_section": "hidden"
  },
  "sensor:berun_massage_timer_index": {
+  "card_section": "hidden"
+ },
+ "sensor:best_mattress_speaker_bluetooth": {
+  "card_section": "hidden"
+ },
+ "sensor:best_mattress_speaker_usb": {
   "card_section": "hidden"
  },
  "sensor:betterliving2_massage_feet": {

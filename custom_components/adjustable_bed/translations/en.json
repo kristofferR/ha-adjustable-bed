@@ -8071,6 +8071,12 @@
       },
       "motosleep_rocker": {
         "name": "Rocker {number}"
+      },
+      "lumbar_pillow": {
+        "name": "Lumbar and pillow"
+      },
+      "pillow_2": {
+        "name": "Second pillow"
       }
     },
     "sensor": {
@@ -12167,6 +12173,12 @@
       },
       "snoring_minutes": {
         "name": "Snoring minutes"
+      },
+      "best_mattress_speaker_bluetooth": {
+        "name": "Speaker Bluetooth"
+      },
+      "best_mattress_speaker_usb": {
+        "name": "Speaker USB"
       }
     },
     "light": {
@@ -13250,6 +13262,33 @@
       },
       "medeli_lace_report": {
         "name": "Snore history updates"
+      },
+      "best_mattress_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "best_mattress_blanket_power": {
+        "name": "Blanket power"
+      },
+      "best_mattress_blanket_mite": {
+        "name": "Blanket mite-removal mode"
+      },
+      "best_mattress_blanket_child_lock": {
+        "name": "Blanket child lock"
+      },
+      "best_mattress_blanket_protection": {
+        "name": "Blanket protection"
+      },
+      "best_mattress_blanket_anti_freezing": {
+        "name": "Blanket anti-freezing"
+      },
+      "best_mattress_blanket_prompt_tone": {
+        "name": "Blanket prompt tone"
+      },
+      "best_mattress_blanket_light": {
+        "name": "Blanket control panel light"
+      },
+      "best_mattress_blanket_screen_off": {
+        "name": "Blanket automatic screen off"
       }
     },
     "binary_sensor": {
@@ -15720,6 +15759,12 @@
       },
       "lace_back_massage": {
         "name": "Back massage level"
+      },
+      "best_mattress_head_massage_level": {
+        "name": "Head massage strength"
+      },
+      "best_mattress_foot_massage_level": {
+        "name": "Foot massage strength"
       }
     },
     "select": {
@@ -18633,6 +18678,65 @@
         "state": {
           "cm": "Centimeters",
           "inch": "Inches"
+        }
+      },
+      "best_mattress_therapy_color": {
+        "name": "Light therapy color",
+        "state": {
+          "off": "Off",
+          "warm": "Warm",
+          "neutral": "Neutral",
+          "cool": "Cool"
+        }
+      },
+      "best_mattress_therapy_timer": {
+        "name": "Light therapy timer",
+        "state": {
+          "30": "30 minutes",
+          "60": "1 hour",
+          "480": "8 hours"
+        }
+      },
+      "best_mattress_therapy_sound": {
+        "name": "Bed sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "best_mattress_snore_position": {
+        "name": "Anti-snore intervention position",
+        "state": {
+          "off": "Off",
+          "anti_snore": "Anti-snore",
+          "zero_g": "Zero gravity"
+        }
+      },
+      "best_mattress_groove_mode": {
+        "name": "Groove light mode",
+        "state": {
+          "energy": "Energy",
+          "rhythm": "Rhythm",
+          "spectrum": "Spectrum",
+          "scroll": "Scroll"
+        }
+      },
+      "best_mattress_color_mode": {
+        "name": "Color light effect",
+        "state": {
+          "cycling": "Cycling",
+          "flowing_water": "Flowing water",
+          "multicolor_red": "Multicolor red",
+          "breathing": "Breathing"
+        }
+      },
+      "best_mattress_strip_tone": {
+        "name": "Light strip tone",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool"
         }
       }
     },
@@ -24966,6 +25070,142 @@
           "description": "How easily snoring makes the bed react."
         }
       }
+    },
+    "best_mattress_blanket": {
+      "name": "Configure blanket",
+      "description": "Set both zone temperatures or change delayed shutoff.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Setting",
+          "description": "Choose temperature or delayed shutoff."
+        },
+        "mode": {
+          "name": "Temperature mode",
+          "description": "Choose warming or cooling."
+        },
+        "zone_a": {
+          "name": "Zone A temperature",
+          "description": "Target temperature in degrees Celsius."
+        },
+        "zone_b": {
+          "name": "Zone B temperature",
+          "description": "Target temperature in degrees Celsius."
+        },
+        "enabled": {
+          "name": "Enable delayed shutoff",
+          "description": "Whether to turn the blanket off after the delay."
+        },
+        "minutes": {
+          "name": "Delay in minutes",
+          "description": "Time before the blanket turns off."
+        }
+      }
+    },
+    "best_mattress_blanket_sleep": {
+      "name": "Configure blanket sleep schedule",
+      "description": "Set or restore a sleep schedule for one blanket zone.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Set the schedule or restore the bed app’s defaults."
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "Choose blanket zone A or B."
+        },
+        "mode": {
+          "name": "Temperature mode",
+          "description": "Choose warming or cooling."
+        },
+        "enabled": {
+          "name": "Schedule enabled",
+          "description": "Whether the schedule runs."
+        },
+        "start": {
+          "name": "Start time",
+          "description": "Local time the schedule begins."
+        },
+        "end": {
+          "name": "End time",
+          "description": "Local time the schedule ends."
+        },
+        "weekdays": {
+          "name": "Repeat days",
+          "description": "Leave empty to run once."
+        },
+        "keep": {
+          "name": "Keep temperature after sleep",
+          "description": "Keep the last setting when sleep ends."
+        },
+        "delay_minutes": {
+          "name": "Shutoff delay after sleep",
+          "description": "Minutes to keep running after sleep ends."
+        },
+        "automatic": {
+          "name": "Automatic temperature",
+          "description": "Let the bed manage temperatures automatically."
+        },
+        "rem": {
+          "name": "REM sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "light": {
+          "name": "Light sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "deep": {
+          "name": "Deep sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "awake": {
+          "name": "Awake temperature",
+          "description": "Temperature in degrees Celsius."
+        }
+      }
+    },
+    "best_mattress_strip": {
+      "name": "Set light strip timer",
+      "description": "Set the light strip timer in minutes.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "minutes": {
+          "name": "Timer duration",
+          "description": "Minutes before the strip turns off."
+        }
+      }
+    },
+    "best_mattress_after_sales": {
+      "name": "Best Mattress after-sales control",
+      "description": "Send a control from the bed app’s after-sales menu.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Control",
+          "description": "Select an after-sales control."
+        },
+        "developer_mode": {
+          "name": "Enable after-sales controls",
+          "description": "Allow this developer-mode command."
+        },
+        "confirmed": {
+          "name": "Confirm control box lock",
+          "description": "Required when toggling the control box lock."
+        }
+      }
     }
   },
   "exceptions": {
@@ -29192,6 +29432,9 @@
     },
     "medeli_lace_notifications": {
       "message": "The selected bed could not provide the Bluetooth notifications needed for this command."
+    },
+    "best_mattress_alarm_confirm_slot": {
+      "message": "Confirm that the selected Best Mattress alarm slot may be overwritten."
     }
   },
   "issues": {
@@ -31210,6 +31453,7 @@
         "deep_sleep": "Deep sleep",
         "get_up": "Help getting up",
         "wake_up": "Wake-up",
+        "breastfeeding": "Breastfeeding position",
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
         "last_saved": "Last saved wake mode",

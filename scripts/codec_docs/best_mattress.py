@@ -1,5 +1,6 @@
 """Best Mattress Power Base profile tables for the Richmat guide."""
 
+from custom_components.adjustable_bed.beds.best_mattress_power.labels import item_label
 from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.profiles import best_mattress as profile
 
@@ -26,15 +27,27 @@ def render_models() -> str:
             ),
             (
                 (
-                    model.label,
-                    ", ".join(axis.replace("_", " ") for axis in model.extra_axes) or "–",
-                    ", ".join(preset.replace("_", " ") for preset in model.presets) or "–",
-                    "Countdown" if model.alarm_actions else "–",
-                    "Toggle" if model.light else "–",
-                    "Strength, mode, timer" if model.massage else "–",
-                    "Toggle" if model.speaker else "–",
+                    profile.VARIANTS[code],
+                    ", ".join(axis.replace("_", " ") for axis in model.normal_axes
+                              if axis not in ("back", "legs")) or "–",
+                    ", ".join(
+                        profile.PRESET_ITEMS.get(item.name, item_label(item.name) or item.name)
+                        .replace("_", " ")
+                        for item in model.presets
+                    ) or "–",
+                    ("Repeat" if "repeat_alarm" in model.capabilities else "Countdown")
+                    if model.alarms else "–",
+                    "Toggle" if any(item.name == "BedLight" for item in model.motor_utilities)
+                    else "–",
+                    "Strength, mode" + (
+                        ", timer" if any(item.name.endswith("MinuteTimer") for item in model.massage)
+                        else ""
+                    ) if model.massage else "–",
+                    "Toggle" if any(item.name == "MusicBlueToothSwitch" for item in model.massage)
+                    else "–",
                 )
-                for model in profile.MODELS.values()
+                for code in (*profile.PICKER, "VORM")
+                for model in (profile.MODELS[code],)
             ),
         )
     )
@@ -50,6 +63,9 @@ def render_commands() -> str:
                     for axis, (up, down) in profile.MOTOR_KEYS.items()
                 ),
                 ("BM5000 lumbar", _key(0x41), _key(0x42)),
+                ("Reset zero gravity position", _key(0x62), "–"),
+                ("Sleep soothing", _key(0x86), "–"),
+                ("Memory 3 (RERN)", _key(0x30), _key(0x2D)),
                 *(
                     (preset.replace("_", " "), _key(recall), _key(save))
                     for preset, (recall, save) in profile.PRESETS.items()
