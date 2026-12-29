@@ -7135,6 +7135,24 @@
       },
       "sleep_spa_volume_down": {
         "name": "Decrease speaker volume"
+      },
+      "smartoffice_height_up": {
+        "name": "Raise desk"
+      },
+      "smartoffice_height_down": {
+        "name": "Lower desk"
+      },
+      "smartoffice_tilt_up": {
+        "name": "Tilt TV up"
+      },
+      "smartoffice_tilt_down": {
+        "name": "Tilt TV down"
+      },
+      "smartoffice_rotation_up": {
+        "name": "Rotate TV right"
+      },
+      "smartoffice_rotation_down": {
+        "name": "Rotate TV left"
       }
     },
     "cover": {

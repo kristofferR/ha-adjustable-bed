@@ -66,27 +66,26 @@ def resolve_receiver(
     ):
         raise BedNotConnectedError(_RECEIVER_ERROR)
     info = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if (
+        info is None
+        or info.address.upper() != address.upper()
+        or info.device.address.upper() != address.upper()
+    ):
+        raise BedNotConnectedError(_RECEIVER_ERROR)
     local_name = advertised_local_name(info)
-    cached_name = getattr(info, "name", None)
-    platform_name = getattr(getattr(info, "device", None), "name", None)
+    cached_name = getattr(info, "name", None) or getattr(info.device, "name", None)
     shared = None
     if variant == app.SHARED:
-        if (
-            info is None
-            or info.address.upper() != address.upper()
-            or info.device.address.upper() != address.upper()
-        ):
-            raise BedNotConnectedError(_RECEIVER_ERROR)
         # Use the same identity for exact-target admission and factory selection.
-        name = local_name or cached_name or platform_name or ""
+        name = local_name or cached_name or ""
         if target.upper() != address.upper() and target != name:
             raise BedNotConnectedError(_RECEIVER_ERROR)
         shared = app.shared_setup(name, info.manufacturer_data)
         if shared is None:
             raise BedNotConnectedError(_RECEIVER_ERROR)
     else:
-        name = app.receiver_name(local_name, cached_name or platform_name)
-        if name and app.office_model(name) != variant:
+        name = app.receiver_name(local_name, cached_name)
+        if app.office_model(name) != variant:
             raise BedNotConnectedError(_RECEIVER_ERROR)
     service_id, write_id, notify_id = app.gatt(variant)
     service = client.services.get_service(service_id)
@@ -233,14 +232,15 @@ class SmartOfficeController(PeriodicOkinUartController):
             )
         ):
             self._calibration_exit = notice.status
+        if self._reply is not None:
+            # Mode acknowledgement compares with the last published mode.
+            self._reply(notice)
         updates = [_TV_STATUS(notice.status), _TV_TILT(notice.tilt)]
         if self._office is not None and self._office.rotates:
             updates.append(_TV_ROTATION(notice.rotation))
         if notice.mode is not None:
             updates.append(_TV_MODE(notice.mode))
         self.forward_controller_state_updates(*updates)
-        if self._reply is not None:
-            self._reply(notice)
 
     def _receive_configuration(self, data: bytes) -> None:
         if (
@@ -357,14 +357,21 @@ class SmartOfficeController(PeriodicOkinUartController):
         reply = asyncio.Event()
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + seconds
+        deadline: float | None = None
 
         def received(notice: Notice) -> None:
-            if loop.time() <= deadline and (matches is None or matches(notice)):
+            if (
+                deadline is not None
+                and loop.time() <= deadline
+                and (matches is None or matches(notice))
+            ):
                 reply.set()
 
         def submitted() -> None:
-            self._reply = received
+            nonlocal deadline
+            if deadline is None:
+                deadline = loop.time() + seconds
+                self._reply = received
 
         try:
             if not await self._send_frames(self._live(), frames, cancel, on_submit=submitted):
@@ -471,14 +478,13 @@ class SmartOfficeController(PeriodicOkinUartController):
         )
 
     async def _toggle_mode(self) -> None:
-        mode = self._coordinator.controller_state.get(_TV_MODE)
         await self._run_and_observe(
             app.TV_MODE,
             6,
             lambda notice: (
                 isinstance(notice, smartoffice_tv.TvNotice)
                 and notice.mode is not None
-                and notice.mode != mode
+                and notice.mode != self._coordinator.controller_state.get(_TV_MODE)
             ),
         )
 

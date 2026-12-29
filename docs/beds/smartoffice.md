@@ -158,8 +158,9 @@ change what the desk displays. **Reset desk** requires confirmation.
 
 #### Timing
 
-The display-unit select waits for feedback in the selected units. Memory save
-waits up to 1.5 seconds for the next accepted notification.
+The display-unit select waits up to 6 seconds for feedback in the selected units.
+Memory save waits up to 1.5 seconds for the next accepted notification. Both
+windows begin when Home Assistant submits the command to Bluetooth.
 
 #### Notifications
 
@@ -184,7 +185,8 @@ Based on OKIN SmartOffice 2.0.0.
 #### Setup
 
 Choose TopSky, TopSky 73P or Dot TV according to the Bluetooth name in the model
-table. TopSky 73P has no rotation cover.
+table. Home Assistant needs a Bluetooth name that matches the selected model
+before it enables controls. TopSky 73P has no rotation cover.
 
 #### Controls
 

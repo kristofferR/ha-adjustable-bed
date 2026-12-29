@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_BLUETOOTH, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -155,6 +156,9 @@ async def _office_setup(hass, client, variant, name):
     scenario, layout = case(sid)
     recipe = build(Route("smartoffice", variant, sid, layout, scenario.entry_data))
     assert recipe is not None
+    # The common Bluetooth fixture keeps this scan record through reloads and reconnects.
+    assert isinstance(bluetooth.async_last_service_info, MagicMock)
+    bluetooth.async_last_service_info.return_value = _name(MagicMock(), name)
     setup = Setup(
         hass,
         client,
@@ -503,6 +507,8 @@ async def test_stopping_calibration_sends_only_its_own_release(hass, mock_bleak_
         ("shared", "SLEEPSTAR", "SLEEPSTAR"),
         ("shared", "STAR254205", "STAR254257"),
         ("topsky", "Desk_BT_100", "Desk_BT_100"),
+        ("topsky", None, "TopSkyTV100"),
+        ("topsky", "", "TopSkyTV100"),
     ),
 )
 async def test_mismatched_or_excluded_target_creates_no_writer(
@@ -514,7 +520,7 @@ async def test_mismatched_or_excluded_target_creates_no_writer(
     advertisement,
     target,
 ):
-    info = _name(mock_bluetooth_service_info, advertisement)
+    info = None if advertisement is None else _name(mock_bluetooth_service_info, advertisement)
     monkeypatch.setattr(
         "custom_components.adjustable_bed.beds.smartoffice.bluetooth.async_last_service_info",
         lambda *_args, **_kwargs: info,
@@ -554,6 +560,7 @@ def test_wire_clocks_cover_both_instants() -> None:
     (
         ("dot_desk", "BLE#100", "smartoffice:desk_bt", "BLE#100", None),
         ("topsky", "Desk_BT_100", "smartoffice:topsky", "Desk_BT_100", None),
+        ("topsky", "", "smartoffice:topsky", "TopSkyTV100", None),
         ("shared", "STAR254205", "smartoffice:shared:star254205", "STAR254257", None),
         ("shared", "STAR254205", "smartoffice:shared:smartbed7123", "STAR254205", "SMARTBED7123"),
     ),
@@ -658,6 +665,55 @@ async def test_select_cannot_acknowledge_cached_units_or_a_non_height_report(
     with pytest.raises(BedCommandTimedOutError):
         await bed.call("select", "select_option", "smartoffice_desk_unit", option="cm")
     assert bed.writes == ["0000aa1081000055"]
+
+
+@pytest.mark.parametrize(
+    ("command", "seconds", "reply", "frame"),
+    (
+        ("save", 1.5, "aa7f", "0000aa1061000055"),
+        ("units", 6.0, "aa0a041502", "0000aa1082000055"),
+    ),
+)
+async def test_queued_desk_command_gets_its_own_reply_window(
+    hass, mock_bleak_client, command, seconds, reply, frame
+):
+    bed = await _office_setup(hass, mock_bleak_client, "dot_desk", "BLE#100")
+    submitted = asyncio.Event()
+    mock_bleak_client.write_gatt_char.side_effect = lambda *_args, **_kwargs: submitted.set()
+    rx = app.DESK_GATT[2]
+
+    with virtual_clock():
+        async with bed.coordinator.controller._ble_lock:
+            task = asyncio.create_task(
+                bed.action("save_preset", preset=1)
+                if command == "save"
+                else bed.call("select", "select_option", "smartoffice_desk_unit", option="inch")
+            )
+            await asyncio.sleep(seconds + 0.2)
+            bed.notify(rx, bytes.fromhex(reply))
+            assert not bed.writes
+        await asyncio.wait_for(submitted.wait(), 1)
+        await asyncio.sleep(0.1)
+        assert not task.done()
+        bed.notify(rx, bytes.fromhex(reply))
+        assert await task == [frame]
+
+
+async def test_queued_tv_toggle_compares_with_mode_at_submission(hass, mock_bleak_client):
+    bed = await _office_setup(hass, mock_bleak_client, "dot_tv", "DotTV100")
+    await _button_entity(bed, "smartoffice_toggle_mode")
+    assert bed.coordinator.controller_state["smartoffice_tv_mode"] == "manual"
+
+    with virtual_clock():
+        async with bed.coordinator.controller._ble_lock:
+            toggle = asyncio.create_task(_press(bed, "smartoffice_toggle_mode"))
+            await asyncio.sleep(0.3)
+            # The preceding command's Auto report arrives while the new one is queued.
+            bed.bed.tv_mode = 1
+            bed.notify(app.UART_GATT[2], bytes.fromhex("aea700ff0002020100"))
+            assert bed.coordinator.controller_state["smartoffice_tv_mode"] == "auto"
+        assert await toggle == ["aea704140018bcb7"] * 6 + [_TV_STOP] * 2
+    assert bed.coordinator.controller_state["smartoffice_tv_mode"] == "manual"
 
 
 async def test_cb37_disconnect_cancels_pending_retry_before_reconnect(
