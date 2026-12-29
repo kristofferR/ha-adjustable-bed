@@ -11,7 +11,7 @@ unknown (an offline side, unfinished discovery) every row is kept.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from functools import wraps
 from typing import TYPE_CHECKING
 
@@ -25,7 +25,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SIDE, DOMAIN
 from .entity_retypes import async_retyped_entities_built
-from .entity_runtime import controller_side_scope
+from .entity_runtime import EntityRuntime, controller_side_scope
 from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 from .pairing import iter_children
 from .removed_entities import async_remove_entities
@@ -57,12 +57,20 @@ def _retained_identities(
             controller = runtime.capability_controller
             if controller is None or not controller.controller_entity_discovery_complete:
                 return None
-            for domain, key in controller.retained_entity_keys:
-                retained.add((domain, runtime.entity_unique_id(key)))
-                # One side withdrawing a button also withdraws the combined button.
-                if domain == "button" and isinstance(coordinator, PairedBedCoordinator):
-                    retained.add((domain, coordinator.entity_unique_id(f"{key}_both")))
+            retained.update(_entity_identities(coordinator, runtime, controller.retained_entity_keys))
     return frozenset(retained)
+
+
+def _entity_identities(
+    coordinator: AdjustableBedCoordinator | PairedBedCoordinator,
+    runtime: EntityRuntime,
+    keys: Iterable[EntityIdentity],
+) -> Iterator[EntityIdentity]:
+    for domain, key in keys:
+        yield domain, runtime.entity_unique_id(key)
+        # One side withdrawing a button also withdraws the combined button.
+        if domain == "button" and isinstance(coordinator, PairedBedCoordinator):
+            yield domain, coordinator.entity_unique_id(f"{key}_both")
 
 
 class EntityLedger:
@@ -189,6 +197,25 @@ class PlatformEntities:
 
     def _identities(self, unique_ids: Iterable[str | None]) -> list[EntityIdentity]:
         return [(self._domain, unique_id) for unique_id in unique_ids if unique_id is not None]
+
+    @property
+    def hass(self) -> HomeAssistant:
+        return self._ledger.hass
+
+    @property
+    def active(self) -> bool:
+        return self._ledger.active
+
+    def live_withdrawal_ids(self) -> set[str]:
+        """Return this platform's IDs opted in to live withdrawal."""
+        coordinator = self._ledger.coordinator
+        identities: set[str] = set()
+        for runtime in entity_runtimes(coordinator):
+            with controller_side_scope(runtime):
+                if (controller := runtime.capability_controller) is not None:
+                    keys = _entity_identities(coordinator, runtime, controller.live_withdrawal_entity_keys)
+                    identities.update(unique_id for domain, unique_id in keys if domain == self._domain)
+        return identities
 
     def __call__(self, new_entities: Iterable[Entity], update_before_add: bool = False) -> None:
         """Add entities that stay for the rest of this setup."""

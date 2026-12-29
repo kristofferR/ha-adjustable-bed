@@ -1537,6 +1537,11 @@ class BedController(GattWriter):
         return frozenset()
 
     @property
+    def live_withdrawal_entity_keys(self) -> frozenset[tuple[str, str]]:
+        """Retained (platform, key) pairs to unload when a live builder stops offering them."""
+        return frozenset()
+
+    @property
     def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
         """Light/number description keys awaiting current-session permission.
 

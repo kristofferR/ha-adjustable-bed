@@ -92,6 +92,7 @@ _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
 _AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
 _SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
+_SPEAKER_PLAYER: Final = "lp_control_speaker"
 _ANTI_SNORE: Final = StateKey[bool | None]("lp_control_anti_snore")
 # The settings each reported switch shows. The app shows no anti-snore or
 # Frame7 state; the reported Frame7 decides its saved positions instead.
@@ -143,6 +144,15 @@ _AUDIO_BUTTONS: Final = (
     ("lp_control_audio_next", MUSIC_KEYS[0xD3], lp_control.audio_track(True)),
     ("lp_control_audio_previous", MUSIC_KEYS[0xD2], lp_control.audio_track(False)),
 )
+_AUDIO_BUTTON_KEYS: Final = frozenset({
+    _SPEAKER_PAIRING,
+    *(key for key, _label, _frame in _AUDIO_BUTTONS),
+})
+_AUDIO_ENTITY_KEYS: Final = frozenset({
+    *(("button", key) for key in _AUDIO_BUTTON_KEYS),
+    ("binary_sensor", _AUDIO_PLAYING),
+    ("media_player", f"controller_media_player_{_SPEAKER_PLAYER}"),
+})
 _ANY_MASSAGE: Final = (
     lp_control.HEAD_MASSAGE
     | lp_control.FOOT_MASSAGE
@@ -372,8 +382,15 @@ class LpControlRichmatController(RichmatProfileController):
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
         return frozenset(range(1, self.memory_slot_count + 1))
 
+    def controller_button_available(self, key: str) -> bool:
+        if key in _AUDIO_BUTTON_KEYS:
+            return self._has_audio
+        return super().controller_button_available(key)
+
     def validate_button_press(self, key: str) -> None:
         super().validate_button_press(key)
+        if key in _AUDIO_BUTTON_KEYS and not self._has_audio:
+            raise self.not_supported("the bed's speaker")
         if key.startswith(("preset_", "program_memory_", "lp_control_sleep_")):
             self._check_unlocked()
 
@@ -525,9 +542,21 @@ class LpControlRichmatController(RichmatProfileController):
         mask = lp_control.capabilities(value.decode("utf-8", "replace"))
         if mask is None:
             return
+        model_was_known = self._caps is not None
+        had_audio = self._has_audio
         self._caps = mask
+        updates: list[StateUpdate] = []
+        if had_audio != self._has_audio:
+            state = self._coordinator.controller_state
+            # Attached entities need an availability update on either live transition.
+            updates.extend(
+                key(None) for key in (_AUDIO_PLAYING, _SPEAKER_PAIRING)
+                if model_was_known or state.get(key) is not None
+            )
         if len(value) >= 13:
-            self.forward_controller_state_updates(REMOTE_CONTROL_LOCK(bool(value[12] & 0x80)))
+            updates.append(REMOTE_CONTROL_LOCK(bool(value[12] & 0x80)))
+        if updates:
+            self.forward_controller_state_updates(*updates)
 
     # --- The enhanced receiver's state ----------------------------------------
 
@@ -677,6 +706,8 @@ class LpControlRichmatController(RichmatProfileController):
                     updates.append(_SONIC_FREQUENCY(frequency))
                 case lp_control.SettingState("frame7", on):
                     self._report_frame7(client, on)
+                case lp_control.SettingState("audio_playing" | "speaker_pairing", _) if not self._has_audio:
+                    continue
                 case lp_control.SettingState(setting, on):
                     if key := _SETTINGS.get(setting):
                         updates.append(key(on))
@@ -734,6 +765,16 @@ class LpControlRichmatController(RichmatProfileController):
     @property
     def has_dynamic_buttons(self) -> bool:
         return self._enhanced is True
+
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # Released audio controls were gated by massage. Preserve their registry
+        # identities even when the model lacks a speaker.
+        return super().retained_entity_keys | _AUDIO_ENTITY_KEYS
+
+    @property
+    def live_withdrawal_entity_keys(self) -> frozenset[tuple[str, str]]:
+        return _AUDIO_ENTITY_KEYS
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
@@ -1077,8 +1118,9 @@ class LpControlRichmatController(RichmatProfileController):
         if not self._has_audio:
             return ()
         return (ControllerMediaPlayerSpec(
-            "lp_control_speaker",
+            _SPEAKER_PLAYER,
             playing_key=_AUDIO_PLAYING,
+            available_fn=lambda c: isinstance(c, LpControlRichmatController) and c._has_audio,
             play_fn=lambda c: _lp_control(c).send_audio(lp_control.audio_play(True)),
             pause_fn=lambda c: _lp_control(c).send_audio(lp_control.audio_play(False)),
             next_fn=lambda c: _lp_control(c).send_audio(lp_control.audio_track(True)),
@@ -1209,11 +1251,11 @@ class LpControlRichmatController(RichmatProfileController):
                     specs.append(spec)
             specs.append(
                 ControllerButtonSpec(
-                    "lp_control_speaker_pairing",
+                    _SPEAKER_PAIRING,
                     "Speaker pairing",
                     lambda ctrl: _lp_control(ctrl).start_speaker_pairing(),
                     "mdi:speaker-bluetooth",
-                    translation_key="lp_control_speaker_pairing",
+                    translation_key=_SPEAKER_PAIRING,
                     config=True,
                     entity_registry_enabled_default=False,
                 )
@@ -1277,8 +1319,8 @@ class LpControlRichmatController(RichmatProfileController):
         if self._has_audio:
             specs.append(
             ControllerStateBinarySensorSpec(
-                "lp_control_audio_playing",
-                "lp_control_audio_playing",
+                _AUDIO_PLAYING,
+                _AUDIO_PLAYING,
                 _AUDIO_PLAYING,
                 "mdi:music",
                 entity_category=None,

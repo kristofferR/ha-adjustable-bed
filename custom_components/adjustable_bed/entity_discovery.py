@@ -1,4 +1,4 @@
-"""Add late-discovered controller entities without reconnecting or reloading HA."""
+"""Reconcile controller-gated entities without reconnecting or reloading Home Assistant."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def async_setup_dynamic_entities(
     *,
     additional_coordinators: Iterable[EntityRuntime] = (),
 ) -> None:
-    """Register initial entities, then add each newly proven capability once.
+    """Register initial entities and update them as the controller reports capabilities.
 
     A single runtime's builder runs with its side bound to a shared controller.
     A builder spanning ``additional_coordinators`` binds each runtime itself.
@@ -48,10 +48,29 @@ def async_setup_dynamic_entities(
 
     entities = build()
     known = {entity.unique_id: entity for entity in entities}
-    async_add_entities.publish(record, (entity.unique_id for entity in entities))
+    current_ids = set(known)
+    withdrawing: set[str] = set()
+    async_add_entities.publish(record, current_ids)
     async_add_entities.add_published(entities)
 
+    async def withdraw(batch: dict[str, Entity]) -> None:
+        try:
+            for identity, entity in batch.items():
+                if not async_add_entities.active or identity in current_ids:
+                    continue
+                if (
+                    (platform := entity.platform) is not None
+                    and platform.entities.get(entity.entity_id) is entity
+                ):
+                    await platform.async_remove_entity(entity.entity_id)
+                known.pop(identity, None)
+        finally:
+            withdrawing.difference_update(batch)
+        if async_add_entities.active:
+            discover()
+
     def discover() -> None:
+        nonlocal current_ids
         candidates = build()
         identities = {entity.unique_id for entity in candidates}
         for runtime in (coordinator, *additional_coordinators):
@@ -63,16 +82,33 @@ def async_setup_dynamic_entities(
                     # until a complete discovery can authoritatively replace them.
                     identities.update(known)
                     break
+        current_ids = identities
         async_add_entities.publish(record, identities)
         # Forget added entities whose rows a sweep retired, so they can return.
         for identity, entity in list(known.items()):
             if (
                 identity is not None
                 and entity.entity_id
+                and identity not in withdrawing
                 and not async_add_entities.has_row(identity)
             ):
                 del known[identity]
-        additions = [entity for entity in candidates if entity.unique_id not in known]
+        missing = known.keys() - identities - withdrawing
+        if missing:
+            batch = {key: known[key] for key in async_add_entities.live_withdrawal_ids() if key in missing}
+            if batch:
+                # Keep the old object until Home Assistant releases the platform
+                # identity, even if another report brings the capability back.
+                withdrawing.update(batch)
+                entry.async_create_task(
+                    async_add_entities.hass,
+                    withdraw(batch),
+                    "Withdraw adjustable bed entities",
+                    eager_start=False,
+                )
+        additions = [
+            entity for entity in candidates if entity.unique_id not in known and entity.unique_id not in withdrawing
+        ]
         known.update((entity.unique_id, entity) for entity in additions)
         async_add_entities.add_published(additions)
 

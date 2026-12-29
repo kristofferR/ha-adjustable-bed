@@ -1964,7 +1964,9 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        _follow_side_control_locks(self, self._coordinator)
+        _follow_side_button_availability(
+            self, self._coordinator, key=self._spec.key if self._spec is not None else None,
+        )
 
     @property
     def name(self):
@@ -2176,7 +2178,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 lambda _connected: self.async_write_ha_state()
             )
         )
-        _follow_side_control_locks(self, self._coordinator)
+        _follow_side_button_availability(self, self._coordinator)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -2274,10 +2276,17 @@ def _paired_controls_locked(coordinator: PairedBedCoordinator) -> bool:
     )
 
 
-def _follow_side_control_locks(entity: ButtonEntity, coordinator: PairedBedCoordinator) -> None:
-    """Refresh a combined button when either side changes its normal menu."""
+def _follow_side_button_availability(
+    entity: ButtonEntity, coordinator: PairedBedCoordinator, *, key: str | None = None,
+) -> None:
+    """Follow normal control locks and buttons whose capability can be withdrawn live."""
     for child in coordinator.children.values():
-        if child.bed_type in (BED_TYPE_OCTO, BED_TYPE_AVOCADO_2):
+        follow = child.bed_type in (BED_TYPE_OCTO, BED_TYPE_AVOCADO_2)
+        if key is not None and not follow:
+            with controller_side_scope(child):
+                controller = child.capability_controller
+                follow = controller is not None and ("button", key) in controller.live_withdrawal_entity_keys
+        if follow:
             entity.async_on_remove(
                 child.register_controller_state_callback(
                     lambda _state: entity.async_write_ha_state()

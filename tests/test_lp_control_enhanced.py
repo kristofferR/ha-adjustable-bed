@@ -10,6 +10,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -19,7 +20,11 @@ from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
 from custom_components.adjustable_bed.beds.leggett.wilinke import build_controller
 from custom_components.adjustable_bed.codec.richmat import command, record_20_len
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.entity_sweep import built_unique_ids
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profiles import lp_control
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from scripts.wire_snapshot import FakeClock, virtual_time
 from tests.conftest import mock_bleak_client as bleak_client_fixture
@@ -287,6 +292,413 @@ async def test_media_player_uses_playback_separately_from_pairing(
     receive(_report(0x09, 0x01, 0, 0))
     await hass.async_block_till_done()
     assert hass.states.get(speaker.entity_id).state == "paused"
+
+
+async def test_speaker_registry_survives_an_unsupported_model_and_later_activation(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations,
+):
+    without_speaker = b"MYBED-C1800"
+    enhanced_ble.read_gatt_char.return_value = bytearray(without_speaker)
+    entry = _entry(hass, version=5, minor_version=14, connection_mode=const.CONNECTION_MODE_ALWAYS)
+    registry = er.async_get(hass)
+    rows = {}
+    for domain, key in (
+        ("button", "lp_control_audio_play"),
+        ("button", "lp_control_audio_pause"),
+        ("button", "lp_control_audio_volume_up"),
+        ("button", "lp_control_audio_volume_down"),
+        ("button", "lp_control_audio_next"),
+        ("button", "lp_control_audio_previous"),
+        ("button", "lp_control_speaker_pairing"),
+        ("binary_sensor", "lp_control_audio_playing"),
+        ("media_player", "controller_media_player_lp_control_speaker"),
+    ):
+        row = registry.async_get_or_create(domain, const.DOMAIN, f"{ADDRESS}_{key}", config_entry=entry)
+        rows[key] = registry.async_update_entity(
+            row.entity_id, new_entity_id=f"{domain}.bedroom_{key}", name=f"Bedroom {key}", icon="mdi:star",
+        )
+    next_track = rows["lp_control_audio_next"]
+    rows["lp_control_audio_next"] = registry.async_update_entity(
+        next_track.entity_id, disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    identities = {row.unique_id for row in rows.values()}
+
+    def assert_customizations() -> None:
+        for saved in rows.values():
+            current = registry.async_get(saved.entity_id)
+            assert current is not None and current.id == saved.id and current.name == saved.name
+            assert current.icon == saved.icon and current.disabled_by == saved.disabled_by
+
+    def assert_withdrawn() -> None:
+        assert_customizations()
+        assert not identities & built_unique_ids(hass, entry)
+        loaded = {
+            entity_id
+            for platform in entity_platform.async_get_platforms(hass, const.DOMAIN)
+            for entity_id in platform.entities
+        }
+        for row in rows.values():
+            assert row.entity_id not in loaded
+            state = hass.states.get(row.entity_id)
+            assert state is None or state.state == "unavailable"
+
+    initial = await _setup(hass, entry)
+    assert_withdrawn()
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not coordinator.is_connected
+    assert_withdrawn()
+    assert await coordinator.async_connect()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert coordinator.controller is not initial
+    assert_withdrawn()
+
+    play = rows["lp_control_audio_play"].entity_id
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call("button", "press", {"entity_id": play}, blocking=True)
+    with pytest.raises(ServiceValidationError):
+        await coordinator.async_execute_controller_command(lambda controller: controller.start_speaker_pairing())
+    enhanced_ble.write_gatt_char.assert_not_awaited()
+
+    model_report = next(
+        call.args[1] for call in reversed(enhanced_ble.start_notify.await_args_list)
+        if call.args[0] == lp_control.MODEL_NUMBER
+    )
+    model_report(SimpleNamespace(uuid=lp_control.MODEL_NUMBER), bytearray(b"MYBED-C1A00"))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert_customizations()
+    assert identities <= built_unique_ids(hass, entry)
+    assert hass.states.get(next_track.entity_id) is None
+    await hass.services.async_call("button", "press", {"entity_id": play}, blocking=True)
+    assert _writes(enhanced_ble) == [lp_control.audio_play(True)]
+    _receiver(enhanced_ble)(_report(0x09, 0x01, 0, 1))
+    await hass.async_block_till_done()
+    playback = rows["lp_control_audio_playing"].entity_id
+    speaker = rows["controller_media_player_lp_control_speaker"].entity_id
+    pairing = rows["lp_control_speaker_pairing"].entity_id
+    assert hass.states.get(playback).state == "on"
+    assert hass.states.get(speaker).state == "playing"
+
+    live_controller = coordinator.controller
+    model_report(SimpleNamespace(uuid=lp_control.MODEL_NUMBER), bytearray(without_speaker))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.data[const.DOMAIN][entry.entry_id] is coordinator
+    assert coordinator.controller is live_controller and coordinator.is_connected
+    assert_withdrawn()
+    _receiver(enhanced_ble)(_report(0x09, 0x01, 0, 1))
+    await hass.async_block_till_done()
+    assert_withdrawn()
+
+    async def use_speaker() -> None:
+        await hass.services.async_call("button", "press", {"entity_id": play}, blocking=True)
+        await hass.services.async_call("button", "press", {"entity_id": pairing}, blocking=True)
+        await hass.services.async_call("media_player", "media_pause", {"entity_id": speaker}, blocking=True)
+
+    enhanced_ble.write_gatt_char.reset_mock()
+    await use_speaker()
+    enhanced_ble.write_gatt_char.assert_not_awaited()
+
+    model_report(SimpleNamespace(uuid=lp_control.MODEL_NUMBER), bytearray(b"MYBED-C1A00"))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.data[const.DOMAIN][entry.entry_id] is coordinator
+    assert coordinator.controller is live_controller and coordinator.is_connected
+    assert_customizations()
+    assert identities <= built_unique_ids(hass, entry)
+    assert hass.states.get(next_track.entity_id) is None
+    assert hass.states.get(playback).state == "unknown"
+    assert hass.states.get(speaker).state == "unknown"
+    await use_speaker()
+    assert _writes(enhanced_ble) == [
+        lp_control.audio_play(True), lp_control.speaker_pairing(True), lp_control.audio_play(False),
+    ]
+    _receiver(enhanced_ble)(_report(0x09, 0x01, 0, 1))
+    await hass.async_block_till_done()
+    assert hass.states.get(playback).state == "on"
+    assert hass.states.get(speaker).state == "playing"
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert_withdrawn()
+
+
+async def test_speaker_return_during_live_withdrawal_rebuilds_the_button_once(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations,
+):
+    entry = _entry(hass, version=5, minor_version=14, connection_mode=const.CONNECTION_MODE_ALWAYS)
+    registry = er.async_get(hass)
+    original_row = registry.async_get_or_create(
+        "button", const.DOMAIN, f"{ADDRESS}_lp_control_audio_play", config_entry=entry,
+    )
+    await _setup(hass, entry)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    play = original_row.entity_id
+    platform = next(
+        platform for platform in entity_platform.async_get_platforms(hass, const.DOMAIN)
+        if play in platform.entities
+    )
+    original_row = registry.async_get(play)
+    assert original_row is not None
+    original_button = platform.entities[play]
+    remover = platform.async_remove_entity
+    removing, resume, reconciled = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def delayed_remove(entity_id: str) -> None:
+        if entity_id == play:
+            removing.set()
+            await resume.wait()
+        await remover(entity_id)
+
+    model_report = next(
+        call.args[1] for call in reversed(enhanced_ble.start_notify.await_args_list)
+        if call.args[0] == lp_control.MODEL_NUMBER
+    )
+    model = SimpleNamespace(uuid=lp_control.MODEL_NUMBER)
+    with patch.object(platform, "async_remove_entity", side_effect=delayed_remove):
+        try:
+            async with asyncio.timeout(2):
+                model_report(model, bytearray(b"MYBED-C1800"))
+                await removing.wait()
+                unregister = coordinator.register_capability_entity_callback(reconciled.set)
+                try:
+                    model_report(model, bytearray(MODEL.encode()))
+                    await reconciled.wait()
+                    assert platform.entities[play] is original_button
+                    assert registry.async_get(play) == original_row
+                finally:
+                    unregister()
+        finally:
+            resume.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert platform.entities[play] is not original_button
+    assert registry.async_get(play) == original_row
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call("button", "press", {"entity_id": play}, blocking=True)
+    assert _writes(enhanced_ble) == [lp_control.audio_play(True)]
+
+
+@pytest.mark.parametrize(("domain", "action", "key", "frame"), [
+    pytest.param("button", "press", "lp_control_audio_play", lp_control.audio_play(True), id="play"),
+    pytest.param("button", "press", "lp_control_speaker_pairing", lp_control.speaker_pairing(True), id="pair"),
+    pytest.param(
+        "media_player", "media_play", "controller_media_player_lp_control_speaker", lp_control.audio_play(True),
+        id="media-player",
+    ),
+])
+async def test_speaker_downgrade_rejects_audio_while_the_motor_owns_the_lane(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations, monkeypatch,
+    domain, action, key, frame,
+):
+    monkeypatch.setattr(lp_control, "REFRESH_MS", 0)
+    entry = _entry(hass, version=5, minor_version=14, connection_mode=const.CONNECTION_MODE_ALWAYS, motor_pulse_count=2)
+    registry = er.async_get(hass)
+    speaker = registry.async_get_or_create(
+        "media_player", const.DOMAIN, f"{ADDRESS}_controller_media_player_lp_control_speaker", config_entry=entry,
+    )
+    target = registry.async_get_or_create(domain, const.DOMAIN, f"{ADDRESS}_{key}", config_entry=entry)
+    await _setup(hass, entry)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    back = registry.async_get_entity_id("cover", const.DOMAIN, f"{ADDRESS}_back")
+    model_report = next(
+        call.args[1] for call in reversed(enhanced_ble.start_notify.await_args_list)
+        if call.args[0] == lp_control.MODEL_NUMBER
+    )
+    model = SimpleNamespace(uuid=lp_control.MODEL_NUMBER)
+    report = _receiver(enhanced_ble)
+    report(_report(0x09, 0x01, 0, 1), _report(0x09, 0x03, 0, 1))
+    assert hass.states.get(speaker.entity_id).state == "playing"
+
+    move = command(0x24)
+    moving, finish = asyncio.Event(), asyncio.Event()
+
+    async def wait_in_first_move(_uuid, data, **_kwargs):
+        if data == move and not moving.is_set():
+            moving.set()
+            await finish.wait()
+
+    handled = asyncio.Event()
+    execute = coordinator.async_execute_controller_command
+
+    async def record_admission(*args, **kwargs):
+        handled.set()
+        return await execute(*args, **kwargs)
+
+    async def call_audio():
+        try:
+            await hass.services.async_call(domain, action, {"entity_id": target.entity_id}, blocking=True)
+        finally:
+            handled.set()
+
+    enhanced_ble.write_gatt_char.reset_mock()
+    enhanced_ble.write_gatt_char.side_effect = wait_in_first_move
+    movement = hass.async_create_task(
+        hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    )
+    audio = None
+    try:
+        async with asyncio.timeout(2):
+            await moving.wait()
+        active = coordinator.command_scheduler.active
+        assert active is not None
+        model_report(model, bytearray(b"MYBED-C1800"))
+        report(_report(0x09, 0x01, 0, 1), _report(0x09, 0x03, 0, 1))
+        state = coordinator.controller_state
+        with patch.object(
+            coordinator, "async_execute_controller_command", side_effect=record_admission,
+        ) as schedule:
+            audio = hass.async_create_task(call_audio())
+            async with asyncio.timeout(2):
+                await handled.wait()
+            schedule.assert_not_awaited()
+            assert not active.context.cancel_event.is_set()
+            assert hass.states.get(speaker.entity_id).state == "unavailable"
+        assert state["lp_control_audio_playing"] is None
+        assert state["lp_control_speaker_pairing"] is None
+        assert _writes(enhanced_ble) == [move]
+    finally:
+        finish.set()
+        async with asyncio.timeout(2):
+            await asyncio.gather(movement)
+            if audio is not None:
+                await asyncio.gather(audio, return_exceptions=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _writes(enhanced_ble) == [move, move]
+
+    model_report(model, bytearray(MODEL.encode()))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(speaker.entity_id).state == "unknown"
+    report(_report(0x09, 0x01, 0, 1), _report(0x09, 0x03, 0, 1))
+    assert hass.states.get(speaker.entity_id).state == "playing"
+    assert coordinator.controller_state["lp_control_speaker_pairing"] is True
+    await hass.services.async_call(domain, action, {"entity_id": target.entity_id}, blocking=True)
+    assert _writes(enhanced_ble) == [move, move, frame]
+
+
+@pytest.mark.parametrize("address", [LEFT_ADDR, RIGHT_ADDR], ids=["left", "right"])
+async def test_combined_speaker_button_follows_either_side_while_pair_is_busy(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address,
+    enhanced_ble, enable_custom_integrations, monkeypatch, address,
+):
+    clients = {LEFT_ADDR: enhanced_ble, RIGHT_ADDR: _enhanced_client(bleak_client_fixture.__wrapped__())}
+    mock_async_ble_device_from_address.side_effect = lambda _hass, addr, **_kwargs: SimpleNamespace(
+        address=addr, name="LP Control", details={"source": "local"},
+    )
+
+    async def connect(_client_class, device, *_args, **_kwargs):
+        client = clients[device.address]
+        client.address = device.address
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = connect
+    monkeypatch.setattr(lp_control, "REFRESH_MS", 0)
+    data = _paired_entry_data()
+    settings = {
+        const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_WILINKE,
+        const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT,
+        const.CONF_PRODUCT_TYPE: "head_feet",
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+        const.CONF_MOTOR_PULSE_COUNT: 2,
+    }
+    data.update(settings)
+    data[CONF_PAIR_CONNECTION_MODE] = const.PAIR_CONNECTION_MODE_CONCURRENT
+    for child in data[const.CONF_PAIR_CHILDREN]:
+        child.update(settings)
+        child["capabilities"] = {
+            const.BED_TYPE_LEGGETT_WILINKE: {"enhanced": True, "capabilities": CAPABILITIES},
+        }
+    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=PAIR_ID, data=data, version=5, minor_version=14)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    key = "lp_control_audio_play"
+    side_buttons = {
+        addr: registry.async_get_or_create("button", const.DOMAIN, f"{addr}_{key}", config_entry=entry).entity_id
+        for addr in clients
+    }
+    combined = registry.async_get_or_create(
+        "button", const.DOMAIN, f"{PAIR_ID}_{key}_both", config_entry=entry,
+    ).entity_id
+    registry.async_update_entity(combined, name="Music for both sides", icon="mdi:music-note")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    platform = next(p for p in entity_platform.async_get_platforms(hass, const.DOMAIN) if combined in p.entities)
+    original = platform.entities[combined]
+    saved = registry.async_get(combined)
+    assert saved is not None
+    flat = registry.async_get_entity_id("button", const.DOMAIN, f"{PAIR_ID}_preset_flat_both")
+    back = registry.async_get_entity_id("cover", const.DOMAIN, f"{address}_back")
+    assert flat is not None and back is not None
+    unrelated = platform.entities[flat]
+    assert hass.states.get(combined).state == "unknown"
+    client = clients[address]
+    other_address = RIGHT_ADDR if address == LEFT_ADDR else LEFT_ADDR
+    model_report = next(
+        call.args[1] for call in reversed(client.start_notify.await_args_list)
+        if call.args[0] == lp_control.MODEL_NUMBER
+    )
+    model = SimpleNamespace(uuid=lp_control.MODEL_NUMBER)
+    without_speaker = bytearray(f"MYBED-{CAPABILITIES & ~lp_control.SPEAKER:05X}".encode())
+    with_speaker = bytearray(MODEL.encode())
+    move = command(0x24)
+    moving, finish = asyncio.Event(), asyncio.Event()
+
+    async def pause_first_move(_uuid, frame, **_kwargs):
+        if frame == move and not moving.is_set():
+            moving.set()
+            await finish.wait()
+
+    for receiver in clients.values():
+        receiver.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = pause_first_move
+    movement = hass.async_create_task(
+        hass.services.async_call("cover", "open_cover", {"entity_id": back}, blocking=True)
+    )
+    try:
+        async with asyncio.timeout(2):
+            await moving.wait()
+            with patch.object(unrelated, "async_write_ha_state", wraps=unrelated.async_write_ha_state) as refresh:
+                model_report(model, without_speaker)
+                assert platform.entities[combined] is original
+                assert hass.states.get(side_buttons[address]).state == "unavailable"
+                assert hass.states.get(combined).state == "unavailable"
+                assert hass.states.get(side_buttons[other_address]).state == "unknown"
+                with patch.object(
+                    pair, "async_execute_controller_command", wraps=pair.async_execute_controller_command,
+                ) as execute:
+                    await hass.services.async_call("button", "press", {"entity_id": combined}, blocking=True)
+                    execute.assert_not_awaited()
+                model_report(model, with_speaker)
+                assert platform.entities[combined] is original
+                assert hass.states.get(side_buttons[address]).state == "unknown"
+                assert hass.states.get(combined).state == "unknown"
+                model_report(model, without_speaker)
+                assert hass.states.get(combined).state == "unavailable"
+                refresh.assert_not_called()
+    finally:
+        finish.set()
+        async with asyncio.timeout(2):
+            await movement
+
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert combined not in platform.entities
+    assert side_buttons[address] not in platform.entities
+    assert platform.entities[flat] is unrelated
+    assert registry.async_get(combined) == saved
+    assert _writes(client) == [move, move]
+
+    model_report(model, with_speaker)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert platform.entities[combined] is not original
+    assert registry.async_get(combined) == saved
+    assert hass.states.get(combined).state == "unknown"
+    await hass.services.async_call("button", "press", {"entity_id": combined}, blocking=True)
+    audio = lp_control.audio_play(True)
+    assert _writes(client) == [move, move, audio]
+    assert _writes(clients[other_address]) == [audio]
 
 
 @pytest.mark.parametrize(("entry_point", "topology", "locked"), [
