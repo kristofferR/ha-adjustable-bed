@@ -1,7 +1,7 @@
 """LOGICDATA app profiles over the Jiecang codec.
 
 The ``logicdata_app`` bed type selects one of ``APP_PROFILES``: the MOTIONrelax
-phone 1.0.6 and tablet 1.0.4 apps, and the bed side of Sleep Smart Air
+phone 1.1.2 and tablet 1.0.4 apps, and the bed side of Sleep Smart Air
 Mattress 1.0.0, each from its accepted APK Protocol Audit report. Every profile
 drives two packet families, chosen independently of the GATT transport: P1
 sends the codec's ``STANDARD`` payload and P2 its ``BILATERAL`` one.
@@ -22,6 +22,7 @@ Family = Literal["p1", "p2"]
 TransportChoice = Literal["t1", "t2", "t3"]
 Layout = Literal[
     "standard_2",
+    "vienna_split",
     "standard_3_neck",
     "standard_3_lumbar",
     "standard_3_hi_low",
@@ -36,6 +37,7 @@ MassageMode = Literal["long_interval", "short_interval", "wave", "continuous"]
 Session = Literal["motionrelax", "sleep_smart"]
 
 FAMILIES: Final[tuple[Family, ...]] = ("p1", "p2")
+SPLIT_MASSAGE_LAYOUTS: Final = ("split_series", "vienna_split")
 # The apps name the codec's G1, G2 and G3 transports T1, T2 and T3.
 TRANSPORTS: Final[dict[TransportChoice, codec.Transport]] = {
     "t1": codec.TRANSPORTS["g1"],
@@ -89,6 +91,7 @@ class LogicdataProfile:
     massage_families: tuple[Family, ...]
     massage_query: Schedule = ()
     factory_reset: bool = False
+    reset_memory_layouts: tuple[Layout, ...] = ()
     subscribe_delay_ms: int
     """Wait before the data subscription."""
     name_subscribe_ms: int
@@ -162,7 +165,8 @@ PHONE: Final = LogicdataProfile(
     key="phone",
     execution=STREAM_HOLD,
     session="motionrelax",
-    layouts=MOTIONRELAX_LAYOUTS,
+    # Vienna can retain split massage while its motor page only shows back and legs.
+    layouts={**MOTIONRELAX_LAYOUTS, "vienna_split": ("back", "legs")},
     p2_controls=True,
     presets={"p1": ("flat", "zero_g", "anti_snore"), "p2": ("flat",)},
     held_presets={"p1": (), "p2": ("flat", "memory_1", "memory_2")},
@@ -175,6 +179,7 @@ PHONE: Final = LogicdataProfile(
     light_releases=((80, SHORT_RELEASE), (80, codec.LONG_RELEASE), (100, SHORT_RELEASE)),
     massage_mode_releases=((1000, codec.LONG_RELEASE), (1100, SHORT_RELEASE)),
     massage_families=("p1",),
+    reset_memory_layouts=("standard_2", "vienna_split", "middle"),
     subscribe_delay_ms=1000,
     name_subscribe_ms=3000,
     startup=_motionrelax_startup(QUERY_ACTUATOR),
@@ -191,6 +196,8 @@ PHONE: Final = LogicdataProfile(
 TABLET: Final = replace(
     PHONE,
     key="tablet",
+    layouts=MOTIONRELAX_LAYOUTS,
+    reset_memory_layouts=(),
     execution=STREAM_HOLD,
     massage_mode_releases=(),
     startup=_motionrelax_startup(codec.query(b"\x01")),

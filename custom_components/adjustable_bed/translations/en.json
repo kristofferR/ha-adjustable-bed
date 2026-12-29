@@ -4477,6 +4477,9 @@
       "remacro_led_brightness_save": {
         "name": "Save light level"
       },
+      "logicdata_app_reset_memory": {
+        "name": "Reset saved positions"
+      },
       "logicdata_app_query_massage": {
         "name": "Refresh massage state"
       },
@@ -27405,6 +27408,9 @@
     },
     "emma_motion_remove_unconfirmed": {
       "message": "The mattress did not confirm that it removed the other paired devices."
+    },
+    "logicdata_confirm_reset_memory": {
+      "message": "Confirm the reset. This replaces all saved positions on the bed."
     },
     "emma_motion_confirm_reset": {
       "message": "Confirm the factory reset. It erases your adjustments, and the mattress needs up to 5 minutes before it is ready again."

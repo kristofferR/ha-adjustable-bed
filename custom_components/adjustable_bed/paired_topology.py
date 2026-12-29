@@ -553,6 +553,7 @@ class PairTopology(ABC):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        expected_controller: BedController | None = None,
     ) -> None:
         """Admit and execute one command on its target sides."""
 
@@ -629,6 +630,7 @@ class _SideLaneTopology(PairTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        expected_controller: BedController | None = None,
     ) -> None:
         """Run one lane command without connection-mode fallback."""
         if len(targets) == 1:
@@ -892,6 +894,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        expected_controller: BedController | None = None,
     ) -> None:
         attempt_cursors = {
             target_side: connection_attempt_cursor(child)
@@ -907,6 +910,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                 entry_cancel=entry_cancel,
                 expected_stop_epochs=expected_stop_epochs,
                 reservation_kind=reservation_kind,
+                expected_controller=expected_controller,
             )
         except ConnectionModeChanged:
             raise
@@ -1487,6 +1491,7 @@ class SequentialTwoLinkTopology(PairTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         expected_stop_epochs: Mapping[str, int] | None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        expected_controller: BedController | None = None,
     ) -> None:
         del cancel_running
         admission = self._admission
@@ -1507,7 +1512,9 @@ class SequentialTwoLinkTopology(PairTopology):
             )
             try:
                 try:
-                    await self._run_cycle(action, targets, op, entry_cancel, resources)
+                    await self._run_cycle(
+                        action, targets, op, entry_cancel, resources, expected_controller
+                    )
                 except asyncio.CancelledError:
                     # The parent command was cancelled (service cancellation or
                     # config-entry unload) while a side may still be moving.
@@ -1534,6 +1541,7 @@ class SequentialTwoLinkTopology(PairTopology):
         op: ChildOperation,
         entry_cancel: Mapping[str, tuple[int, ...]],
         resources: frozenset[str],
+        expected_controller: BedController | None,
     ) -> None:
         """Run each side in turn holding only ONE BLE link at a time: connect the
         side, run its op, then disconnect it before moving to the next.
@@ -1568,15 +1576,22 @@ class SequentialTwoLinkTopology(PairTopology):
                 errors[side] = ConnectionError(f"{side} local transport is selected but not ready")
                 break
 
+            # A queued live-only action may neither switch sides nor open a link.
+            if expected_controller is not None and (
+                child.controller is not expected_controller or not child.is_connected
+            ):
+                errors[side] = BedNotConnectedError()
+                break
+
             # One-link guard: release any OTHER side that is still connected (it
             # may have been connected out-of-band, e.g. a per-side diagnostic
             # Connect button) before opening this link, so we never hold two.
-            if not await self._release_other_sides(child):
+            if expected_controller is None and not await self._release_other_sides(child):
                 errors[side] = failed("side_not_released", side="other")
                 break
 
             try:
-                connected = True if local_role else await child.async_connect()
+                connected = local_role or expected_controller is not None or await child.async_connect()
             except Exception as err:
                 errors[side] = err
                 break

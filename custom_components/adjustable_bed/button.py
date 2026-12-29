@@ -1743,6 +1743,17 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         held = self._current_hold_spec() is not None
         if self._spec.invalidates_position or _moves_untimed(self._spec.key, held=held):
             press_fn = invalidate_on_command(self.hass, press_fn, held=held)
+        if self._spec.requires_live_connection and self._spec.enforce_confirmation:
+            controller = self._coordinator.controller
+            if controller is None or not self._coordinator.is_connected:
+                raise BedNotConnectedError
+            await self._coordinator.async_execute_controller_command(
+                press_fn,
+                cancel_running=self._spec.cancel_movement,
+                resource=self._spec.scheduler_resource,
+                expected_controller=controller,
+            )
+            return
         if self._spec.scheduler_resource is not None:
             await self._coordinator.async_execute_controller_command(
                 press_fn,

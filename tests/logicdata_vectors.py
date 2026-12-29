@@ -25,7 +25,7 @@ _PHONE_MASSAGE_TEMPLATE: frozenset[str] = frozenset(
 )
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
-    # com.logicdata.app.android.bed-1.0.6-20260827
+    # com.logicdata.app.android.bed 1.0.6 and 1.1.2 (reset saved positions)
     "phone": frozenset(
         {
             "f1f1000108097e",
@@ -62,6 +62,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "f1f11a01011c7e",
             "f1f11b01011d7e",
             "f1f11c01011e7e",
+            "f1f11d0200001f7e",
             "f1f1200101227e",
             "f1f1210101237e",
             "f1f1230101257e",

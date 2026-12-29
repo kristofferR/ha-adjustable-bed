@@ -42,7 +42,7 @@ def _logicdata_massage_zones(layout: logicdata_profiles.Layout) -> str:
                 logicdata_profiles.validate_setup(profile, family, layout)
             except ValueError:
                 continue
-            return "back, right" if layout == "split_series" else "back, legs"
+            return "back, right" if layout in logicdata_profiles.SPLIT_MASSAGE_LAYOUTS else "back, legs"
     return "none"
 
 
@@ -179,7 +179,7 @@ def render_logicdata_profiles() -> str:
                     if profile.layouts.get(layout) == axes
                 ),
             )
-            for layout in logicdata_profiles.MOTIONRELAX_LAYOUTS
+            for layout in dict.fromkeys(layout for profile in profiles.values() for layout in profile.layouts)
             for axes in dict.fromkeys(
                 profile.layouts[layout]
                 for profile in profiles.values()
