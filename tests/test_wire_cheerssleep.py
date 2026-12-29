@@ -16,7 +16,7 @@ _P1 = {14, 16, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57}
 _LIGHT = "ee010500020000"
 _RELEASE = "ee01050000000000c0"
 _STOP = "ee01054000000000c0"
-_BURST_TIMES = [0, 107, 214, 321, 428, 535, 542]
+_BURST_TIMES = [0, 107, 214, 321, 428, 535]
 
 
 async def test_requires_the_writable_bed_service_and_notify_characteristic() -> None:
@@ -64,7 +64,7 @@ def test_receiver_checks_command_bytes_and_applies_press_edges() -> None:
             bed.respond("write", _WRITE, bytes.fromhex(frame), 0, notify)
 
     def burst(key: str, release: str) -> None:
-        write(*([key] * 3 + [release] * 4))
+        write(*([key] * 3 + [release] * 3))
 
     write("eeb001aac0")
     assert reports.pop().hex() == "eeb000aa000002030201"  # Report's B0 parser example.
@@ -74,7 +74,7 @@ def test_receiver_checks_command_bytes_and_applies_press_edges() -> None:
     write(press, press)
     with pytest.raises(ValueError, match="Early release"):
         write(release)
-    write(press, release, release, release)
+    write(press, release, release)
     with pytest.raises(ValueError, match="Incomplete P2 release"):
         write("eeb001bbc0")
     write(release)
@@ -108,7 +108,7 @@ def test_position_500i_side_keys_change_the_shared_d0_lamp() -> None:
     for side, peer, expected in (("aa", "bb", 0), ("bb", "aa", 1)):
         for frame in (
             *([f"ee010500020000{side}c0"] * 3),
-            *([f"ee010500000000{side}c0"] * 4),
+            *([f"ee010500000000{side}c0"] * 3),
             f"eed001{peer}c0",
         ):
             bed.respond("write", _WRITE, bytes.fromhex(frame), 0, notify)
@@ -293,13 +293,15 @@ def _check_reports(
         assert [at, event, "state", state, enabled] in stream.published
         if source.command in ("lights_toggle", "lights_on", "lights_off"):
             changes.append((source.command, at - rows[source.command]["at_ms"], enabled))
+    at = 328 if model in (153, 154, 169) else 7
     assert changes == [
-        ("lights_toggle", 7, False),
-        ("lights_on", 7, True),
-        ("lights_off", 7, False),
+        ("lights_toggle", at, False),
+        ("lights_on", at, True),
+        ("lights_off", at, False),
     ]
     for name, _, _ in changes:
-        frames = [f"{_LIGHT}{side}c0"] * 3 + [f"ee010500000000{side}c0"] * 4
+        release = "ee0205aa00000000c0" if shared and model != 179 else f"ee010500000000{side}c0"
+        frames = [f"{_LIGHT}{side}c0"] * 3 + [release] * 3
         assert writes[name] == list(zip(_BURST_TIMES, frames, strict=True))
 
     if model == 135:
@@ -310,9 +312,9 @@ def _check_reports(
                 strict=True,
             )
         )
-        assert writes["memory_recall_2:after_interruption"] == [
-            (at, _RELEASE) for at in (0, 107, 214, 221)
-        ]
+        assert writes["memory_recall_2:after_interruption"] == list(
+            zip(_BURST_TIMES, ["ee01050004000000c0"] * 3 + [_RELEASE] * 3, strict=True)
+        )
     if model in (135, 145):
         for name in ("light:missing_report", "light:missing_off_report"):
             missing = rows[name]
@@ -347,17 +349,17 @@ def _check_split(model: int, stream: wire_contract.Timeline, writes: _Writes) ->
         ("recall", "ee010500010000bbc0", "ee010500000000bbc0"),
     ):
         assert writes[f"right:{name}"] == list(
-            zip(_BURST_TIMES, [key] * 3 + [release] * 4, strict=True)
+            zip(_BURST_TIMES, [key] * 3 + [release] * 3, strict=True)
         )
     assert [f for _, f in writes["right:memory_2"]] == (
         ["ee020506060000bbc0"] * 3
-        + ["ee0205aa000000bbc0"] * 4
+        + ["ee0205aa000000bbc0"] * 3
         + ["ee010500040000bbc0"] * 3
-        + ["ee010500000000bbc0"] * 4
+        + ["ee010500000000bbc0"] * 3
     )
     if model in (140, 172):
         # The second Zero gravity tap is a single side-specific STOP.
-        assert [f for _, f in writes["right:presets"]][::7] == [
+        assert [f for _, f in writes["right:presets"]][::6] == [
             "ee010500008000bbc0",
             "ee010500004000bbc0",
             "ee010500001000bbc0",
@@ -383,13 +385,13 @@ def _check_speaker_and_sonic(
         else ("ee01050000000f00c0", "ee01050000003300c0")
     )
     assert [f for _, f in writes["speaker:tracks"]] == [
-        frame for key in tracks for frame in [key] * 3 + ["ee0205aa00000000c0"] * 4
+        frame for key in tracks for frame in [key] * 3 + ["ee0205aa00000000c0"] * 3
     ]
     if as_layout:
         # AS position-page light (byte 8) and RGB-panel light (byte 16) can differ.
         assert stream.device[0][4] == "eed0000011223364000000000000000001"
         for action, value in (("speaker:play", True), ("speaker:pause", False)):
-            assert (rows[action]["at_ms"] + 556, value) in {
+            assert (rows[action]["at_ms"] + 549, value) in {
                 (at, state)
                 for at, _, _, key, state in stream.published
                 if key == "cheerssleep_playing"
@@ -402,11 +404,11 @@ def _check_speaker_and_sonic(
     # OBS-098-01 identifies the ZZ icon. OBS-098-02 corrects the 500I release.
     if model == 171:
         assert writes["preset_anti_snore"] == list(
-            zip(_BURST_TIMES, ["ee01050000800000c0"] * 3 + [_RELEASE] * 4, strict=True)
+            zip(_BURST_TIMES, ["ee01050000800000c0"] * 3 + [_RELEASE] * 3, strict=True)
         )
     if not as_layout:
         assert [f for _, f in writes["button:cheerssleep_play_pause"]] == (
-            ["ee0105000000c300c0"] * 3 + ["ee0205aa00000000c0"] * 4
+            ["ee0105000000c300c0"] * 3 + ["ee0205aa00000000c0"] * 3
         )
         if model == 172:
             assert writes["hold_sonic_switch"][-1] == (1000, _RELEASE)
@@ -427,7 +429,7 @@ def _check_500i(stream: wire_contract.Timeline, rows: dict, writes: _Writes) -> 
     assert writes["light_level_100"] == list(
         zip(
             _BURST_TIMES,
-            ["ee02050a64000000c0"] * 3 + ["ee0205aa00000000c0"] * 4,
+            ["ee02050a64000000c0"] * 3 + ["ee0205aa00000000c0"] * 3,
             strict=True,
         )
     )
@@ -464,15 +466,68 @@ def _check_500i(stream: wire_contract.Timeline, rows: dict, writes: _Writes) -> 
     assert writes["after_reconnect:hold"] == writes["right:hold"]
 
 
+def _check_p3(sid: str, model: int, instant: int, case: dict, stream: wire_contract.Timeline) -> None:
+    tx, rx = (
+        ("00003588-0000-1000-8000-00805f9b34fb", "00003589-0000-1000-8000-00805f9b34fb")
+        if sid.endswith("_extended") else (_WRITE, _NOTIFY)
+    )
+    rows = dict(wire_contract.ordered(case["commands"], case["info"]["second"]["commands"] if instant else {}))
+    assert stream.operations[0] == (0, "connect", rx, "notify", b"")
+    writes: _Writes = defaultdict(list)
+    for op in stream.operations:
+        if op.kind is True and op.command != "background":
+            assert op.characteristic == tx
+            writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
+    connect = ["eed00100c0"] if model in (288, 293) else ["eeb00100c0"]
+    if model == 289:
+        connect.append("eed00100c0")
+    assert [frame for _, frame in writes["connect"]] == connect
+    assert not case["info"]["time_controls"]
+    assert all(row[2] != "position" for row in stream.published)
+    motor = {
+        288: "10000000", 289: "10000000", 292: "04000000",
+        293: "04000000", 294: "01000040",
+    }.get(model, "01000000")
+    for end, ended in (("expire", 2000), ("stop", 1375)):
+        lease = f"lease:{end}"
+        assert rows[lease]["ended_ms"] == ended
+        assert rows[lease]["call"]["mode"] == "stream"
+        assert rows[lease]["call"]["renew_after_ms"] == 750
+        assert writes[lease] == (
+            [(at, f"ee0105{motor}00c0") for at in range(0, ended, 100)]
+            + [(ended, _RELEASE)] + ([(ended + 7, _RELEASE)] if end == "stop" else [])
+        )
+    if model == 294:
+        assert writes["right:recall_2"] == [(0, "ee02050802000000c0")]
+        assert writes["right:save_2"] == [(0, "ee02050602000000c0")]
+        assert writes["right:all_up"][0] == (0, "ee01054400000000c0")
+    if model in (288, 289, 293):
+        writes_rgb = [frame for _, frame in writes["light:color_while_lit"]]
+        writes_level = [frame for _, frame in writes["light:brightness_while_lit"]]
+        stop = ["ee0205aa00000000c0"] * 3
+        assert writes_rgb == (["ee02050511223300c0"] * 3 + stop if model == 293 else ["ee02050511223300c0"])
+        assert writes_level == (["ee02050a64000000c0"] * 3 + stop if model == 293 else ["ee02050a64000000c0"])
+    if model == 293:
+        assert writes["button:cheerssleep_sonic_switch"] == [(3000, "ee01050c0c000000c0")]
+        assert writes["button:cheerssleep_play_pause"] == [(0, "ee0105c300000000c0"), (120, _RELEASE)]
+        assert writes["speaker:next"] == [(0, "ee01053300000000c0"), (120, _RELEASE)]
+        assert writes["speaker:previous"] == [(0, "ee01050f00000000c0"), (120, _RELEASE)]
+        background = [op.payload.hex() for op in stream.operations if op.command == "background"]
+        assert _RELEASE in background and "eed00100c0" in background
+
+
 @pytest.mark.parametrize("instant", (0, 1))
 def test_leases_and_both_clock_instants_for_every_catalog_case(instant: int) -> None:
     fixture = wire_store.load(family="cheerssleep")
-    assert len(fixture["scenarios"]) == 37
+    assert len(fixture["scenarios"]) == 48
     for sid, case in fixture["scenarios"].items():
         wire_store.require_full(case)
         info = case["info"]
         model = int(info["setup"]["entry_data"]["product_type"])
         stream = wire_contract.timeline(case, fixture["chars"], instant)
+        if model >= 288:
+            _check_p3(sid, model, instant, case, stream)
+            continue
         rows = dict(
             wire_contract.ordered(
                 case["commands"],
