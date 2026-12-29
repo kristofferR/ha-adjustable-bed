@@ -20,6 +20,10 @@ from custom_components.adjustable_bed.beds.adjustamattress import protocol as ad
 from custom_components.adjustable_bed.beds.glideaway_motion import controller as glideaway_motion
 from custom_components.adjustable_bed.beds.keeson import okin_apps as keeson_okin_apps
 from custom_components.adjustable_bed.beds.keeson.layout_app import AppController
+from custom_components.adjustable_bed.beds.keeson.members_mark import (
+    SELECTIONS,
+    MembersMarkController,
+)
 from custom_components.adjustable_bed.beds.malouf import controller as malouf
 from custom_components.adjustable_bed.beds.sleepys import controller as sleepys
 from custom_components.adjustable_bed.codec import keeson as codec
@@ -361,8 +365,12 @@ def _keeson_layout_app_census(app: str) -> set[bytes]:
     for layout in profiles.APP_LAYOUTS[app]:
         profile = profiles.app_profile(app, layout)
         sides = ("both", "side_a", "side_b") if app == "qplus_app" else ("both",)
-        for side in sides:
-            controller = AppController(cast(Any, object()), profile, side=side)
+        controllers = (
+            (MembersMarkController(cast(Any, object()), profile, side=side) for side in SELECTIONS.values())
+            if app == "members_mark"
+            else (AppController(cast(Any, object()), profile, side=side) for side in sides)
+        )
+        for controller in controllers:
             words = (codec.RELEASE, *(action.mask for action in profile.actions))
             frames |= {controller._frame(word) for word in words}
         if profile.p2_keys is not None:

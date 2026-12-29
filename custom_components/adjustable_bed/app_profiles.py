@@ -541,6 +541,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_CHERISH: SideProfile("Cherish"),
     "tempur_curve": SideProfile("Tempur Curve"),
     "qplus_app": SideProfile("Q-Plus Adjustable Remote"),
+    "members_mark": SideProfile("Member's Mark Base Remote"),
     "serta_mp_remote": SideProfile("Serta MP Remote"),
     "omazz_adjusto_iii": SideProfile("Omazz Adjusto III"),
     "ergomotion_app": SideProfile("Ergomotion (app)"),

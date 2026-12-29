@@ -2039,6 +2039,12 @@ FROZEN_FRAMES["comfortbase"] = frozenset(
     )["builders"]
 )
 
+FROZEN_FRAMES["members_mark"] = frozenset(
+    row["expected_bytes"].replace(" ", "")
+    for row in json.loads((Path(__file__).parent / "fixtures/members_mark_1_1.json").read_text())
+    if row["inputs"]["kind"] != "receive"
+)
+
 # Jalon app, exact frozen Java outputs (393-case fixture also covers parser boundaries).
 FROZEN_FRAMES["jalon_bed"] = frozenset(
     [

@@ -586,6 +586,7 @@ set their clock here include [Ativitá family](beds/ativita.md),
 [Nisco Base, Velocity Sleep and Perdormire](beds/richmat.md#richmat-brand-apps-family) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
+[Member's Mark Base Remote](beds/keeson.md#members-mark-base-remote),
 [LACLOUD Pharaoh](beds/keeson.md#pharaoh-alarm-and-clock),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
 [Minamoto Bed](beds/okin-nframe.md#minamoto-bed), [SIMMONS](beds/okin-nframe.md#alarms-and-clock),
@@ -712,6 +713,7 @@ data:
 | Jiecang apps | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays`, head and foot massage levels 0–3 |
 | [Progressive Sleep Drift Pro and Elite](beds/jiecang.md#progressive-sleep-a80) | `flat`, `anti_snore`, `zero_g`, `memory_1`, `memory_2` | Requires `slot` 1–5. Choose `weekdays` or leave them empty for once. Head and foot massage levels 0–3, `light`. The bed clock is set first |
 | [Keeson app layouts](beds/keeson.md#alarm-tables) (Ergomotion 4.0, Q-Plus and others) | None | `slot` 1–6: up to three with `weekdays` and three once (today only), `massage` (wake vibration). Turning off a slot rewrites its table; with no slot set it clears both |
+| [Member's Mark Base Remote](beds/keeson.md#members-mark-base-remote) | `none`, `zero_g`, `lounge`, `tv` | Slots 1–6 hold up to three weekly alarms and three one-time alarms. One-time alarms must be later today. Both sides share the receiver's schedule. |
 | L2 Motion | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
 | [SleepSpa S9000AI (SLEEPSTAR)](beds/sleepstar.md#alarms) | `none`, `anti_snore`, `flat` | `slot` 1 (sleep alarm) or 2 (wake-up alarm), every day. `light` (white) or `light_effect: turn_off`, `massage` with `massage_intensity` 1–3, `duration` 10, 20 or 30. The bed clock is set first |
 | [Dreams by Hollywood](beds/motomotion.md#dreams-by-hollywood) | None | Once, on names with `E` as character 11 (from 0); leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the time the bed reported unless you supply one |

@@ -306,6 +306,7 @@ from .const import (
     BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEMBERS_MARK,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -746,6 +747,7 @@ CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
 _ROLE_CHECK_TYPES: Final = (
+    BED_TYPE_MEMBERS_MARK,
     BED_TYPE_NEUMA,
     BED_TYPE_SLEEP_SPA,
     BED_TYPE_SMARTOFFICE,
@@ -3926,6 +3928,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MEMBERS_MARK:
+            from .beds.keeson.members_mark import require_receiver
+
+            require_receiver(client)
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
             from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
 
@@ -4088,6 +4095,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MEMBERS_MARK:
+            await async_import_modules(self.hass, "beds.keeson.members_mark")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
             await async_import_modules(self.hass, "beds.sleep_spa.transport")

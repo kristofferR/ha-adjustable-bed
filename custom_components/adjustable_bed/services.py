@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_LANGJUE,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
+    BED_TYPE_MEMBERS_MARK,
     BED_TYPE_MINAMOTO,
     BED_TYPE_NISCO_BASE,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -1499,7 +1500,10 @@ def _position_config(
             and not controller.supports_position_feedback
         )
         or (
-            bed_type in (BED_TYPE_BEST_MATTRESS_POWER, BED_TYPE_SLEEPYS_ELITE_APP, BED_TYPE_STARCODE_M1X12)
+            bed_type in (
+                BED_TYPE_BEST_MATTRESS_POWER, BED_TYPE_MEMBERS_MARK,
+                BED_TYPE_SLEEPYS_ELITE_APP, BED_TYPE_STARCODE_M1X12,
+            )
             and not controller.position_number_specs
         )
     ) and not supports_direct_position_control:
@@ -1534,6 +1538,7 @@ def _position_config(
         BED_TYPE_NISCO_BASE,
         BED_TYPE_SUTA_INTRETECH,
         "active_sleep",
+        BED_TYPE_MEMBERS_MARK,
     ) or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):

@@ -1063,6 +1063,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "gmmotor_sleep_sxb": "GM Control sleep module (name starts with HJ-)",
     'tempur_curve': 'Tempur Curve app',
     'qplus_app': 'Q-Plus Adjustable Remote app (SBI and Costco beds)',
+    "members_mark": "Member's Mark Base Remote app",
     'serta_mp_remote': 'Serta MP Remote app (Serta Motion Perfect)',
     'omazz_adjusto_iii': 'Omazz Adjusto III app',
     'ergomotion_app': 'Ergomotion app',

@@ -923,6 +923,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "ergomotion_app": _BuilderSpec("ergomotion_app"),
     "omazz_adjusto_iii": _BuilderSpec("omazz_adjusto_iii"),
     "qplus_app": _BuilderSpec("qplus_app"),
+    "members_mark": _BuilderSpec("keeson.members_mark"),
     "row_control": _BuilderSpec("row_control"),
     "serta_mp_remote": _BuilderSpec("serta_mp_remote"),
     "tempur_au": _BuilderSpec("tempur_au"),

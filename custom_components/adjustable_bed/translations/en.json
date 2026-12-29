@@ -8836,6 +8836,12 @@
       "legs_angle": {
         "name": "Legs angle"
       },
+      "members_mark_back_angle": {
+        "name": "Receiver back angle"
+      },
+      "members_mark_legs_angle": {
+        "name": "Receiver legs angle"
+      },
       "feet_angle": {
         "name": "Feet angle"
       },
@@ -28749,6 +28755,12 @@
     },
     "sleep_spa_gatt_roles": {
       "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."
+    },
+    "members_mark_gatt_roles": {
+      "message": "Member's Mark Base Remote needs a Bluetooth receiver with a writable FFE9 characteristic and an FFE4 characteristic. Check the receiver or choose the older Base or MMKDT app profile."
+    },
+    "members_mark_bed_side": {
+      "message": "Choose Both sides, Side A or Side B for Member's Mark Base Remote."
     },
     "sleep_spa_saved_receiver": {
       "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
