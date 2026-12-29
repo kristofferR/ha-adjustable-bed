@@ -41,7 +41,7 @@ from ..alarm_table import (
 from ..alarm_table import (
     WeeklyAlarmRecord as WeeklyAlarmRecord,
 )
-from ..bed_traits import BedTraits
+from ..bed_traits import BedTraits, DeviceKind
 from ..codec import cheerssleep as cheerssleep_codec
 from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
@@ -156,6 +156,8 @@ class BedController(GattWriter):
     """
 
     _write_with_response: bool = True
+    # For products identified from the receiver rather than a selectable variant.
+    detected_device_kind: DeviceKind | None = None
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the controller.

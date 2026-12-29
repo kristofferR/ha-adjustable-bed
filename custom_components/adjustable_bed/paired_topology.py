@@ -1025,6 +1025,12 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         async def wait_for_side(side: str, child: BedChild, handle: CommandHandle) -> None:
             try:
                 await child.async_wait_prepared_command_result(handle)
+            except PreparedCommandInvalidated:
+                if handle.outcome is not CommandOutcome.RELEASED:
+                    raise
+                # An ordinary touch-up ends the lease after its cleanup settles.
+                if error := handle.context.release_error or handle.context.hold_cleanup_error:
+                    raise error from None
             finally:
                 # A STOP can retire a committed reservation before its
                 # controller callback enters and registers cleanup.

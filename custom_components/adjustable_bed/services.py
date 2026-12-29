@@ -4019,6 +4019,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.motion_bed.services import async_register_motion_bed_services
     from .beds.motionflex.services import async_register_motionflex_services
     from .beds.motomotion.services import async_register_motomotion_services
+    from .beds.motosleep_services import register_services as register_motosleep_services
     from .beds.myside.services import register_services as register_myside_services
     from .beds.n32_motion_bed.services import register_services as register_n32_services
     from .beds.octo.services import async_register_octo_services
@@ -4115,6 +4116,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_gmmotors_302_services,
         register_symphony_sense_services,
         register_moteck_bed_control_services,
+        register_motosleep_services,
         async_register_motion_bed_services,
         async_register_casper_base_services,
         async_register_gmmotor_services,

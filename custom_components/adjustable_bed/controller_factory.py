@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import import_module
 from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any, Final
@@ -1008,7 +1008,9 @@ async def create_controller(
         controller = registered
     else:
         raise ValueError(f"Unknown bed type: {bed_type}")
-    controller.static_traits = bed_traits(bed_type, protocol_variant)
+    traits = bed_traits(bed_type, protocol_variant)
+    kind = controller.detected_device_kind
+    controller.static_traits = replace(traits, kind=kind) if kind is not None else traits
     return controller
 
 

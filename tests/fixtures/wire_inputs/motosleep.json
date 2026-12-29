@@ -2,58 +2,303 @@
   "layouts": {
     "motosleep": {
       "services": {
-        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
-        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe1-0000-1000-8000-00805f9b34fb",
+          "0000ffe2-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000fff0-0000-1000-8000-00805f9b34fb": [
+          "0000fff1-0000-1000-8000-00805f9b34fb",
+          "0000fff2-0000-1000-8000-00805f9b34fb"
+        ]
       },
       "properties": {
-        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write"],
-        "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"],
-        "0000fff1-0000-1000-8000-00805f9b34fb": ["write"],
-        "0000fff2-0000-1000-8000-00805f9b34fb": ["notify"]
+        "0000ffe1-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000fff1-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000fff2-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ]
       }
     },
     "motosleep:power_bob": {
-      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
-      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]}
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe1-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": [
+          "write-without-response",
+          "notify"
+        ]
+      }
+    },
+    "motosleep:fff0": {
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": [
+          "0000fff1-0000-1000-8000-00805f9b34fb",
+          "0000fff2-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000fff2-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ]
+      }
     }
   },
   "scenarios": {
-    "motosleep": {"bed_type": "motosleep"},
+    "motosleep": {
+      "bed_type": "motosleep"
+    },
     "motosleep:hhc_wr1140": {
       "bed_type": "motosleep",
       "layout_id": "motosleep",
-      "entry_data": {"ble_device_name": "HHC0000097BM00"},
-      "factory_kwargs": {"device_name": "HHC0000097BM00"}
+      "entry_data": {
+        "ble_device_name": "HHC0000097BM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000097BM00"
+      }
     },
     "motosleep:hhc_g": {
       "bed_type": "motosleep",
       "layout_id": "motosleep",
-      "entry_data": {"ble_device_name": "HHC00000G0B000"},
-      "factory_kwargs": {"device_name": "HHC00000G0B000"}
+      "entry_data": {
+        "ble_device_name": "HHC00000G0B000"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000G0B000"
+      }
     },
     "motosleep:moto_wrs20ms_swing": {
       "bed_type": "motosleep",
       "layout_id": "motosleep",
-      "entry_data": {"ble_device_name": "MOTOB0084DQNX0"},
-      "factory_kwargs": {"device_name": "MOTOB0084DQNX0"}
+      "entry_data": {
+        "ble_device_name": "MOTOB0084DQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0084DQNX0"
+      }
     },
     "motosleep:power_bob_four": {
       "bed_type": "motosleep",
       "layout_id": "motosleep:power_bob",
-      "entry_data": {"ble_device_name": "HHC3611243CDEF"},
-      "factory_kwargs": {"device_name": "HHC3611243CDEF"}
+      "entry_data": {
+        "ble_device_name": "HHC3611243CDEF"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC3611243CDEF"
+      }
     },
     "motosleep:power_bob_wr1140": {
       "bed_type": "motosleep",
       "layout_id": "motosleep:power_bob",
-      "entry_data": {"ble_device_name": "HHC00000950E00"},
-      "factory_kwargs": {"device_name": "HHC00000950E00"}
+      "entry_data": {
+        "ble_device_name": "HHC00000950E00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000950E00"
+      }
     },
     "motosleep:power_bob_a15": {
       "bed_type": "motosleep",
       "layout_id": "motosleep:power_bob",
-      "entry_data": {"ble_device_name": "HHC0000015D000"},
-      "factory_kwargs": {"device_name": "HHC0000015D000"}
+      "entry_data": {
+        "ble_device_name": "HHC0000015D000"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000015D000"
+      }
+    },
+    "motosleep:hhc_wr1140_5": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000095BM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000095BM00"
+      }
+    },
+    "motosleep:hhc_wr1140_6": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000096BM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000096BM00"
+      }
+    },
+    "motosleep:hhc_wr1140_8": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC0000098BM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC0000098BM00"
+      }
+    },
+    "motosleep:hhc_j": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000J0C000"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000J0C000"
+      }
+    },
+    "motosleep:moto_wr219": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0096BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0096BQNX0"
+      }
+    },
+    "motosleep:moto_lift_table": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB00T1BANX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB00T1BANX0"
+      }
+    },
+    "motosleep:moto_headboard_a": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB00A0BIA00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB00A0BIA00"
+      }
+    },
+    "motosleep:moto_headboard_b": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB00B0BIN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB00B0BIN00"
+      }
+    },
+    "motosleep:moto_wrs23ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0005BcA00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0005BcA00"
+      }
+    },
+    "motosleep:moto_wrs18ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0024BUN00"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0024BUN00"
+      }
+    },
+    "motosleep:moto_wrs16ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0053BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0053BQNX0"
+      }
+    },
+    "motosleep:moto_wrs20ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0045BeNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0045BeNX0"
+      }
+    },
+    "motosleep:moto_wrs27ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0073BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0073BQNX0"
+      }
+    },
+    "motosleep:moto_wrs14dmm": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0013BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0013BQNX0"
+      }
+    },
+    "motosleep:moto_wrs14ms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0033BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0033BQNX0"
+      }
+    },
+    "motosleep:moto_wrc30mms": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "MOTOB0064BQNX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB0064BQNX0"
+      }
+    },
+    "motosleep:hhc_i": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {
+        "ble_device_name": "HHC00000I0CM00"
+      },
+      "factory_kwargs": {
+        "device_name": "HHC00000I0CM00"
+      }
+    },
+    "motosleep:moto_lift_table_fff0": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep:fff0",
+      "entry_data": {
+        "ble_device_name": "MOTOB00T1BANX0"
+      },
+      "factory_kwargs": {
+        "device_name": "MOTOB00T1BANX0"
+      }
     }
   }
 }

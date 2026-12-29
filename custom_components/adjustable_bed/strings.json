@@ -3878,6 +3878,12 @@
       "connect": {
         "name": "Connect"
       },
+      "motosleep_rocker_up": {
+        "name": "Rocker {number} up"
+      },
+      "motosleep_rocker_down": {
+        "name": "Rocker {number} down"
+      },
       "head_up": {
         "name": "Head up"
       },
@@ -7986,6 +7992,9 @@
       },
       "smartoffice_rotation": {
         "name": "TV rotation"
+      },
+      "motosleep_rocker": {
+        "name": "Rocker {number}"
       }
     },
     "sensor": {
@@ -11836,6 +11845,18 @@
       "stagehands_registered_users": {
         "name": "Registered users"
       },
+      "motosleep_headboard_fan": {
+        "name": "Headboard fan level"
+      },
+      "motosleep_head_vibration": {
+        "name": "Head vibration level"
+      },
+      "motosleep_foot_vibration": {
+        "name": "Foot vibration level"
+      },
+      "motosleep_sound_vibration": {
+        "name": "Sound vibration level"
+      },
       "sleep_spa_model": {
         "name": "Receiver model"
       },
@@ -14479,6 +14500,9 @@
       },
       "l2motion_volume": {
         "name": "Music volume"
+      },
+      "motosleep_light_timer_seconds": {
+        "name": "Light timer duration"
       },
       "mlily0_music_volume": {
         "name": "Music volume"
@@ -18047,6 +18071,13 @@
           "white": "White",
           "warm": "Warm",
           "custom": "Custom"
+        }
+      },
+      "motosleep_sync_connection": {
+        "name": "Sync connection",
+        "state": {
+          "wireless": "Wireless",
+          "wired": "Wired"
         }
       },
       "sleep_spa_light_mode": {
@@ -24378,6 +24409,28 @@
           "description": "User name to write during registration (up to 32 UTF-8 bytes)."
         }
       }
+    },
+    "motosleep_configure_receiver": {
+      "name": "Configure MotoSleep receiver",
+      "description": "Write the product settings encoded in the Bluetooth name to one MOTO receiver.",
+      "fields": {
+        "device_id": {
+          "name": "Receiver",
+          "description": "Select one MotoSleep receiver."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Select the receiver when targeting a combined bed."
+        },
+        "name": {
+          "name": "Bluetooth name",
+          "description": "Enter the exact CONFIG NAME value. Use a decimal page and the NN0 ending."
+        },
+        "confirmed": {
+          "name": "Confirm configuration",
+          "description": "Confirm that the product, motor and feature settings match your receiver."
+        }
+      }
     }
   },
   "exceptions": {
@@ -28448,6 +28501,9 @@
     },
     "stagehands_invalid_user_name": {
       "message": "User name must be non-empty and at most 32 UTF-8 bytes."
+    },
+    "motosleep_invalid_configuration": {
+      "message": "Enter a MotoSleep configuration name with a decimal page and an NN0 suffix."
     },
     "sleep_spa_gatt_roles": {
       "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."

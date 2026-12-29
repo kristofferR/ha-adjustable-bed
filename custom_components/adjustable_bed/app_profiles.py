@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOTOSLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
@@ -658,6 +659,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
     BED_TYPE_HOLLYWOOD_DREAMS: SideProfile("Dreams by Hollywood"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
+    BED_TYPE_MOTOSLEEP: SideProfile("MotoSleep / Power Bob", frozenset({CONF_BLE_DEVICE_NAME})),
     BED_TYPE_SMART_BASE: SideProfile("Smart Base", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_BEDTECH_BED_CONTROL: SideProfile(
         "Bedtech Bed Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),

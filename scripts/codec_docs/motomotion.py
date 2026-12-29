@@ -2,6 +2,15 @@
 
 from custom_components.adjustable_bed.codec import motomotion as codec
 from custom_components.adjustable_bed.profiles.bedgear import BedgearProfile
+from custom_components.adjustable_bed.profiles.motosleep import (
+    HEADBOARD_FAN_VALUES,
+    MOTO_AMP_CLEAR,
+    MOTO_AMP_STEPS,
+    MOTO_PAGES,
+    MOTOSLEEP_EQ,
+    WRS_MASSAGE_BANKS,
+    WRS_SOUND_BANK,
+)
 from scripts.codec_docs._cheers_z_series import BLOCKS as CHEERS_Z_SERIES_BLOCKS
 from scripts.codec_docs._common import _block, _hex, _table
 from scripts.codec_docs._hhc_music import sound_rows
@@ -92,11 +101,53 @@ def sound() -> str:
     )
 
 
+def motosleep_pages() -> str:
+    def axes(page: str) -> str:
+        profile = MOTO_PAGES[page]
+        return ", ".join(
+            f"{key.replace('_', ' ')} `{up:#06x}`/`{down:#06x}`"
+            for key, (up, down) in profile.motors.items()
+        ) or "—"
+
+    return _block(_table(
+        ("Page character", "Motors (up/down)", "Memory slots", "Special controls"),
+        (
+            (
+                f"`{page}`", axes(page), str(len(profile.memory_recall)),
+                f"Fan cycle {HEADBOARD_FAN_VALUES[page]}" if page in HEADBOARD_FAN_VALUES else
+                f"Swing `{profile.swing:#06x}`" if profile.swing is not None else "—",
+            )
+            for page, profile in MOTO_PAGES.items()
+        ),
+    ))
+
+
+def motosleep_sound() -> str:
+    return _block(
+        _table(("HHC sound mode", "Treble", "Bass", "Sound vibration"), (
+            (mode.capitalize(), *map(str, values)) for mode, values in MOTOSLEEP_EQ.items()
+        )),
+        _table(("MOTO speaker key", "Frame after buffer clear"), (
+            (label, _hex(codec.binary_command(opcode))) for label, opcode in MOTO_AMP_STEPS.values()
+        )),
+        f"Speaker controls start with {_hex(codec.binary_command(MOTO_AMP_CLEAR))}.",
+        _table(("WRS vibration control", "First command in level bank"), (
+            ("Head (DC motor)", f"`{WRS_MASSAGE_BANKS[0][0]:#06x}`"),
+            ("Foot (DC motor)", f"`{WRS_MASSAGE_BANKS[0][1]:#06x}`"),
+            ("Head (vibrator)", f"`{WRS_MASSAGE_BANKS[1][0]:#06x}`"),
+            ("Foot (vibrator)", f"`{WRS_MASSAGE_BANKS[1][1]:#06x}`"),
+            ("Sound vibration", f"`{WRS_SOUND_BANK:#06x}`"),
+        )),
+    )
+
+
 BLOCKS = [
     (GUIDE, "bedgear-layouts", profiles),
     (GUIDE, "bedgear-controls", commands),
     (GUIDE, "bedgear-sound", sound),
     (GUIDE, "bedgear-timing", timing),
+    (GUIDE, "motosleep-pages", motosleep_pages),
+    (GUIDE, "motosleep-sound", motosleep_sound),
     *VIVASLEEP_BLOCKS,
     *HOLLYWOOD_DREAMS_BLOCKS,
 ]

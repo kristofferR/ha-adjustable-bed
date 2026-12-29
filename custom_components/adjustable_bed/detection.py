@@ -668,15 +668,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _is_motosleep_local_name(device_name: str) -> bool:
-    """Return whether the normalized name is an HHC or exact MOTO bed name."""
+    """Return whether the normalized name matches an HHC or MOTO receiver."""
     device_name = device_name.rstrip("\0")  # Some receivers pad it to 16 bytes.
     return (
         device_name.startswith("hhc")
         or (len(device_name) >= 14 and "hhc" in device_name)
-        or (
-            len(device_name) == 14
-            and re.match(r"^moto[bs]\d\d[0-9][0-9][bcd][a-z]\w\w\w", device_name) is not None
-        )
+        or re.match(r"^moto[bs][0-9]{2}\w[0-9][bcd][a-z]\w{3}", device_name, re.ASCII) is not None
     )
 
 

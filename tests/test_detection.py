@@ -736,17 +736,21 @@ class TestDetectBedTypeByNamePattern:
         assert len(service_info.name) == 14
         assert detect_bed_type(service_info) == BED_TYPE_MOTOSLEEP
 
+    @pytest.mark.parametrize("name", [
+        "MOTOB00A4DQNX0",
+        "MOTOB00B4DQNX0",
+        "MOTOB00T4DQNX0",
+        "MOTOB0044DQNX01234",
+    ])
+    def test_motosleep_discovers_mapped_pages_and_names_with_suffix(self, name: str) -> None:
+        assert detect_bed_type(_make_service_info(name=name)) == BED_TYPE_MOTOSLEEP
+
     @pytest.mark.parametrize(
         "name",
         [
             "MOTOAMP",
             "AUDIO",
             "MOTOB004DQNX",
-            "MOTOB0044DQNX" + "0" * 15,
-            # The app's headboards and lift table.
-            "MOTOB00A4DQNX0",
-            "MOTOB00B4DQNX0",
-            "MOTOB00T4DQNX0",
         ],
     )
     def test_motosleep_discovery_rejects_audio_and_incomplete_names(self, name: str):

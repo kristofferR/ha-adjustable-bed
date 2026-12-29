@@ -596,6 +596,8 @@ CHILD_INHERITANCE_EXCLUDED_KEYS: Final = frozenset(
         CONF_PAIR_MODE,
         CONF_PAIR_CHILDREN,
         CONF_PAIR_MEMBER_ADDRESSES,
+        # The Bluetooth name identifies one receiver, just like its bond.
+        CONF_BLE_DEVICE_NAME,
         *RUNTIME_BOND_KEYS,
         *VMATBASIC_CONFIG_KEYS,
         CONF_LIMOSS_REMOTE_STATE,

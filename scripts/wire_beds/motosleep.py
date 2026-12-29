@@ -1,16 +1,11 @@
-"""MotoSleep HHC models WR1140 and G, a MOTO page, legacy manual entries and Power Bob 2.0.3.
-
-The MotoSleep report was not retained. Its HHC and legacy examples come
-from docs/beds/motomotion.md and MOTOSLEEP_FRAMES in tests/motomotion_vectors.py.
-Only Power Bob uses the 2026-12-03 com.HHC.PowerBob seal (2025061101).
-That partial report covers ARM64 lights, status and representative non-light
-commands. Every panel of both apps releases a motor with the same five writes.
+"""MotoSleep 5.1.5/5.1.7 and Power Bob 2.0.3 two-way receivers.
 
 Names, GATT properties, fault timing and receiver persistence are synthetic.
 Power Bob starts with the report's example values. The synthetic receiver
 uses 75 tokens with an alarm and 39 otherwise. On $z it returns a changed
 status in two immediate fragments, also on the first request of each link.
-Neither app reports positions. The synthetic MotoSleep receiver sends no status.
+Neither app reports motor positions. Binary MotoSleep publishes its 89-field
+status in two fragments on subscription.
 """
 
 from __future__ import annotations
@@ -19,14 +14,18 @@ import re
 from functools import reduce
 from operator import xor
 
-from scripts.wire_calls import Description, cover, method, set_value
+from scripts.wire_calls import Description, cover, method, set_value, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 
 _SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 _CHANNEL = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _REPORTS = "0000ffe2-0000-1000-8000-00805f9b34fb"  # MotoSleep's; Power Bob's is the channel.
+_FALLBACK_SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
+_FALLBACK_CHANNEL = "0000fff1-0000-1000-8000-00805f9b34fb"
+_FALLBACK_REPORTS = "0000fff2-0000-1000-8000-00805f9b34fb"
 _TIMER = "power_bob_motion_sensor_timer"
+_CONFIGURATION = ("MOTOB0005DRNN0", (66, 48, 48, 48, 53, 68, 82, 78, 78, 48))
 
 
 def _digits(data: bytes) -> bytes:
@@ -74,9 +73,7 @@ class _Remote:
 
 class _MotoSleep(_Remote):
     def __init__(self, *, legacy: bool, wrapped: bool) -> None:
-        super().__init__(
-            b"KLMN" if legacy else b"KLMNpqPQ", b"O" if legacy else b"ABCDORSTUVZa"
-        )
+        super().__init__(b"KLMN" if legacy else b"KLMNpqPQ", b"O" if legacy else b"ABCDORSTUVZa")
         self.legacy = legacy
         self.wrapped = wrapped
         self.subscribed = False
@@ -99,11 +96,20 @@ class _MotoSleep(_Remote):
             timer = digits[:5] == b"00319" and int(digits[5:]) <= 540
             if not timer and digits not in (b"0001200000", b"0001500000"):  # MainPanel sync
                 self._color(int(digits[:5]), int(digits[5:]))
+        elif self.wrapped and re.fullmatch(rb"(?:\$#[MTBV][0-9]{2}\r){1,4}R\r", data):
+            pass
         else:
             raise ValueError(f"Unexpected MotoSleep frame {data!r}")
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.wrapped
+            and name.startswith(("number:motosleep_treble=", "number:motosleep_bass="))
+            and error == "ServiceValidationError"
+            and "Custom sound mode" in detail
+        ):
+            return "Treble and bass are gated after selecting Entertainment."
         if (
             self.legacy
             and not declared
@@ -116,36 +122,159 @@ class _MotoSleep(_Remote):
 
 
 class _Moto(_Remote):
-    """A binary MOTO page: one word per key, a zero word five times to release."""
+    """Accept the selected receiver's direction, release and single-press words."""
 
-    _MOVES = frozenset({1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200})
-    _TAPS = frozenset({0x8009, 0x800A, 0x800B, 0x800C, 0x800D, 0x800E, 0x8014, 0x811D, 0x811E})
+    _WRS_MOVES = frozenset({1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200})
+    _WRS_TAPS = frozenset(
+        {
+            0x8009,
+            0x800A,
+            0x800B,
+            0x800C,
+            0x800D,
+            0x800E,
+            0x8014,
+            0x811D,
+            0x811E,
+            0x811F,
+            0x8129,
+            0x812E,
+            0x83A6,
+            0x83A7,
+        }
+    )
 
-    def __init__(self) -> None:
+    def __init__(self, name: str, writer: str) -> None:
         super().__init__(b"", b"")
+        self.writer = writer
+        self.page = name[7] if name.startswith("MOTO") else "J"
+        self.moves = {
+            "9": set(range(0x9031, 0x9037)) | {5, 10, 0x50, 0xA0, 0x100, 0x200},
+            "T": {4, 8},
+            "J": {1, 2, 4, 5, 8, 10},
+            "A": set(),
+            "B": set(),
+            "7": {5, 10, 0x50, 0xA0, 0x100, 0x200},
+        }.get(self.page, self._WRS_MOVES)
+        self.taps = {
+            "9": {0x5555, 0x8009, 0x800B, 0x9089},
+            "T": set(),
+            "J": set(),
+            "A": {0x88C4},
+            "B": {0x88C4},
+        }.get(self.page, self._WRS_TAPS)
+        feature = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef".find(name[10])
+        self.speaker = self.page != "J" and feature >= 0 and bool(feature & 8)
+        self.rgb = self.page != "J" and name[9] == "D"
+        self.vibration = self.page != "J" and feature >= 0 and bool(feature & 4)
+        self.alarm = self.page != "J" and name[11] == "A"
+        self.headboard_light = self.page in "AB"
+        self.reset_remaining: list[int] = []
+        self.configuration_index = 0
+        self.hhc = _MotoSleep(legacy=False, wrapped=name[11] == "M") if self.page == "J" else None
+
+    def _status(self, notify: Notify) -> None:
+        tokens = [b"000"] * 89
+        tokens[18] = b"024"
+        if self.headboard_light or self.page not in "AB":
+            tokens[20:23] = [b"255", b"001", b"256"]
+        tokens[76:79] = [b"001", b"001", b"002"]
+        tokens[88] = b"000" if self.speaker and self.vibration else b"001"
+        body = b" ".join(tokens) + b"R\r\n"
+        notify(self.report_target, b"$" + body[:36])
+        notify(self.report_target, body[36:])
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "before":
+            if self.reset_remaining:
+                raise ValueError("Incomplete factory reset")
+            if self.configuration_index:
+                raise ValueError("Incomplete receiver configuration")
             self._boundary()
+            if self.hhc:
+                self.hhc._boundary()
             return b""
-        if action != "write" or uuid != _CHANNEL:
+        if action == "subscribe" and uuid in (_CHANNEL, _REPORTS, _FALLBACK_REPORTS):
+            self.report_target = uuid
+            if self.hhc:
+                self.hhc.subscribed = True
+            if self.page != "J":
+                self._status(notify)
+            return b""
+        if action == "disconnect":
+            self.held = b""
+            self.stops = 0
+            return b""
+        if action != "write" or uuid != self.writer:
             raise ValueError(f"Unexpected MOTO {action} on {uuid}")
+        if self.hhc and len(data) != 9:
+            return self.hhc.respond(action, uuid, data, now_ms, notify)
         body = data[2:6]
-        if data != b"$#" + body + bytes((reduce(xor, body), 65, 13)) or body[2:] != b"\0\0":
+        if len(data) != 9 or data != b"$#" + body + bytes((reduce(xor, body), 65, 13)):
             raise ValueError(f"Invalid MOTO frame {data!r}")
         key = int.from_bytes(body[:2])
-        if not key:
+        value = int.from_bytes(body[2:])
+        if 0x81AB <= key <= 0x81B4:
+            if (key, value) != (
+                0x81AB + self.configuration_index,
+                _CONFIGURATION[1][self.configuration_index],
+            ):
+                raise ValueError("Incorrect receiver configuration word")
+            self.configuration_index = (self.configuration_index + 1) % len(_CONFIGURATION[1])
+            return b""
+        if self.reset_remaining:
+            if value or key != self.reset_remaining.pop(0):
+                raise ValueError("Invalid reset continuation")
+            return b""
+        if self.page != "J" and not value:
+            if key == 0x6AAA:
+                self.reset_remaining = [0] * 5 + [0x5555] * 4
+                return b""
+            if key == 0x843A:
+                return b""
+        if self.page in "AB" and (key, value) == (0x88C4, 0):
+            self.headboard_light = not self.headboard_light
+            self._status(notify)
+            return b""
+        if (key, value) == (0, 0) or (self.page == "9" and (key, value) == (0x9088, 1)):
             self.held = b""
-            self.stops = (self.stops + 1) % 5
+            self.stops = (self.stops + 1) % 6
         elif self.stops or (self.held and body != self.held):
             raise ValueError("Changed key before release")
-        elif key in self._MOVES:
+        elif key in self.moves and not value:
             self.held = body
-        elif key not in self._TAPS:
+        elif (
+            (key in self.taps and not value)
+            or (self.rgb and key in range(0x8122, 0x8125) and 0 <= value <= 255)
+            or (self.rgb and key == 0x8133 and 0 <= value <= 7259)
+            or (
+                self.page in ("A", "B")
+                and key in (0x8120, 0x8121)
+                and value in (0, 14, 200, 255, 2000)
+            )
+            or (self.speaker and not value and (key == 0x8129 or 0x88B8 <= key <= 0x88C3))
+            or (
+                self.page in "024578"
+                and not value
+                and key
+                in (
+                    *range(0x8214, 0x8218),
+                    *range(0x82DC, 0x82E0),
+                    *range(0x8340, 0x8344),
+                    *range(0x8408, 0x840C),
+                    *range(0x8412, 0x8416),
+                )
+            )
+            or (self.alarm and key == 0x8444 and 1 <= value <= 1441)
+        ):
+            pass
+        else:
             raise ValueError(f"Unavailable MOTO key {key:#x}")
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if name == "head_up" and self.page in "ABTJ" and error == "unsupported" and not declared:
+            return "This page has no separately labelled head actuator."
         return None
 
 
@@ -256,14 +385,25 @@ def _alarm(strength: int) -> Description:
 
 
 def build(route: Route) -> Recipe | None:
-    if (
-        route.bed_type != "motosleep"
-        or route.variant not in (None, "auto")
-        or _CHANNEL not in route.layout.get("services", {}).get(_SERVICE, ())
-    ):
+    if route.bed_type != "motosleep" or route.variant not in (None, "auto"):
         return None
-    name = (route.entry_data.get("ble_device_name") or "").upper()
-    props = route.layout.get("properties", {}).get(_CHANNEL, ())
+    services = route.layout.get("services", {})
+    writer = next(
+        (
+            channel
+            for service, channel in (
+                (_SERVICE, _CHANNEL),
+                (_FALLBACK_SERVICE, _FALLBACK_CHANNEL),
+            )
+            if channel in services.get(service, ())
+        ),
+        None,
+    )
+    if writer is None:
+        return None
+    original_name = route.entry_data.get("ble_device_name") or ""
+    name = original_name.upper()
+    props = route.layout.get("properties", {}).get(writer, ())
     # Both cancellations land between actual pulses, even with Power Bob's initial 100 ms delay.
     finite = FiniteProbe(cover("back", "open"), 550, 350)
     legacy = "HHC" not in name or len(name) < 14
@@ -299,8 +439,58 @@ def build(route: Route) -> Recipe | None:
         )
     if "write" not in props:
         return None
-    if name.startswith("MOTO"):
-        return Recipe(_Moto(), finite=finite)
-    if not legacy and name[8] != "G" and not (name[8] == "9" and name[9] in "5678"):
+    if name.startswith("MOTO") or name[8:9] == "J":
+        bed = _Moto(original_name, writer)
+        return Recipe(
+            bed,
+            blocked_hold=bed.page in "AB",
+            stop_ms=350 if bed.page not in "AB" else None,
+            omit_undeclared_prefixes=("memory_",),
+            extra=(
+                {
+                    "alarm:next_wake": {
+                        "method": "configure_alarm",
+                        "args": [
+                            {
+                                "alarm": {
+                                    "enabled": True,
+                                    "hour": 7,
+                                    "minute": 30,
+                                    "weekdays": [],
+                                    "reference_time": "local_start",
+                                    "record_identity": None,
+                                }
+                            }
+                        ],
+                        "kwargs": {},
+                    },
+                }
+                if bed.alarm
+                else {}
+            )
+            | (
+                {
+                    "settings:configure_receiver": method("configure_receiver", _CONFIGURATION[0]),
+                }
+                if bed.page == "0"
+                else {}
+            ),
+        )
+    if not legacy and name[8] not in "GI" and not (name[8] == "9" and name[9] in "5678"):
         return None
-    return Recipe(_MotoSleep(legacy=legacy, wrapped=legacy or name[11] == "M"), finite=finite)
+    periodic = not legacy and (name[8] == "I" or name[8:10] in ("95", "96", "97", "98"))
+    return Recipe(
+        _MotoSleep(legacy=legacy, wrapped=legacy or name[11] == "M"),
+        finite=None if periodic else finite,
+        stop_ms=350 if periodic else None,
+        omit_undeclared_prefixes=("memory_",) if not legacy and name[8] == "I" else (),
+        extra={
+            f"sound:custom_{channel}": steps(
+                set_value("select", "motosleep_sound_mode", "custom"),
+                set_value("number", f"motosleep_{channel}", 16),
+            )
+            for channel in ("treble", "bass")
+        }
+        if not legacy and name[11] == "M"
+        else {},
+    )
