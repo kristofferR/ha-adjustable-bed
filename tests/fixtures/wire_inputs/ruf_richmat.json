@@ -50,6 +50,7 @@
     "ruf_betten:model_bqrm:ver2": {"bed_type": "ruf_betten", "protocol_variant": "model_bqrm", "entry_data": {"ble_device_name": "Cool Touch 123"}, "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true}},
     "wsilver_products": {"bed_type": "wsilver_products", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
     "wsilver_products:model_6brm": {"bed_type": "wsilver_products", "protocol_variant": "model_6brm", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_kprm": {"bed_type": "wsilver_products", "protocol_variant": "model_kprm", "layout_id": "ruf_richmat:multi"},
     "wsilver_products:model_l4rm": {"bed_type": "wsilver_products", "protocol_variant": "model_l4rm", "layout_id": "ruf_richmat:multi", "receiver_options": {"diagnostics": true}},
     "wsilver_products:model_2i": {"bed_type": "wsilver_products", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true}, "environment": {"disable_angle_sensing": false}},
     "wsilver_products:model_3i": {"bed_type": "wsilver_products", "protocol_variant": "model_3i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true, "call_clock": true}, "environment": {"disable_angle_sensing": false}},

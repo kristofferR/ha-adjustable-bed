@@ -100,6 +100,12 @@ _KEYS = {
         bytes.fromhex("2b 2e 31 3c 46 48 4c 4e 50 5e 5f 61 63 69"),
     ),
     (_SILVER, "6brm"): (80, _BOTH, b""),
+    # Fkprm's frozen FunList and legacy menu rows in the 1.1.23 inventory.
+    (_SILVER, "kprm"): (
+        80,
+        _HEAD_FEET + bytes.fromhex("3f 40"),
+        bytes.fromhex("2b 2c 2e 2f 31 3c 45 46 48 4c 4e 5e 5f 61 63 66 69"),
+    ),
     (_SILVER, "l4rm"): (80, _HEAD_FEET, bytes.fromhex("31 3c 45 46 66 69")),
     (_SILVER, "2i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
     (_SILVER, "3i"): (80, _HEAD_FEET, bytes.fromhex("2b 2e 31")),
