@@ -2498,7 +2498,7 @@ equivalence between apps.
 | Profile | Bed type | Layouts (default bold) | Frame | Write / notify | Rename | Clock | Wake dismissal | Alarm tables | Hold until release |
 |---|---|---|---|---|---|---|---|---|---|
 | [Tempur Curve](#tempur-curve) | `tempur_curve` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | 2 s after connect, and on demand | 2 × `E1 80 04 9A`, 400 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
-| [Q-Plus Adjustable Remote](#q-plus-adjustable-remote) | `qplus_app` | H, M1, **M2**, M3, MX | K1 `E5` (Both) or `E6` + side byte (A/B); MX: P2 6-byte | FFE9 / FFE4 / NUS TX / NUS RX | 14 UTF-16 units, outer spaces rejected | none | 4 × `E1 80 04 9A`, 200 ms apart | wake byte `0x10`, marker `0x80`, 3 per table | renewable lease |
+| [Q-Plus Adjustable Remote](#q-plus-adjustable-remote) | `qplus_app` | H, M1, **M2**, M3, MX | K1 `E5` (Both) or `E6` + side byte (A/B); MX: P2 6-byte | FFE9 / FFE4 / NUS TX / NUS RX | 14 UTF-16 units, trimmed | none | 4 × `E1 80 04 9A`, 200 ms apart | wake byte `0x10`, marker `0x80`, 3 per table | renewable lease |
 | [Serta MP Remote](#serta-mp-remote) | `serta_mp_remote` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | none | none | none | renewable lease |
 | [Omazz Adjusto III](#omazz-adjusto-iii) | `omazz_adjusto_iii` | **RemoteB** | K1 `E5`, little-endian | FFE9 / FFE4 | none | on demand | none | wake byte `0x03`, no marker, 3 per table | renewable lease |
 | [Ergomotion app](#ergomotion-app) | `ergomotion_app` | B1, **B2**, C1, D1 | K1 `E5`, little-endian | FFE9 / FFE4 | 15 UTF-16 units, trimmed | on demand | none | wake byte `0x03`, no marker, 3 per table | renewable lease |
@@ -2589,7 +2589,7 @@ pulse targets. Hardware behavior remains unverified.
 |----------|----------|
 | `held` | Key frame at once, then every 100 ms until release; then the release |
 | `pulse` | Key frame once, then the release after 300 ms |
-| `single` | Key frame once; Q-Plus MX then queries `00 B0` at +500 and +800 ms |
+| `single` | Key frame once; Q-Plus MX follows with status queries |
 | `double` | Key frame twice, 100 ms apart |
 | `tap_zeros` | Key frame once, then zero frames at +300, +400 and +500 ms |
 | `held_zeros` | As `held`, plus zero frames scheduled at +300, +400 and +500 ms from the start of the hold, kept after an early release |
@@ -2607,7 +2607,8 @@ pulse targets. Hardware behavior remains unverified.
 
 - The controller matches the write and notify characteristics across all
   services, keeping the last match of each; both are required. Q-Plus also
-  accepts the Nordic UART roles. [Emmas Remote](#emmas-remote) looks in one service
+  accepts Nordic UART roles and subscribes to other matching readers when
+  available. [Emmas Remote](#emmas-remote) looks in one service
   for each and requires the write one only.
 - It writes with response when the write characteristic has the `write`
   property, otherwise without. The apps leave Android's write type unset, which
@@ -2696,7 +2697,7 @@ Actual bed effects and firmware interpretation are unverified.
 | App | Package | Version |
 |---|---|---|
 | Tempur Curve | `com.ore.tempur` | 1.7 |
-| Q-Plus Adjustable Remote | `com.sbi.costco` | 1.8 |
+| Q-Plus Adjustable Remote | `com.sbi.costco` | 1.8, 1.9 |
 | Serta MP Remote | `com.ore.serta330` | 1.1 |
 | Omazz Adjusto III | `com.sfd.Omazz` | 1.0.5 |
 | Ergomotion | `com.sfd.ergomotion` | 1.6.4 |
@@ -2740,7 +2741,7 @@ Bed type `tempur_curve`, one layout. Shared behavior is in the
 
 ### Q-Plus Adjustable Remote
 
-**App:** [Q-Plus Adjustable Remote](https://play.google.com/store/apps/details?id=com.sbi.costco) 1.8, `com.sbi.costco`
+**App:** [Q-Plus Adjustable Remote](https://play.google.com/store/apps/details?id=com.sbi.costco) 1.8 and 1.9, `com.sbi.costco`
 
 **Status:** Not yet tested
 
@@ -2753,6 +2754,9 @@ UUIDs with other Keeson beds, so choose the app during setup.
 **Q-Plus bed selection** (Both, Side A or Side B, stored as `protocol_variant`
 `both`, `side_a` or `side_b`) is the app's wire selector. P1 layouts (H, M1, M2,
 M3) send it; MX ignores it.
+
+In the app's current Settings, **SBKDCT** is M2 and **SBKDCT2** is MX. H, M1
+and M3 are available for beds that still use those layouts.
 
 A split bed on one address can get left and right sides on the P1 layouts:
 choose **Add Left, Right and Both controls** in **Configure**. The left side
@@ -2822,12 +2826,12 @@ pick it in **Configure**.
 | Tilt Down | Head tilt down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
 | Anti-snore | Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
 | MX Memory 1 | Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
-| Zero_G | Zero gravity | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
-| Flat | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
-| Light | TV | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
-| Massage head | Massage head up | `massage_head` | `0x800` | `04 02 00 00 08 00` | `pulse` | MX |
-| Massage foot | Massage foot up | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `pulse` | MX |
-| Massage timer | Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `pulse` | MX |
+| Zero_G | Zero gravity | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single`, status at +500 ms, +800 ms | MX |
+| Flat | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single`, status at +500 ms, +800 ms | MX |
+| Light | TV | `light` | `0x4000` | `04 02 00 00 40 00` | `single`, status at +500 ms, +800 ms | MX |
+| Massage head | Massage head up | `massage_head` | `0x800` | `04 02 00 00 08 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
+| Massage foot | Massage foot up | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
+| Massage timer | Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
 <!-- /generated -->
 
 - MX uses the six-byte P2 builder with no checksum and no zero-key release.
@@ -2837,8 +2841,11 @@ pick it in **Configure**.
   is unverified.
 - MX's key `light` is the **TV** preset. Only the app's code calls it a light; the
   remote draws a TV, and the key moves the bed.
-- Single MX keys query at +500 and +800 ms; MX massage waits 300 ms before its
-  release queries.
+- For each single press on MX, the Behavior column above lists the status
+  queries. The three massage keys request extra updates.
+- **Reset** asks for confirmation and sends the remote's reset key as a bounded
+  press. On a pair with two Bluetooth receivers, the combined **Reset** button
+  asks once and sends the press to both. The key's physical effect is unverified.
 
 #### Timing
 
@@ -2848,6 +2855,8 @@ pick it in **Configure**.
   the diagnostic poll hook, with command priority and without renewing the idle
   timeout.
 - The app has no clock writer and no angle-target writer.
+- Each alarm table is sent in time-of-day order. **Dismiss wake vibration**
+  sends the bed command directly from Home Assistant.
 
 #### Position feedback
 
@@ -2864,8 +2873,8 @@ report nothing.
 | Foot pulse count | 5-6, little-endian | 0 to 8718 for 0 to 32° |
 
 - A count of 32768 or more is inverted first: `65535 - count`.
-- A count becomes the first degree whose table entry reaches it. The tables are
-  the app's own, one entry per degree:
+- A count becomes the closest degree in the table. A tie uses the lower degree.
+  The tables have one entry per degree:
 
   ```text
   Head: 0, 327, 577, 855, 1148, 1676, 2083, 2401, 2711, 3020, 3402, 3679, 4019,
@@ -2887,7 +2896,8 @@ report nothing.
   The massage timer can also update from 20- and 23-byte frames.
 - MX reports no position. It is the app's P2 remote, and its status frames were
   never read for positions, so it has no sliders and `set_position` refuses it.
-  Choosing MX saves **Read bed position** off.
+  Choosing MX saves **Read bed position** off. On a pair with two receivers,
+  **Configure** applies this setting to the P1 receivers.
 - The app reads these counts but has no reachable screen that shows them, so
   the angles are untested on a real bed.
 - A preset the app sends as one frame, such as Flat or Zero G, stays the running

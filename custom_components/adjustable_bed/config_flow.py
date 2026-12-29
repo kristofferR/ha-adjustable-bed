@@ -352,6 +352,7 @@ from .const import (
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_PURPLE_POWERBASE,
     BED_TYPE_QMS_TRIMIX,
+    BED_TYPE_QPLUS_APP,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -2841,7 +2842,9 @@ def _connection_fields(
     }
 
 
-def _unused_generic_fields(bed_type: str, variant: str | None) -> set[str]:
+def _unused_generic_fields(
+    bed_type: str, variant: str | None, data: Mapping[str, Any]
+) -> set[str]:
     """Return the generic settings a route ignores or sets itself, which no form shows."""
     unused: set[str] = set()
     if bed_type in TAP_COUNT_UNUSED:
@@ -2856,7 +2859,9 @@ def _unused_generic_fields(bed_type: str, variant: str | None) -> set[str]:
         unused.add(CONF_BACK_MAX_ANGLE)
     if "legs" in fixed:
         unused.add(CONF_LEGS_MAX_ANGLE)
-    if CONF_DISABLE_ANGLE_SENSING in hidden_generic_fields(bed_type, variant):
+    if CONF_DISABLE_ANGLE_SENSING in hidden_generic_fields(bed_type, variant) or (
+        bed_type == BED_TYPE_QPLUS_APP and data.get(CONF_PRODUCT_TYPE) == "MX"
+    ):
         unused.add(CONF_READ_POSITIONS)
     return unused
 
@@ -6307,7 +6312,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         signals = detect_bed_type_detailed(info).signals if info is not None else None
         hidden = {
             *hidden_generic_fields(bed_type, variant),
-            *_unused_generic_fields(bed_type, variant),
+            *_unused_generic_fields(bed_type, variant, data),
             *self._journey_set,
         }
         routes = (
@@ -14049,7 +14054,7 @@ class AdjustableBedOptionsFlow(
             [
                 key
                 for key in (CONF_PREFERRED_ADAPTER, CONF_CONNECTION_MODE, *_PULSE_FIELDS)
-                if key not in _unused_generic_fields(bed_type, variant)
+                if key not in _unused_generic_fields(bed_type, variant, current)
             ],
         )
         if bed_type == BED_TYPE_REVERIE_PAIRLINK:
@@ -14436,6 +14441,7 @@ class AdjustableBedOptionsFlow(
         separate_address_pair = (
             is_paired(current_data) and current_data.get(CONF_PAIR_MODE) != PAIR_MODE_SINGLE_ADDRESS
         )
+        position_readers: dict[str, dict[str, Any]] = {}
         if separate_address_pair:
             # Per-side settings (motor count, massage, adapter, angle limits)
             # live in the child descriptors, not parent data. Show the first
@@ -14445,6 +14451,16 @@ class AdjustableBedOptionsFlow(
             first_child = next(iter(iter_children(current_data)), None)
             if first_child is not None:
                 current_data = {**current_data, **first_child}
+            for side in PAIR_SIDES:
+                if get_child(self.config_entry.data, side) is None:
+                    continue
+                side_data = effective_child_data(self.config_entry.data, side, self.config_entry.options)
+                side_type = side_data.get(CONF_BED_TYPE) or BED_TYPE_DIAGNOSTIC
+                side_variant = self._variant_for_bed_type(side_type, side_data)
+                if bed_type_has_position_feedback(side_type, side_variant) and (
+                    CONF_READ_POSITIONS not in _unused_generic_fields(side_type, side_variant, side_data)
+                ):
+                    position_readers[side] = side_data
         # Pending values preserve edits while the form is rebuilt to show the
         # fields that belong to a newly selected bed type. They are applied last
         # so a pending edit wins over the stored (or per-side) value it replaces.
@@ -14480,7 +14496,7 @@ class AdjustableBedOptionsFlow(
         context = FlowContext(self.hass, self.config_entry.entry_id)
         # The bed type and route change only through Reconfigure; this form
         # shows the settings the saved route reads.
-        unused = _unused_generic_fields(bed_type, form_variant)
+        unused = _unused_generic_fields(bed_type, form_variant, current_data)
         if bed_type == BED_TYPE_LEGGETT_OKIN and current_data.get(CONF_LEGGETT_APP_PROFILE):
             # The saved Leggett app fixes the motor count.
             unused.add(CONF_MOTOR_COUNT)
@@ -14495,7 +14511,11 @@ class AdjustableBedOptionsFlow(
             )
 
         schema_dict: dict[vol.Marker, Any] = fields(CONF_MOTOR_COUNT, CONF_HAS_MASSAGE)
-        if has_position_feedback:
+        if position_readers:
+            # Use the first receiver that offers the field as the shared default.
+            default_read = reads_positions(next(iter(position_readers.values())))
+            schema_dict[vol.Optional(CONF_READ_POSITIONS, default=default_read)] = bool
+        elif not separate_address_pair and has_position_feedback:
             schema_dict.update(fields(CONF_READ_POSITIONS))
         if supports_passive_position_reconciliation(bed_type):
             schema_dict.update(fields(CONF_PASSIVE_POSITION_RECONCILIATION))
@@ -14538,6 +14558,8 @@ class AdjustableBedOptionsFlow(
         asked = (
             {marker.schema for marker in schema_dict} & {marker.schema for marker in held}
         ) | question_keys
+        if position_readers:
+            asked.add(CONF_READ_POSITIONS)
         schema_dict.update(
             {marker: validator for marker, validator in held.items() if marker.schema not in asked}
         )
@@ -14899,8 +14921,9 @@ class AdjustableBedOptionsFlow(
                         if self.config_entry.data.get(key) != value
                     },
                 }
-                if CONF_READ_POSITIONS in changed:
-                    changed[CONF_DISABLE_ANGLE_SENSING] = not changed.pop(CONF_READ_POSITIONS)
+                read = changed.pop(CONF_READ_POSITIONS, None)
+                if read is not None and not separate_address_pair:
+                    changed[CONF_DISABLE_ANGLE_SENSING] = not read
                 new_data: dict[str, Any] = {**self.config_entry.data, **changed}
                 if pulse_user_set:
                     new_data[CONF_MOTOR_PULSE_USER_SET] = True
@@ -14921,6 +14944,8 @@ class AdjustableBedOptionsFlow(
                     if child is None:
                         continue
                     child_changed = dict(changed)
+                    if read is not None and side in position_readers:
+                        child_changed[CONF_DISABLE_ANGLE_SENSING] = not read
                     # A child whose stored adapter has disappeared shows the
                     # 'auto' fallback; normalize it even though the submitted
                     # value looks unchanged vs that fallback, so a stale adapter

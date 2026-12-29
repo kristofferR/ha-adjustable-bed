@@ -1098,6 +1098,10 @@ def _combined_button_entities_for(
             # {pair_id}_stop_both unique_id); don't also build a generic one.
             continue
         added = [_child_should_add_button(description, child) for child in eligible]
+        if description.is_program_button and any(added) and not all(added):
+            if (confirmed := _mixed_confirmed_save(coordinator, description, eligible, added)) is not None:
+                entities.append(confirmed)
+                continue
         # A side without the button joins when it sends the same command through
         # its own control, as long as another side has the button.
         if not all(added) and not (
@@ -1157,6 +1161,39 @@ def _child_combined_spec(
         if not controller.controller_button_available(common.key):
             return None
         return _combined_spec(controller, common)
+
+
+def _mixed_confirmed_save(
+    coordinator: PairedBedCoordinator,
+    description: AdjustableBedButtonEntityDescription,
+    children: Sequence[EntityRuntime],
+    standard: Sequence[bool],
+) -> PairedBedCombinedButton | None:
+    """Keep the Both button when one side replaces its standard save with confirmation."""
+    slot = description.memory_slot
+    if slot is None:
+        return None
+    replacements = []
+    for child, is_standard in zip(children, standard, strict=True):
+        if is_standard:
+            continue
+        with controller_side_scope(child):
+            controller = child.capability_controller
+            if controller is None or description.key not in controller.replaced_standard_button_keys:
+                return None
+            spec = next((
+                spec for spec in controller.controller_button_specs
+                if spec.key == description.key and spec.combine_sides
+                and spec.enforce_confirmation and spec.combine_confirmed
+            ), None)
+        if spec is None:
+            return None
+        replacements.append(spec)
+    return PairedBedCombinedButton(
+        coordinator,
+        replace(description, press_fn=lambda controller: controller.program_memory_confirmed(slot)),
+        spec=replacements[0],
+    )
 
 
 def _combined_controller_buttons_for(
@@ -1982,8 +2019,14 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
     def available(self) -> bool:
         """Hide combined actions when either side blocks normal controls."""
         if (spec := self._spec) is not None:
+            if self.entity_description.is_program_button and _paired_controls_locked(self._coordinator):
+                return False
             return all(
-                _child_combined_spec(child, spec) for child in self._coordinator.children.values()
+                _child_combined_spec(child, spec) or (
+                    self.entity_description.is_program_button
+                    and _child_should_add_button(self.entity_description, child)
+                )
+                for child in self._coordinator.children.values()
             )
         return self.entity_description.key == "stop" or not _paired_controls_locked(
             self._coordinator

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import copy
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import ANY, AsyncMock, patch
 
@@ -80,6 +81,7 @@ from custom_components.adjustable_bed.const import (
     CONF_LP_LEGACY_MODEL,
     CONF_LP_LEGACY_WRITE_UUID,
     CONF_MOTOR_COUNT,
+    CONF_MOTOR_PULSE_COUNT,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OKIN_GATEWAY_RECEIVER,
     CONF_OKIN_REMOTE_BTS_RECEIVER,
@@ -443,6 +445,7 @@ class TestPairedSetup:
         hass: HomeAssistant,
         mock_bleak_client,
         mock_coordinator_connected,
+        mock_establish_connection,
         enable_custom_integrations,
     ):
         """Phase 3 keeps the entry/MAC and reversibly adds logical side entities."""
@@ -529,6 +532,32 @@ class TestPairedSetup:
         packet = mock_bleak_client.write_gatt_char.await_args.args[1]
         assert packet[0] == 0xE5
 
+        # Reject unconfirmed Reset on a cold link before even its startup release.
+        for _ in range(2):
+            await paired.async_disconnect(reason="idle_timeout")
+            assert not paired.is_connected
+            mock_establish_connection.reset_mock()
+            mock_bleak_client.write_gatt_char.reset_mock()
+            for side in (SIDE_LEFT, SIDE_RIGHT, SIDE_BOTH):
+                with raises_key("button_confirmation_required", ServiceValidationError):
+                    await hass.services.async_call(
+                        DOMAIN, "hold_control",
+                        {"device_id": device.id, CONF_SIDE: side, "control": "reset", "duration": 0.1},
+                        blocking=True,
+                    )
+            mock_establish_connection.assert_not_awaited()
+            mock_bleak_client.write_gatt_char.assert_not_awaited()
+            # A normal side command still reconnects and releases on the same side.
+            await hass.services.async_call(
+                DOMAIN, "hold_control",
+                {"device_id": device.id, CONF_SIDE: SIDE_LEFT, "control": "head_up", "duration": 0.1},
+                blocking=True,
+            )
+            mock_establish_connection.assert_awaited_once()
+            assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+                "e5fe160000000006", "e6fe16010000000103", "e6fe16000000000104",
+            ]
+
         await async_unpair_entry(hass, entry)
         await hass.async_block_till_done()
 
@@ -567,6 +596,146 @@ class TestPairedSetup:
         observers = list(_watches(hass).values())
         assert {watch.side for watch in observers} == {SIDE_LEFT, SIDE_RIGHT}
         assert {watch.coordinator.address for watch in observers} == {LEFT_ADDR, RIGHT_ADDR}
+
+    @pytest.mark.parametrize(
+        ("connection_mode", "lose_release"),
+        [
+            (PAIR_CONNECTION_MODE_CONCURRENT, False),
+            (PAIR_CONNECTION_MODE_SEQUENTIAL, False),
+            (PAIR_CONNECTION_MODE_SEQUENTIAL, True),
+        ],
+    )
+    async def test_qplus_reset_both_preserves_the_registered_entity_and_requires_confirmation(
+        self,
+        hass: HomeAssistant,
+        mock_establish_connection,
+        mock_async_ble_device_from_address,
+        enable_custom_integrations,
+        monkeypatch: pytest.MonkeyPatch,
+        connection_mode: str,
+        lose_release: bool,
+    ) -> None:
+        from custom_components.adjustable_bed.beds.keeson.layout_app import FFE4, FFE9
+        from custom_components.adjustable_bed.beds.qplus_app import QPlusAppController
+        from custom_components.adjustable_bed.errors import BedNotConnectedError
+        from custom_components.adjustable_bed.paired_topology import PairedSideError
+        from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+        if not lose_release:
+            monkeypatch.setattr(QPlusAppController, "_wait", AsyncMock(return_value=False))
+        data = {
+            **_paired_entry_data(),
+            CONF_BED_TYPE: BED_TYPE_QPLUS_APP,
+            CONF_PAIR_CONNECTION_MODE: connection_mode,
+        }
+        clients = {}
+        for descriptor, variant in zip(data[CONF_PAIR_CHILDREN], ("side_a", "side_b"), strict=True):
+            descriptor.update({
+                CONF_BED_TYPE: BED_TYPE_QPLUS_APP,
+                CONF_PRODUCT_TYPE: "M2",
+                CONF_PROTOCOL_VARIANT: variant,
+                CONF_MOTOR_PULSE_COUNT: 1,
+            })
+            del descriptor["capabilities"]
+            address = descriptor[CONF_ADDRESS]
+            write = SimpleNamespace(uuid=FFE9, properties=("write",), handle=1, descriptors=[])
+            notify = SimpleNamespace(uuid=FFE4, properties=("notify",), handle=2, descriptors=[])
+            clients[address] = SimpleNamespace(
+                address=address,
+                is_connected=True,
+                services=[SimpleNamespace(uuid="ffe5", characteristics=[write, notify])],
+                start_notify=AsyncMock(),
+                stop_notify=AsyncMock(),
+                write_gatt_char=AsyncMock(),
+                disconnect=AsyncMock(),
+            )
+
+        def connect(_client_class, device, *_args, disconnected_callback, **_kwargs):
+            client = clients[device.address]
+            client.is_connected = True
+            client.disconnected_callback = disconnected_callback
+            return client
+
+        for client in clients.values():
+            client.disconnect.side_effect = lambda client=client: setattr(client, "is_connected", False)
+        mock_async_ble_device_from_address.side_effect = lambda _hass, address, **_kwargs: (
+            SimpleNamespace(address=address, name="Q-Plus", details={"source": "local"})
+        )
+        mock_establish_connection.side_effect = connect
+        entry = MockConfigEntry(domain=DOMAIN, unique_id=PAIR_ID, data=data, version=5, minor_version=9)
+        entry.add_to_hass(hass)
+        registry = er.async_get(hass)
+        reset = registry.async_get_or_create(
+            "button", DOMAIN, f"{PAIR_ID}_reset_both", config_entry=entry,
+            suggested_object_id="existing_reset_both", disabled_by=None,
+        )
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        pair = entry_runtime(hass, entry.entry_id)
+        assert isinstance(pair, PairedBedCoordinator) and pair.connection_mode == connection_mode
+        assert reset.entity_id == registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_reset_both")
+        state = hass.states.get(reset.entity_id)
+        assert state is not None and state.attributes["requires_confirmation"] is True
+        assert "held_control" not in state.attributes
+        device = _device_for_entry_and_identifier(dr.async_get(hass), entry.entry_id, (DOMAIN, PAIR_ID))
+        assert device is not None
+        for client in clients.values():
+            client.write_gatt_char.reset_mock()
+
+        with raises_key("button_confirmation_required", ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": reset.entity_id}, blocking=True)
+        with pytest.raises(vol.Invalid, match="confirmed"):
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": reset.entity_id, "confirmed": False}, blocking=True,
+            )
+        for side in (SIDE_LEFT, SIDE_RIGHT, SIDE_BOTH):
+            expected = (
+                "hold_needs_concurrent"
+                if side == SIDE_BOTH and connection_mode == PAIR_CONNECTION_MODE_SEQUENTIAL
+                else "button_confirmation_required"
+            )
+            with raises_key(expected, ServiceValidationError):
+                await hass.services.async_call(
+                    DOMAIN, "hold_control",
+                    {"device_id": device.id, CONF_SIDE: side, "control": "reset", "duration": 1},
+                    blocking=True,
+                )
+        for client in clients.values():
+            client.write_gatt_char.assert_not_awaited()
+
+        async def confirmed_press() -> None:
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": reset.entity_id, "confirmed": True}, blocking=True,
+            )
+
+        if lose_release:
+            left = clients[LEFT_ADDR]
+            reset_frame = bytes.fromhex("e6fe160010000801ec")
+
+            async def drop_after_reset(_characteristic, frame, *, response):
+                if frame == reset_frame:
+                    left.is_connected = False
+                    left.disconnected_callback(left)
+
+            left.write_gatt_char.side_effect = drop_after_reset
+            with pytest.raises(PairedSideError) as error:
+                await confirmed_press()
+            failure = error.value.side_errors[SIDE_LEFT]
+            assert isinstance(failure, BedNotConnectedError)
+            assert failure.translation_key == "bed_lost_during_movement"
+            assert [call.args[1] for call in left.write_gatt_char.await_args_list] == [
+                bytes.fromhex("e6fe16000000000104"), reset_frame,
+            ]
+            clients[RIGHT_ADDR].write_gatt_char.assert_not_awaited()
+            return
+
+        await confirmed_press()
+        for address, start, release in (
+            (LEFT_ADDR, "e6fe160010000801ec", "e6fe16000000000104"),
+            (RIGHT_ADDR, "e6fe160010000802eb", "e6fe16000000000203"),
+        ):
+            packets = [call.args[1].hex() for call in clients[address].write_gatt_char.await_args_list]
+            assert packets in ([start, release], [release, start, release])
 
     async def test_dauphin_duo_combined_motor_buttons_have_localized_names(
         self,

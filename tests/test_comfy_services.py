@@ -177,7 +177,8 @@ async def test_manual_picker_profile_and_paired_owned_fields(hass, app):
 
 
 @pytest.mark.parametrize("app", ("komfyd", "comfyds"))
-async def test_real_manual_flow_saves_explicit_app_and_alias(hass, app):
+@pytest.mark.parametrize("product", (129, 130, 131))
+async def test_real_manual_flow_saves_explicit_app_and_product(hass, app, product):
     from homeassistant.const import CONF_NAME
 
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -189,7 +190,7 @@ async def test_real_manual_flow_saves_explicit_app_and_alias(hass, app):
     assert result["step_id"] == "profile_questions"
     result = await flow.async_step_profile_questions(
         {
-            const.CONF_PRODUCT_TYPE: 131,
+            const.CONF_PRODUCT_TYPE: product,
             const.CONF_KAIDI_ROOM_ID: -1,
             const.CONF_KAIDI_SOFA_ACU_NO: 0xF322,
         }
@@ -202,7 +203,7 @@ async def test_real_manual_flow_saves_explicit_app_and_alias(hass, app):
         saved[const.CONF_BED_TYPE],
         saved[const.CONF_PRODUCT_TYPE],
         saved[const.CONF_KAIDI_ROOM_ID],
-    ) == (app, 131, -1)
+    ) == (app, product, -1)
     assert saved[const.CONF_MOTOR_COUNT] == 3 and saved[const.CONF_HAS_MASSAGE] is False
 
 

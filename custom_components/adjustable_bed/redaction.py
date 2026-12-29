@@ -114,14 +114,20 @@ _USER_TEXT_KEYS = {
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_SOFASIS_UNITS,
 }
+_PRIVATE_RMCONTROL_KEYS = {
+    "last_received_alarm_records",
+    "rmcontrol_anti_snore_sleep_advertisement",
+    "rmcontrol_anti_snore_stop_music",
+}
+_PRIVATE_RMCONTROL_PREFIXES = ("rmcontrol_repeat_alarm_", "rmcontrol_single_alarm_")
 KEYS_TO_REDACT = {
     CONF_NAME,
     "serial",
     "serial_number",
     "configuration_url",
-} | _USER_TEXT_KEYS | _CREDENTIAL_KEYS
+} | _USER_TEXT_KEYS | _CREDENTIAL_KEYS | _PRIVATE_RMCONTROL_KEYS
 # The support bundle keeps device names: they are what bed detection matches.
-_BUNDLE_KEYS_TO_REDACT = _USER_TEXT_KEYS | _CREDENTIAL_KEYS
+_BUNDLE_KEYS_TO_REDACT = _USER_TEXT_KEYS | _CREDENTIAL_KEYS | _PRIVATE_RMCONTROL_KEYS
 
 # A Bluetooth address with one consistent separator.
 _HEX = "[0-9A-Fa-f]"
@@ -190,7 +196,9 @@ def _redact(data: Any, keys: set[str], bed_ids: re.Pattern[str] | None, depth: i
         for key, value in data.items():
             key_lower = key.lower() if isinstance(key, str) else key
             out_key = _redact(key, keys, bed_ids, depth) if isinstance(key, str) else key
-            if key in keys or key_lower in keys:
+            if key in keys or key_lower in keys or (
+                isinstance(key_lower, str) and key_lower.startswith(_PRIVATE_RMCONTROL_PREFIXES)
+            ):
                 result[out_key] = REDACTED
             elif isinstance(key, str) and _is_health_key(key):
                 result[out_key] = f"<{type(value).__name__}>"

@@ -645,6 +645,7 @@ from .profiles.richmat import (
     BEDTECH_VARIANTS,
     GARVEE_LABEL,
     GARVEE_VARIANT,
+    RMCONTROL_2141_PREFIX,
 )
 from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
@@ -2731,10 +2732,12 @@ _NO_RMCONTROL: Final[FieldCondition] = {
 
 
 def _rmcontrol_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
+    from .beds.rmcontrol.products_2141 import PRODUCTS_2141
     from .beds.rmcontrol.profiles import RICHMAT_PRODUCT_CODES
 
     return {
         "": "None: Richmat remote controls",
+        **{RMCONTROL_2141_PREFIX + code: f"{code} (RMControl 21.4.1)" for code in PRODUCTS_2141},
         **{code: code for code in RICHMAT_PRODUCT_CODES if code not in _RMCONTROL_DESKS},
     }
 
@@ -6293,7 +6296,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_RICHMAT), "auto", advanced=True),
         ),
         validate=_richmat_errors,
-        imports=("beds.rmcontrol.profiles",),
+        imports=("beds.rmcontrol.products_2141",),
     ),
     BED_TYPE_BEST_MATTRESS_POWER: _asking(
         BED_TYPE_BEST_MATTRESS_POWER,

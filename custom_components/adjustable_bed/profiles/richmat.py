@@ -24,6 +24,8 @@ from .dreamlab import APP as DREAMLAB_APP
 from .richmat_page_apps import APPS as PAGE_APPS
 from .richmat_resource_apps import APPS as RESOURCE_APPS
 
+RMCONTROL_2141_PREFIX: Final = "21.4.1:"
+
 Button = Literal[
     "head_up",
     "head_down",

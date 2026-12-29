@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -22,13 +22,20 @@ from custom_components.adjustable_bed.beds.qplus_app import (
 from custom_components.adjustable_bed.const import (
     BED_TYPE_QPLUS_APP,
     CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    CONF_MOTOR_PULSE_COUNT,
     CONF_PRODUCT_TYPE,
+    CONF_PROTOCOL_VARIANT,
+    CONF_READ_POSITIONS,
     DOMAIN,
     QPLUS_FOOT_MAX_ANGLE,
     QPLUS_HEAD_MAX_ANGLE,
 )
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import SERVICE_SET_POSITION
 from tests.error_helpers import raises_key
+from tests.form_helpers import answer_app, form_fields
 from tests.test_keeson_layout_app import coordinator
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -44,6 +51,10 @@ def test_pulse_tables_end_at_the_travel_limits():
     [
         (0, HEAD_PULSE_TABLE, 0),
         (327, HEAD_PULSE_TABLE, 1),
+        (163, HEAD_PULSE_TABLE, 0),
+        (164, HEAD_PULSE_TABLE, 1),
+        (452, HEAD_PULSE_TABLE, 1),
+        (453, HEAD_PULSE_TABLE, 2),
         (20413, HEAD_PULSE_TABLE, 60),
         (25000, HEAD_PULSE_TABLE, 60),
         (0, FOOT_PULSE_TABLE, 0),
@@ -51,6 +62,7 @@ def test_pulse_tables_end_at_the_travel_limits():
         # 32768 and above are inverted: 65535 - 65208 is 327.
         (65535, HEAD_PULSE_TABLE, 0),
         (65208, HEAD_PULSE_TABLE, 1),
+        (65083, HEAD_PULSE_TABLE, 1),
     ],
 )
 def test_pulse_to_angle(pulse, table, angle):
@@ -138,7 +150,10 @@ class _Gatt:
         self.__dict__.update(fields)
 
 
-async def _loaded(hass: HomeAssistant, client: MagicMock, layout: str) -> MockConfigEntry:
+async def _loaded(
+    hass: HomeAssistant, client: MagicMock, layout: str, *,
+    side: str = "both", enable_reset: bool = False,
+) -> MockConfigEntry:
     write = _Gatt(uuid=FFE9, properties=("write",), handle=1, descriptors=[])
     notify = _Gatt(uuid=FFE4, properties=("notify",), handle=2, descriptors=[])
     client.services = [_Gatt(uuid="ffe5", characteristics=[write, notify])]
@@ -150,16 +165,106 @@ async def _loaded(hass: HomeAssistant, client: MagicMock, layout: str) -> MockCo
             CONF_NAME: "Q-Plus Test Bed",
             CONF_BED_TYPE: BED_TYPE_QPLUS_APP,
             CONF_PRODUCT_TYPE: layout,
+            CONF_PROTOCOL_VARIANT: side,
         },
+        options={CONF_MOTOR_PULSE_COUNT: 1} if enable_reset else {},
         unique_id=ADDRESS,
         # A new setup; an older entry keeps the angle-sensing choice it ran with.
         version=5,
         minor_version=9,
     )
     entry.add_to_hass(hass)
+    if enable_reset:
+        er.async_get(hass).async_get_or_create(
+            "button", DOMAIN, f"{ADDRESS}_reset", config_entry=entry, disabled_by=None,
+        )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+@pytest.mark.parametrize("layout", ["H", "M1", "M2", "M3", "MX"])
+async def test_registered_layout_renames_sends_ordered_alarms_and_dismisses_wake(
+    hass, mock_bleak_client, mock_coordinator_connected, enable_custom_integrations, monkeypatch, layout,
+):
+    monkeypatch.setattr(QPlusAppController, "_wait", AsyncMock(return_value=False))
+    entry = await _loaded(hass, mock_bleak_client, layout)
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    assert await runtime.async_connect()
+    channel, notify = mock_bleak_client.start_notify.await_args.args
+    notify(channel, bytearray.fromhex("a50b0d02590000000000000000200000"))
+    registry = er.async_get(hass)
+    timer = registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}_app_timer_status")
+    assert timer is not None
+    assert (state := hass.states.get(timer)) is not None and state.state == "20"
+    if layout != "MX":
+        notify(channel, bytearray(_frame(452, 285)))
+        for key, degrees in (("back", 1.0), ("legs", 0.0)):
+            slider = registry.async_get_entity_id("number", DOMAIN, f"{ADDRESS}_{key}_position")
+            assert slider is not None
+            assert (state := hass.states.get(slider)) is not None and float(state.state) == degrees
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    await hass.services.async_call(
+        DOMAIN, "rename", {"device_id": device.id, "name": " BED-A "}, blocking=True,
+    )
+    for slot, when, day in ((1, "09:05:00", "sunday"), (2, "07:15:00", "monday")):
+        await hass.services.async_call(
+            DOMAIN, "set_alarm",
+            {"device_id": device.id, "slot": slot, "time": when, "weekdays": [day], "enabled": True},
+            blocking=True,
+        )
+    dismiss = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{ADDRESS}_dismiss_alarm")
+    assert dismiss is not None
+    await hass.services.async_call("button", "press", {"entity_id": dismiss}, blocking=True)
+    assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        "ef024245442d4100000000000000000000d5",
+        "ed800309058100000000000000000000",
+        "ed8003070f8200090581000000000068",
+        *(["e180049a"] * 4),
+    ]
+    if layout == "MX":
+        for key, frame in (
+            ("massage_head", "040200000800"),
+            ("massage_foot", "040200000400"),
+            ("massage_timer", "040200000200"),
+        ):
+            button = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_{key}")
+            assert button is not None
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+            packets = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+            assert packets == [frame, *(["00b0"] * 5)]
+
+
+async def test_registered_reset_refuses_unconfirmed_press_and_generic_hold(
+    hass, mock_bleak_client, mock_coordinator_connected, enable_custom_integrations, monkeypatch,
+):
+    monkeypatch.setattr(QPlusAppController, "_wait", AsyncMock(return_value=False))
+    entry = await _loaded(hass, mock_bleak_client, "M2", side="side_b", enable_reset=True)
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    reset = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{ADDRESS}_reset")
+    assert reset is not None
+    state = hass.states.get(reset)
+    assert state is not None and state.attributes["requires_confirmation"] is True
+    assert "held_control" not in state.attributes
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with raises_key("button_confirmation_required", ServiceValidationError):
+        await hass.services.async_call("button", "press", {"entity_id": reset}, blocking=True)
+    with raises_key("button_confirmation_required", ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "hold_control", {"device_id": device.id, "control": "reset", "duration": 1},
+            blocking=True,
+        )
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": reset, "confirmed": True}, blocking=True,
+    )
+    frames = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+    assert frames[-2:] == ["e6fe160010000802eb", "e6fe16000000000203"]
 
 
 async def test_sliders_are_the_reported_back_and_legs_axes(
@@ -228,6 +333,38 @@ def test_the_mx_remote_is_saved_with_position_reading_off():
     assert profile.derive is not None
     assert profile.derive({CONF_PRODUCT_TYPE: "MX"})[CONF_DISABLE_ANGLE_SENSING] is True
     assert CONF_DISABLE_ANGLE_SENSING not in profile.derive({CONF_PRODUCT_TYPE: "H"})
+
+
+@pytest.mark.parametrize("layout", ["M2", "MX"])
+async def test_manual_setup_offers_position_reading_only_for_p1(
+    hass, enable_custom_integrations, mock_coordinator_connected, monkeypatch, layout,
+):
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+
+    monkeypatch.setattr(AdjustableBedConfigFlow, "_verification_possible", lambda self: False)
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": "user"})
+    result = await flow.async_configure(result["flow_id"], {CONF_ADDRESS: "manual"})
+    result = await answer_app(hass, result, BED_TYPE_QPLUS_APP)
+    result = await flow.async_configure(result["flow_id"], {CONF_ADDRESS: ADDRESS})
+    result = await flow.async_configure(
+        result["flow_id"], {CONF_PRODUCT_TYPE: layout, CONF_PROTOCOL_VARIANT: "both"},
+    )
+    assert result["step_id"] == "finish_settings"
+    assert (CONF_READ_POSITIONS in form_fields(result["data_schema"])) is (layout == "M2")
+    result = await flow.async_configure(result["flow_id"], result["data_schema"]({CONF_NAME: "Bed"}))
+    while result["type"] == "progress":
+        await hass.async_block_till_done()
+        result = await flow.async_configure(result["flow_id"])
+    assert result["type"] == "create_entry"
+    entry = result["result"]
+    assert entry.data.get(CONF_DISABLE_ANGLE_SENSING, False) is (layout == "MX")
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"},
+    )
+    assert (CONF_READ_POSITIONS in form_fields(result["data_schema"])) is (layout == "M2")
 
 
 async def test_a_renamed_button_never_takes_another_entrys_row(hass):

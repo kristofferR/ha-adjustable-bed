@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_RICHMAT,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_STAGEHANDS,
@@ -72,6 +73,7 @@ from .const import (
     CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
+    CONF_RMCONTROL_PRODUCT,
     DEVICE_INFO_CHARS,
     DEVICE_INFO_SERVICE_UUID,
     DOMAIN,
@@ -85,6 +87,7 @@ from .detection import (
     detect_bed_type_detailed,
     detect_bed_type_from_gatt_services,
     is_okimat_bed_model,
+    is_richmat_receiver_name,
     refine_okin_shared_uuid_protocol_from_gatt,
 )
 from .diagnostic_payloads import (
@@ -143,6 +146,9 @@ _PRIVATE_CHARACTERISTICS = {
 }
 _RICHMAT_PRIVATE_SERVICES = frozenset(
     richmat_codec.TRANSPORTS[key].service_uuid for key in avocado_plus.PROFILE.transports
+)
+_RICHMAT_WILINKE_FEE9_SERVICES = frozenset(
+    richmat_codec.TRANSPORTS[key].service_uuid for key in ("w1", "w2")
 )
 
 
@@ -966,6 +972,7 @@ class BLEDiagnosticRunner:
             # An entire private record can arrive while this read is in flight.
             avocado = self._avocado_controller() if uuid == cnzxa.NOTIFY else None
             revision = avocado.privacy_revision if avocado is not None else None
+            richmat_privacy = self._richmat_filter(uuid, self._richmat_reads, char_info.properties)
             raw_value = await self._read_gatt_char(target)
             value = (
                 self._redact_pump_id(uuid, raw_value)
@@ -978,7 +985,7 @@ class BLEDiagnosticRunner:
                 or self._private_sleepyq_channel(uuid)
                 or self._private_sleep_assist_pro_channel(uuid, getattr(target, "service_uuid", None))
                 # Track private fragments even when the shared channel already hides them.
-                or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
+                or (richmat_privacy is not None and richmat_privacy.feed(bytes(value), fragmented=False))
                 or (avocado is not None and avocado.privacy_revision != revision)
                 or self._private_zxa_channel(uuid, bytes(value), read_target=target)
                 or self._private_mattress_value(uuid)
@@ -1235,6 +1242,12 @@ class BLEDiagnosticRunner:
                         if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
                             uuid, privacy = state
                             self._richmat_capture[uuid] = privacy
+                    elif coordinator.bed_type == BED_TYPE_RICHMAT:
+                        from .beds.rmcontrol.controller import RmcontrolController
+
+                        if isinstance(controller, RmcontrolController) and (state := controller.capture_filter()):
+                            uuid, privacy = state
+                            self._richmat_capture[uuid] = privacy
                     coordinator.set_raw_notify_callback(self._raw_notify_callback)
                     if (
                         coordinator.disable_angle_sensing
@@ -1288,6 +1301,15 @@ class BLEDiagnosticRunner:
                 if bleak_characteristic is None:
                     bleak_characteristic = char.uuid
 
+                # Use the enumerated service even if a queued callback outlives the GATT table.
+                service_uuid = service.uuid.lower()
+                if self.coordinator is None and service_uuid in _RICHMAT_PRIVATE_SERVICES:
+                    recognized = service_uuid in self._raw_richmat_services
+                    self._richmat_capture[char.uuid.lower()] = richmat_codec.PrivateRecordFilter(
+                        hide_unknown_fragments=recognized,
+                        check_initial_alarm_body=not recognized,
+                        check_alarm_commands=True,
+                    )
                 try:
                     handler = functools.partial(self._notification_handler_sync, char.uuid)
                     async with asyncio.timeout(GATT_OPERATION_TIMEOUT):
@@ -1458,6 +1480,26 @@ class BLEDiagnosticRunner:
         timestamp = datetime.now(UTC).isoformat()
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
+        async with self._notification_lock:
+            richmat_privacy = self._richmat_filter(uuid, self._richmat_capture)
+            payloads = (payload,) if richmat_privacy is None else richmat_privacy.assemble_genesis(payload)
+            for packet in payloads:
+                self._record_notification(
+                    characteristic_uuid, uuid, timestamp, packet, richmat_privacy,
+                    service_uuid=service_uuid,
+                )
+
+    def _record_notification(
+        self,
+        characteristic_uuid: str,
+        uuid: str,
+        timestamp: str,
+        payload: bytes,
+        richmat_privacy: richmat_codec.PrivateRecordFilter | None,
+        *,
+        service_uuid: object,
+    ) -> None:
+        """Filter and retain one capture payload while holding the notification lock."""
         sensitive = (
             self._private_mattress_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
@@ -1485,32 +1527,31 @@ class BLEDiagnosticRunner:
                 and self._private_keeson_indication(payload)
             )
         )
-        async with self._notification_lock:
-            if self._private_richmat_value(uuid, payload, self._richmat_capture):
-                sensitive = True
-            if self._private_mline_notification(uuid, payload):
-                sensitive = True
-            if self._private_iobed_value(
-                payload, self._smartlife_capture.setdefault(uuid, smartlife_codec.PrivateText())
-            ):
-                sensitive = True
-            if self._private_stareep_value(
-                payload, self._stareep_capture.setdefault(uuid, stareep_codec.PrivateReports())
-            ):
-                sensitive = True
-            if uuid in smart_zone_bed.NOTIFIERS:
-                payload = self._redact_pump_id(uuid, payload)
-            if sensitive:
-                payload = bytes(len(payload))
-            notification = CapturedNotification(
-                characteristic=characteristic_uuid,
-                timestamp=timestamp,
-                data_hex=REDACTED if sensitive else payload.hex(),
-            )
-            self._notifications.append(notification)
-            if characteristic_uuid not in self._notification_payloads:
-                self._notification_payloads[characteristic_uuid] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
-            self._notification_payloads[characteristic_uuid].append(payload)
+        if richmat_privacy is not None and richmat_privacy.feed(payload):
+            sensitive = True
+        if self._private_mline_notification(uuid, payload):
+            sensitive = True
+        if self._private_iobed_value(
+            payload, self._smartlife_capture.setdefault(uuid, smartlife_codec.PrivateText())
+        ):
+            sensitive = True
+        if self._private_stareep_value(
+            payload, self._stareep_capture.setdefault(uuid, stareep_codec.PrivateReports())
+        ):
+            sensitive = True
+        if uuid in smart_zone_bed.NOTIFIERS:
+            payload = self._redact_pump_id(uuid, payload)
+        if sensitive:
+            payload = bytes(len(payload))
+        notification = CapturedNotification(
+            characteristic=characteristic_uuid,
+            timestamp=timestamp,
+            data_hex=REDACTED if sensitive else payload.hex(),
+        )
+        self._notifications.append(notification)
+        if characteristic_uuid not in self._notification_payloads:
+            self._notification_payloads[characteristic_uuid] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
+        self._notification_payloads[characteristic_uuid].append(payload)
 
         _LOGGER.debug(
             "Notification on %s: %s",
@@ -1528,21 +1569,63 @@ class BLEDiagnosticRunner:
         configured = self.coordinator.bed_type if self.coordinator is not None else BED_TYPE_STAREEP
         return configured == BED_TYPE_STAREEP and reports.feed(payload)
 
-    def _private_richmat_value(
-        self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]
-    ) -> bool:
+    @functools.cached_property
+    def _raw_richmat_services(self) -> frozenset[str]:
+        """Require receiver evidence on transports shared with unrelated protocols."""
+        devices = (
+            self._selected_ble_device,
+            *(snapshot for snapshot, _ in self._advertisement_snapshots),
+        )
+        if any(
+            isinstance(name := getattr(device, "name", None), str) and is_richmat_receiver_name(name)
+            for device in devices
+        ):
+            return _RICHMAT_PRIVATE_SERVICES
+        return _RICHMAT_WILINKE_FEE9_SERVICES
+
+    def _richmat_filter(
+        self,
+        uuid: str,
+        streams: dict[str, richmat_codec.PrivateRecordFilter],
+        read_properties: list[str] | None = None,
+    ) -> richmat_codec.PrivateRecordFilter | None:
         # The notifier can have any UUID. A read must not consume the remaining
         # private bytes of a fragmented notification (or vice versa).
         if uuid not in streams:
             services = self._safe_services()
-            if services and not any(
-                service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
+            matching = {
+                service.uuid.lower()
+                for service in services or ()
+                if service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
                 and any(char.uuid.lower() == uuid for char in service.characteristics)
-                for service in services
-            ):
-                return False
-            streams[uuid] = richmat_codec.PrivateRecordFilter()
-        return streams[uuid].feed(payload)
+            }
+            if services and not matching:
+                return None
+            coordinator = self.coordinator
+            if coordinator is None:
+                recognized = bool(matching & self._raw_richmat_services)
+            else:
+                recognized = (
+                    bool(matching)
+                    and coordinator.bed_type == BED_TYPE_RICHMAT
+                    and bool(coordinator.entry.data.get(CONF_RMCONTROL_PRODUCT))
+                )
+            is_notifier = read_properties is None or any(
+                role in read_properties for role in ("notify", "indicate")
+            )
+            can_read_back_command = read_properties is not None and any(
+                role in read_properties for role in ("notify", "indicate", "write", "write-without-response")
+            )
+            shared_transport = coordinator is None and bool(matching) and not recognized
+            streams[uuid] = richmat_codec.PrivateRecordFilter(
+                hide_unknown_fragments=recognized and is_notifier,
+                command_readback=recognized and can_read_back_command,
+                check_initial_alarm_body=shared_transport and is_notifier,
+                check_alarm_commands=(
+                    (recognized or shared_transport) and (read_properties is None or can_read_back_command)
+                ),
+            )
+        return streams[uuid]
 
     def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
         """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""

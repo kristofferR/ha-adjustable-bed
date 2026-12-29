@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from operator import attrgetter
 from typing import Literal
 
 from .codec import keeson
@@ -89,6 +90,7 @@ class AlarmTableScheduleSpec:
     wake_byte: int
     capacity: int = 3
     dispatch_delay_ms: int = 500
+    order_by_time: bool = False
 
     def validate(self, schedule: AlarmTableSchedule) -> None:
         """Validate every field without computing a checksum or emitting bytes."""
@@ -122,14 +124,19 @@ class AlarmTableScheduleSpec:
     def encode(self, schedule: AlarmTableSchedule) -> tuple[bytes, bytes]:
         """Build both complete tables only after validation succeeds."""
         self.validate(schedule)
+        weekly_rows, one_time_rows = schedule.weekly, schedule.one_time
+        if self.order_by_time:
+            alarm_time = attrgetter("hour", "minute")
+            weekly_rows = tuple(sorted(weekly_rows, key=alarm_time))
+            one_time_rows = tuple(sorted(one_time_rows, key=alarm_time))
         weekly = bytearray()
-        for row in schedule.weekly:
+        for row in weekly_rows:
             if not row.enabled:
                 continue
             days = self.weekday_marker | sum(1 << ((day + 1) % 7) for day in row.weekdays)
             weekly += bytes((row.hour, row.minute, days, self.wake_byte if row.wake else 0))
         one_time = bytearray()
-        for row in schedule.one_time:
+        for row in one_time_rows:
             if not row.enabled:
                 continue
             seconds = _relative_seconds(row, schedule.reference_time)

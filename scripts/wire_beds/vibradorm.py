@@ -10,7 +10,7 @@ identity, memory contents, travel, reply latency and link loss are synthetic.
 from __future__ import annotations
 
 from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route
-from scripts.wire_calls import cover, method, press, set_value
+from scripts.wire_calls import cover, method, press, set_value, steps
 
 BED_TYPES = ("lattoflex", "vibradorm", "vibradorm_app")
 
@@ -384,6 +384,145 @@ class Remote(_Buttons):
         return None
 
 
+class Vmat(_Buttons):
+    """Vib Control 1.11 (50), E-boundary, E-motor, E-memory, E-light and E-massage."""
+
+    _levels = (0, 32, 64, 96, 128, 160, 192, 224, 250)
+    _palette = frozenset(map(bytes.fromhex, (
+        "008a00", "00aaa8", "1aa1e2", "0050ee", "6a00ff", "aa00ff", "f472d0", "d80073",
+        "a20024", "e51300", "fa6800", "efa209", "e3c800", "825a2c", "6d8764", "647687",
+        "76708a", "ffffff",
+    )))
+
+    def __init__(self, remote: int) -> None:
+        super().__init__()
+        self.basic = remote <= 6 or remote == 12
+        self.floor = remote in (1, 4, 5, 6, 7, 8, 9, 10)
+        self.sync = 7 <= remote <= 11
+        self.accessories = remote in (12, 13)
+        self.motor = _MOTOR if self.basic else _CBI
+        self.moves = {0, 8, 9, 10, 11, 16}
+        if remote in (11, 13):
+            self.moves.update((2, 3))
+        if remote == 13:
+            self.moves.update((4, 5))
+        self._status = False
+        self._pending: int | None = None
+        self._read = 0
+        self._last_write: int | None = None
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            self.boundary()
+            if self._read or self._pending is not None:
+                raise ValueError("Incomplete VMAT information or sync query")
+        elif action == "subscribe" and uuid == _RESPONSE:
+            self.subscribed = True
+        elif not self.subscribed:
+            raise ValueError("Every VMAT remote subscribes to CBI responses")
+        elif action == "read" and uuid == _READ_ORDER[2 + self._read]:
+            self._read = (self._read + 1) % 3
+            return _READS[uuid]
+        elif action == "write":
+            release = uuid == self.motor and data == (b"\xff" if self.basic else b"\x00\xff")
+            if not release and self._last_write is not None and now_ms - self._last_write < 100:
+                raise ValueError("VMAT ordinary writes require a gap after delivery")
+            self._last_write = now_ms
+            if release:
+                self.release()
+                self._pending = None
+            elif self.held is not None or self.releases:
+                if uuid != self.motor or data != self.held:
+                    raise ValueError("VMAT changes a held packet only after release")
+            elif self.basic and uuid == _MOTOR and len(data) == 1 and data[0] in self.moves:
+                self.held = data
+                self.toggle ^= 0x80
+            elif self.basic and self.floor and uuid == _LIGHT and len(data) == 3:
+                if data[0] not in self._levels or data[1] or data[2] > 60:
+                    raise ValueError("Invalid VMAT basic light level or timer")
+            elif uuid == _CBI and len(data) >= 2:
+                self._command(data, notify)
+            else:
+                raise ValueError(f"Invalid VMAT write {uuid} {data.hex()}")
+        else:
+            raise ValueError(f"Invalid VMAT operation {action} {uuid}")
+        return b""
+
+    def _command(self, data: bytes, notify: Notify) -> None:
+        high, opcode, *args = data
+        if self.floor and not self.basic and opcode == 0x11 and high in (0, 0x80):
+            if len(args) != 2 or args[0] not in self._levels or args[1] > 60:
+                raise ValueError("Invalid VMAT CBI light level or timer")
+            self.toggle = high  # A light toggle flips first, then both builders flip twice.
+            return
+        if self.stores == 4:
+            if args or high:
+                raise ValueError("VMAT's slot write has no toggle bit")
+            self.store(opcode)
+        elif self._pending is not None:
+            if args or high != self.toggle or opcode != self._pending:
+                raise ValueError("VMAT sync action must match the pending reply")
+            self._status = opcode == 0x18
+            self._pending = None
+            self.held = data
+        elif self.sync and data == bytes((self.toggle, 0x3D, 0x3F)):
+            self._pending = 0x19 if self._status else 0x18
+            notify(_RESPONSE, bytes.fromhex("203f40" if self._status else "3f0000"))
+        elif not self.basic and high == self.toggle and not args and opcode == 0x0D:
+            self.store(opcode)
+        elif not self.basic and not self.stores and high == self.toggle and not args and (
+            opcode in self.moves or opcode in _SLOTS
+        ):
+            self.held = data
+        elif not self.accessories or not self._accessory(high, opcode, bytes(args)):
+            raise ValueError(f"Invalid VMAT CBI command {data.hex()}")
+        self.toggle ^= 0x80
+
+    def _accessory(self, high: int, opcode: int, args: bytes) -> bool:
+        group = 0 if self.basic else 0x10
+        if opcode == 0x77 and not args:
+            return high == 0x10 | self.toggle
+        if high != group | self.toggle:
+            return False
+        if opcode == 0x77:
+            return (
+                len(args) == 5 and args[:2] == b"\x01\x00" and args[2:] in self._palette
+                or len(args) == 2 and args[0] == 8 and args[1] in (1, 2, 3)
+                or len(args) == 2 and args[0] == 9 and args[1] in range(2, 19, 2)
+            )
+        return opcode == 0x34 and args == b"\x00" or (
+            opcode == 0x30 and len(args) == 8 and args[0] <= 4
+            and args[1] in range(1, 6) and max(args[2:4]) <= 5 and args[4:] == bytes(4)
+        )
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            name == "save:refused" and detail == "Confirm this action before sending it."
+        ):
+            return "Replacing a stored VMAT position requires confirmation."
+        if error != "ValueError":
+            return None
+        if name in _ZONE_KEYS and detail == "This massage control is not available in the current massage mode":
+            return "The attempted zone action needs an active individual zone or automatic massage."
+        if name in _WAVES and detail == "Wave needs automatic massage and a wave option from 1 to 4":
+            return "Wave selection needs automatic massage."
+        if declared:
+            return None
+        if name in ("head_up", "head_down", "feet_up", "feet_down") and detail == (
+            "This bed model does not offer that control"
+        ):
+            return "The selected VMAT remote has no control for this section."
+        if self.basic and name in ("memory_recall_1", "memory_program_1") and detail == (
+            "Memory slot must be an integer from 1 to 0"
+        ):
+            return "Basic VMAT remotes have no memory slots."
+        if not self.floor and name in ("lights_toggle", "lights_on", "lights_off") and detail == (
+            "This bed model has no floor light"
+        ):
+            return "The selected VMAT remote has no floor light."
+        return None
+
+
 class Riposa(_Buttons):
     """riposa remote P1: type 6, or type 7 with a feet motor and a light.
 
@@ -490,6 +629,32 @@ class Riposa(_Buttons):
         ):
             return "The first remote has no light."
         return None
+
+
+def _vmat(receiver: Vmat) -> Recipe:
+    extra = {}
+    if not receiver.basic:
+        extra["save:refused"] = method("program_memory", 1)
+    if receiver.sync:
+        extra["sync:again"] = press("vibradorm_app_sync")
+    if receiver.floor:
+        for minutes in (1, 60):
+            extra[f"floor:{minutes}"] = steps(
+                method("set_light_timer", "Off"),
+                press("vibradorm_app_floor_timer_toggle"),
+                set_value("number", "vibradorm_app_floor_timer_minutes", minutes),
+                method("set_light_level", 8),
+            )
+    if receiver.accessories:
+        extra["massage:automatic"] = press("vibradorm_app_massage_automatic")
+        for wave in ("1", "2", "3", "4"):
+            extra[f"massage:wave:{wave}"] = set_value("select", "vibradorm_app_massage_wave", wave)
+        extra["massage:individual"] = press("vibradorm_app_massage_individual")
+        for zone in ("head", "foot"):
+            for action in ("toggle", "up", "down"):
+                extra[f"massage:{zone}:{action}"] = method(f"massage_{zone}_{action}")
+        extra["massage:off"] = press("vibradorm_app_massage_individual")
+    return Recipe(receiver, renew=(1200, 800), extra=extra)
 
 
 def _riposa(control: str) -> Recipe:
@@ -644,6 +809,27 @@ def build(route: Route) -> Recipe | None:
                 "has_massage",
             )
         )
+        if profile == "vmat":
+            selection = data.get("vibradorm_vmat_remote")
+            if not isinstance(selection, str) or selection not in {f"{n:02d}" for n in range(14)}:
+                return None
+            remote = int(selection)
+            receiver = Vmat(remote)
+            expected_control = "2" if receiver.basic else "8" if receiver.floor else "9" if receiver.sync else "1"
+            if (
+                control == expected_control
+                and flags == (False, receiver.floor, receiver.accessories, receiver.accessories, receiver.accessories)
+                and {_CBI, _RESPONSE} <= channels
+                and "write-without-response" in props.get(_CBI, ())
+                and (
+                    not receiver.basic or {_MOTOR, _LIGHT} <= channels
+                    and all("write" in props.get(uuid, ()) for uuid in (_MOTOR, _LIGHT))
+                )
+                and _MANAGEMENT in services.get("00001527" + _VENDOR, ())
+                and set(_READ_ORDER[2:]) <= set(services.get("0000180a" + _STANDARD, ()))
+            ):
+                return _vmat(receiver)
+            return None
         if profile == "riposa":
             if (
                 isinstance(control, str)

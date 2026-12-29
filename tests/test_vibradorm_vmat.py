@@ -33,6 +33,7 @@ from custom_components.adjustable_bed.profiles.vibradorm import (
     VMAT_REMOTES,
     validate_vibradorm_app_profile,
 )
+from tests.hold_lease_wire import virtual_clock
 
 pytestmark = pytest.mark.usefixtures("instant_vmat_settle")
 
@@ -170,12 +171,33 @@ async def test_all_mood_speed_positions(remote, speed, toggle):
     assert frames(c) == [(opcode.to_bytes(2, "big") + bytes((9, 18 - 2 * speed))).hex()]
 
 
+@pytest.mark.parametrize(("remote", "expected"), [
+    ("01", ["200000", "200001", "20003c", "200000"]),
+    ("07", ["00112000", "00112001", "0011203c", "00112000"]),
+])
+async def test_pending_timer_flags_apply_only_on_next_floor_write(remote, expected):
+    c = make_vmat(remote)
+    with virtual_clock():
+        await c.execute_app_action("floor_timer_toggle")
+        assert frames(c) == []
+        await c.set_light_level(1)
+        for count, minutes in enumerate((1, 60), 1):
+            await c.set_pending_floor_timer(minutes)
+            assert frames(c) == expected[:count]
+            await c.set_light_level(1)
+        await c.execute_app_action("floor_timer_toggle")
+        assert frames(c) == expected[:-1]
+        await c.set_light_level(1)
+    assert frames(c) == expected
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("v", VECTORS["parsers"]["save_sequences"])
 async def test_complete_nine_frame_save_sequence(v):
     c = make_vmat("13")
     c._session.toggle = v["toggle"]
-    await c.program_memory(v["slot"])
+    with virtual_clock():
+        await c.program_memory_confirmed(v["slot"])
     assert frames(c) == [bytes.fromhex(f["bytes"]).hex() for f in v["frames"]]
     assert all(call.args[0].uuid == CBI and call.kwargs["response"] is False for call in c.client.write_gatt_char.call_args_list)
 
@@ -294,6 +316,65 @@ async def test_sync_only_streams_while_response_is_pending_and_held(remote, acti
     assert len(frames(c)) == before
 
 
+@pytest.mark.parametrize("remote", ["07", "08", "09", "10", "11"])
+async def test_sync_ignores_a_late_reply_until_the_next_query_reaches_gatt(remote):
+    c = make_vmat(remote)
+    await c.start_notify()
+    characteristic, notify = c.client.start_notify.await_args.args
+    queried = asyncio.Event()
+
+    async def write(char, packet, **kwargs):
+        if packet == b"\x00\x3d\x3f":
+            queried.set()
+        elif packet == b"\x80\x3d\x3f":
+            notify(characteristic, bytearray.fromhex("3f0000"))
+
+    c.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        first = asyncio.create_task(c.hold_control("sync", 1000))
+        await queried.wait()
+        c._coordinator.cancel_command.set()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        notify(characteristic, bytearray.fromhex("203f40"))
+        assert frames(c) == ["003d3f", "00ff"]
+
+        c._coordinator.cancel_command.clear()
+        second = asyncio.create_task(c.hold_control("sync", 400))
+        await asyncio.sleep(0.05)  # Halfway through the post-STOP write gap.
+        assert frames(c) == ["003d3f", "00ff"]
+        notify(characteristic, bytearray.fromhex("203f40"))
+        await second
+    packets = frames(c)
+    assert packets[:3] == ["003d3f", "00ff", "803d3f"]
+    assert set(packets[3:-1]) == {"0018"}
+    assert packets[-1] == "00ff"
+
+
+@pytest.mark.parametrize("interruption", ["cancel", "replace"])
+async def test_sync_interrupted_during_its_write_gap_never_reaches_gatt(interruption):
+    c = make_vmat("07")
+    original = c.client
+    replacement = make_vmat("07").client
+    with virtual_clock():
+        await c.stop_all()
+        hold = asyncio.create_task(c.hold_control("sync", 400))
+        await asyncio.sleep(0.05)
+        if interruption == "cancel":
+            c._coordinator.cancel_command.set()
+            with pytest.raises(asyncio.CancelledError):
+                await hold
+        else:
+            c._coordinator.client = replacement
+            with pytest.raises(ConnectionError, match="Not connected"):
+                await hold
+    assert c._sync_reply is None
+    assert [call.args[1].hex() for call in original.write_gatt_char.await_args_list] == (
+        ["00ff", "00ff"] if interruption == "cancel" else ["00ff"]
+    )
+    replacement.write_gatt_char.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 async def test_registered_notifications_are_bound_to_live_role_and_generation():
     c = make_vmat("07")
@@ -365,6 +446,39 @@ async def test_automatic_individual_restore_clamps_and_exact_off_restore_order(r
     assert c._massage.zones[0] == 0
     await c.massage_head_toggle()
     assert c._massage.zones[0] == 5
+
+
+@pytest.mark.parametrize(("remote", "group"), [("12", 0x00), ("13", 0x10)])
+async def test_automatic_massage_down_keeps_an_already_zero_restored_zone(remote, group):
+    c = make_vmat(remote)
+    with virtual_clock():
+        await c.execute_app_action("massage_individual")
+        await c.massage_head_toggle()
+        for _ in range(3):
+            await c.massage_head_down()
+
+        await c.execute_app_action("massage_automatic")
+        await c.massage_head_down()
+
+    assert frames(c)[-3:] == [
+        f"{group | 0x80:02x}3400", f"{group:02x}300101000300000000",
+        f"{group | 0x80:02x}300101000300000000",
+    ]
+
+
+@pytest.mark.parametrize("remote", ["00", "07"])
+async def test_release_never_writes_to_a_replacement_connection(remote):
+    c = make_vmat(remote)
+    other = make_vmat(remote).client
+    written = asyncio.Event()
+    c.client.write_gatt_char.side_effect = lambda *args, **kwargs: written.set()
+    with virtual_clock():
+        hold = asyncio.create_task(c.hold_control("back_up", 1000))
+        await written.wait()
+        c._coordinator.client = other
+        with pytest.raises(ConnectionError, match="Not connected"):
+            await hold
+    other.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.asyncio

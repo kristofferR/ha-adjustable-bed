@@ -34,6 +34,7 @@ _ROUTES = {
     "komfyd": ("0304030201204433221101", "02", "03", "030609"),
     "comfyds:type130_right": ("0378563412201122334401", "0b", "0c", "0c0f12"),
     "komfyd:type130_both": ("0378563412204433221101", "14", "15", "15181b"),
+    "komfyd:type130_right": ("0378563412204433221101", "0b", "0c", "0c0f12"),
 }
 
 
@@ -197,6 +198,7 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
     [
         ("comfyds:type130_right", "11223344", "3e", "41", "20", "23", "1d", "4b", "50", "60", "70"),
         ("komfyd:type130_both", "44332211", "3f", "42", "21", "24", "1e", "54", "56", "67", "72"),
+        ("komfyd:type130_right", "44332211", "3e", "41", "20", "23", "1d", "4b", "50", "60", "70"),
     ],
 )
 def test_comfy_side_lock_and_memory_ack(
@@ -242,19 +244,22 @@ def test_comfy_side_lock_and_memory_ack(
         command = trace.operations[trigger - 1].command
         status = "unlocked" if command == "comfy:unlocked_query" else "local"
         assert [time, number, "state", "comfy_lock_status", status] in trace.published
+    time = trace.device[-1][0]
+    owner = 0 if sid.startswith("komfyd:") else 0xAB
+    assert [time, len(trace.device), "state", "comfy_lock_owner", owner] in trace.published
     assert [(trace.operations[e[1] - 1].command, e[4]) for e in trace.device[-3:]] == [
         ("comfy:lock", reply + lock + "ab00"),
         ("comfy:locked_query", reply + "46ab00"),
         ("comfy:unlocked_query", reply + "460000"),
     ]
-    # Memory keeps the first bank, including on a split bed. Only the
-    # deliberately unanswered first ComfyDS request gets a second write.
+    # Memory keeps the first bank, including on a split bed. The right-side
+    # scenarios deliberately leave the first recall unanswered.
     assert _frames(trace, "memory_program_1") == [header + "250000"]
     recalls = [
         (i, op) for i, op in enumerate(trace.operations, 1) if op.command == "memory_recall_1"
     ]
     offsets = [op.at_ms - recalls[0][1].at_ms for _, op in recalls]
-    assert offsets == ([0, 1007] if sid.startswith("comfyds") else [0])
+    assert offsets == ([0, 1007] if sid.endswith("_right") else [0])
     assert all(op.payload.hex() == header + "290000" for _, op in recalls)
     assert [(e[1], e[4]) for e in trace.device if e[1] in {i for i, _ in recalls}] == [
         (recalls[-1][0], reply + "290000")

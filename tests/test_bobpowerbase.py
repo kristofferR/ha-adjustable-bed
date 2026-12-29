@@ -108,6 +108,7 @@ def test_all_catalog_actions_and_precise_gates():
     for key, product in CATALOG.products.items():
         assert len(product.alarms) == 5 and product.repeat_alarm
         assert ("light" in product.actions) == key.startswith("elite")
+        assert product.light == key.startswith("ultra")
         assert ("massage_head" in product.actions) == key.startswith("ultra")
         assert ("music" in product.actions) == key.startswith("ultra")
         assert product.sleep == "deviceSleepMonitoringNone"
@@ -125,9 +126,49 @@ async def test_exact_gatt_properties_write_type_and_startup(hass, fake_time, key
     assert select_link(c.client, 1, CATALOG.wire, bind_framing=True).legacy == route.single
     await c.controller.start_notify()
     frames = [call.args[1] for call in c.client.write_gatt_char.await_args_list]
-    assert frames[:3] == [codec.function(code, action=name, single=route.single) for name, code in CATALOG.startup]
-    assert len(frames) == 4 and frames[-1][3:6] == bytes((8, 3, 1))
+    startup = ["00", "01", "01", "01"] if route.single else [
+        "6e02010071", "6e08010178", "6e0a000179", "6e15010185",
+    ]
+    assert [frame.hex() for frame in frames[:4]] == startup
+    assert len(frames) == 5 and frames[-1][3:6] == bytes((8, 3, 1))
     assert all(call.kwargs["response"] is False for call in c.client.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("services", "side", "motion", "stop"),
+    (
+        (("n1", "w1"), "right", "6e01012494", "6e01016ede"),
+        (("w1", "n1"), "left", "24", "6e"),
+    ),
+)
+async def test_mixed_service_first_handle_and_last_framing(hass, fake_time, services, side, motion, stop):
+    c = runtime(hass)
+    chars = [
+        (
+            MagicMock(uuid=route.write_uuid, properties=properties, handle=handle),
+            MagicMock(uuid=route.notify_uuid, properties=["notify"], handle=handle + 1),
+        )
+        for key, properties, handle in zip(
+            services, (["write"], ["write", "write-without-response"]), (11, 21), strict=True
+        )
+        for route in (codec.TRANSPORTS[key],)
+    ]
+    c.client.services = [
+        MagicMock(uuid=codec.TRANSPORTS[key].service_uuid, characteristics=pair)
+        for key, pair in zip(services, chars, strict=True)
+    ]
+    c.client.start_notify = AsyncMock()
+    controller = await create_controller(c, "bobpowerbase", "ultra_sh", c.client)
+    c._controller = controller
+    await controller.start_notify()
+    assert c.client.start_notify.await_args.args[0] is chars[0][1]
+    assert all(call.args[0] is chars[0][0] for call in c.client.write_gatt_char.await_args_list)
+    c.client.write_gatt_char.reset_mock()
+    with controller.side_scope(side):
+        await controller.hold_control("goodvibe_head_up", 100)
+    assert [call.args[1].hex() for call in c.client.write_gatt_char.await_args_list] == [motion, stop]
+    assert all(call.args[0] is chars[0][0] and call.kwargs["response"]
+               for call in c.client.write_gatt_char.await_args_list)
 
 
 async def test_manual_and_configure_share_product_layout_questions(hass):
@@ -144,7 +185,8 @@ async def test_manual_and_configure_share_product_layout_questions(hass):
 
 
 @pytest.mark.parametrize("route", ("typed", "picked"))
-async def test_actual_new_install_and_configure_persist_product_layout(hass, mock_bluetooth_service_info, route):
+@pytest.mark.parametrize("product", PROFILE_CHOICES)
+async def test_actual_new_install_and_configure_persist_product_layout(hass, mock_bluetooth_service_info, route, product):
     from custom_components.adjustable_bed.config_flow import (
         AdjustableBedConfigFlow,
         AdjustableBedOptionsFlow,
@@ -160,26 +202,26 @@ async def test_actual_new_install_and_configure_persist_product_layout(hass, moc
     result = await start_new_bed(flow, route, "bobpowerbase")
     assert result["step_id"] == "profile_questions"
     result = await flow.async_step_profile_questions({
-        CONF_PROTOCOL_VARIANT: "ultra_sh", CONF_PRODUCT_TYPE: "split",
+        CONF_PROTOCOL_VARIANT: product, CONF_PRODUCT_TYPE: "split",
     })
     assert result["step_id"] == "finish_settings"
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_finish_settings({CONF_NAME: "Bob"})
     saved = finish.call_args.args[0]
     assert (saved[CONF_BED_TYPE], saved[CONF_PROTOCOL_VARIANT], saved[CONF_PRODUCT_TYPE]) == (
-        "bobpowerbase", "ultra_sh", "split",
+        "bobpowerbase", product, "split",
     )
-    c = runtime(hass)
+    c = runtime(hass, product)
     hass.config_entries.async_update_entry(c.entry, data={**c.entry.data, **saved})
     options = AdjustableBedOptionsFlow(c.entry)
     options.hass, options.handler = hass, c.entry.entry_id
     with patch.object(hass.config_entries, "async_schedule_reload"):
         result = await options._async_options_form({}, step_id="settings")
     assert result["type"] == "create_entry"
-    assert c.entry.data[CONF_PROFILE_ID] == "bobpowerbase:ultra_sh"
+    assert c.entry.data[CONF_PROFILE_ID] == f"bobpowerbase:{product}"
     assert c.entry.data[CONF_PRODUCT_TYPE] == "split"
-    controller = await create_controller(c, "bobpowerbase", "ultra_sh", c._client)
-    assert controller.product is CATALOG.products["ultra_sh"]
+    controller = await create_controller(c, "bobpowerbase", product, c._client)
+    assert controller.product is CATALOG.products[product]
 
 
 @pytest.mark.parametrize("name", ("QRRM_1", "beforeBED-after", "MPE_x", "209A", "COOL"))
@@ -406,8 +448,9 @@ async def test_cancellation_first_arriving_during_release_drains_then_propagates
 async def test_shared_feedback_is_visible_without_invented_position_or_snore_setters(hass):
     c = runtime(hass)
     obj = c.controller
-    obj._normal.feed(bytes.fromhex("6e200a01030301002dcd"))
-    obj._normal.feed(bytes.fromhex("6e23018416"))
+    link = obj._link
+    obj._notification(link, link.rx, bytearray.fromhex("6e200a01030301002dcd"))
+    obj._notification(link, link.rx, bytearray.fromhex("6e23018416"))
     sensor = AdjustableBedControllerStateSensor(c, obj.controller_state_sensor_specs[0])
     assert sensor.native_value == "deviceCharacteristicsSubscriptionBoxLockEvent"
     assert obj.choices.events["deviceVersionOneMotorAngleEvent"] == {"position": 1, "angle": 45}
@@ -424,6 +467,67 @@ def test_raw_config_events_and_unreachable_check_dispatch_are_preserved():
     assert events == [("deviceAntiSnoreConfigCountEvent", {"raw_frame": list(frame)})]
     receiver.feed(codec.record_20_len(10, 1, 2, (0, 1)))
     assert len(events) == 1
+
+
+async def test_bounded_notifications_distinguish_stall_and_fragment_and_publish_extended_event(hass):
+    c = runtime(hass)
+    controller = c.controller
+    link = controller._link
+    sensor = AdjustableBedControllerStateSensor(c, controller.controller_state_sensor_specs[0])
+    stop_music = "deviceCharacteristicsSubscriptionSnoreStopPlayMusicEvent"
+
+    def notify(payload: str):
+        controller._notification(link, link.rx, bytearray.fromhex(payload))
+
+    notify("6e210500")
+    assert controller._normal.buffer.hex() == "6e210500"
+    assert controller._normal.rejection is None
+    controller._expire_notifications(link)
+    assert not controller._normal.buffer
+    notify("6e21")
+    with patch.object(controller, "_publish", wraps=controller._publish) as publish:
+        notify("00008f")
+        publish.assert_called_once_with()
+    assert "cannot make progress" in sensor.extra_state_attributes["goodvibe_rejection"]
+    assert not controller._normal.buffer
+    notify("6e23a06e9f")
+    assert controller._normal.buffer.hex() == "6e9f"
+    controller._expire_notifications(link)
+    notify("6e200a060403000100a6")
+    assert stop_music not in controller.protocol_diagnostics["events"]
+    notify("006e200a0604")
+    assert stop_music not in controller.protocol_diagnostics["events"]
+    notify("03000101a7")
+    assert sensor.native_value == stop_music
+    notify("6e16010186")
+    assert sensor.native_value == "deviceCharacteristicsSubscriptionMusicEvent"
+    c.client.write_gatt_char.assert_not_awaited()
+    controller.on_disconnect()
+
+
+async def test_bob_audio_notification_publishes_all_fields_after_clearing_the_previous_rejection(hass):
+    c = runtime(hass)
+    c.client.disconnect = AsyncMock()
+    obj = c.controller
+    link = obj._link
+    seen = []
+    unregister = c.register_controller_state_callback(seen.append)
+    try:
+        obj._notification(link, link.rx, bytearray.fromhex("6e2100008f"))
+        assert len(seen) == 1 and seen[0].get(bed.REJECTION)
+        seen.clear()
+        obj._notification(link, link.rx, bytearray.fromhex("6e90b1600f"))
+        assert len(seen) == 1 and seen[0].get(bed.REJECTION) is None
+        events = {key: value for key, value in seen[0][bed.EVENTS].items() if key.startswith("deviceMusic")}
+        assert events == {
+            "deviceMusicUsbStatusEvent": True,
+            "deviceMusicPlayStatusEvent": False,
+            "deviceMusicShakeStatusEvent": True,
+            "deviceMusicBleStatusEvent": True,
+        }
+    finally:
+        unregister()
+        await c.async_shutdown()
 
 
 @pytest.fixture
@@ -450,7 +554,7 @@ async def test_all_target_validation_precedes_every_control_write(hass, public_s
     first = public_service
     first.controller._normal.feed(bytes.fromhex("6e0e00037f"))
     second = runtime(hass, product="elite", address="AA:BB:CC:DD:EE:97")
-    with patch("custom_components.adjustable_bed.services._resolve_sided_targets", return_value=([(first, "both"), (second, "both")], [])), pytest.raises(ServiceValidationError, match="no light menu"):
+    with patch("custom_components.adjustable_bed.services._resolve_sided_targets", return_value=([(first, "both"), (second, "both")], [])), pytest.raises(ServiceValidationError, match="no light settings"):
         await hass.services.async_call(DOMAIN, "bobpowerbase", {"device_id": ["first", "second"], "operation": "light_color", "rgb_color": [1, 2, 3]}, blocking=True)
     first.client.write_gatt_char.assert_not_awaited()
     second.client.write_gatt_char.assert_not_awaited()

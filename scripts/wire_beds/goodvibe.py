@@ -1,7 +1,7 @@
 """Direct bed exchanges for the four apps using the GoodVibe controller.
 
 Sources: Good Vibe Sleep 2.0.1 bulk101-188-001 repair003 (product-builder and
-motor notification vectors), Power Bob Base 1.0.9 queue001 (BOB-AUDIT-001),
+motor notification vectors), Power Bob Base 1.1.0,
 Galaxy Bed Control 3.3.0 queue001 and reconciliation001 (COMMON parser and
 ACTION-JOIN), MLILY Control 5.0.2 maxqueue001, COMMON001 and reconciliation002
 (CF001/CF003 and runtime-menu matrix). App-specific serialization is retained.
@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from scripts.wire_beds import Notify, Recipe, Route
-from scripts.wire_calls import Description, method, set_value
+from scripts.wire_calls import Description, method, press, set_value, steps
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _DEFAULT_PROPERTIES = frozenset({"write", "notify", "write-without-response"})
@@ -35,9 +35,11 @@ _LIGHT_PROBES = {
     "button:goodvibe_light_off",
     "gate:light_off",
     "gate:light_timer",
+    "gate:light_color",
 } | {f"light_timer_{minute} min" for minute in range(1, 16)}
 _CLOCK_REPLY = bytes.fromhex("6e09010078")
 _LIGHT_REPLY = bytes.fromhex("6e0e00037f")
+_MUSIC_REPLY = bytes.fromhex("6e16010186")
 _ALARM_ACK = bytes.fromhex("6e07010177")
 _ALARM_CANCELLED = bytes.fromhex("6e07010278")
 _FAULT_MOVE = "fault:link_loss"
@@ -90,6 +92,9 @@ class GoodVibeBed:
             else None
         )
         self.light = self.app != "goodvibe" and route.receiver_options.get("light", True)
+        self.light_page = self.light and (
+            self.app != "bobpowerbase" or self.product in ("ultra", "ultra_sh")
+        )
         self.alarm = alarm
         self.motor = motor
         self.angle = 20_000  # millidegrees, synthetic
@@ -123,6 +128,13 @@ class GoodVibeBed:
         return b""
 
     def _write(self, data: bytes, now_ms: int, emit: NotifyFrame) -> None:
+        if self.app == "bobpowerbase" and data[:3] == b"\x6e\x0c\xff":
+            if (
+                not self.light_page or len(data) != 10 or data[5:7] != b"\x6e\x0d"
+                or _seal(data[:4]) != data[:5] or _seal(data[5:9]) != data[5:]
+            ):
+                raise ValueError(f"invalid Bob light color {data.hex()}")
+            return
         raw = self.single and len(data) == 1
         if not raw and (len(data) < 5 or data[0] != 0x6E or _seal(data[:-1]) != data):
             raise ValueError(f"invalid bed frame {data.hex()}")
@@ -133,6 +145,14 @@ class GoodVibeBed:
         if combined_query or data == bytes.fromhex("6e0a000179"):
             if self.light:
                 emit(_LIGHT_REPLY)
+        if self.app == "bobpowerbase":
+            if combined_query or data == bytes.fromhex("6e15010185"):
+                emit(_MUSIC_REPLY)
+            if data == b"\x75" or data[:2] == b"\x6e\x01" and data[3] == 0x75:
+                if not self.light_page or not raw and data[2] != 0:
+                    raise ValueError(f"invalid Bob light off {data.hex()}")
+            if data[:2] == b"\x6e\x0b" and not self.light_page:
+                raise ValueError("Bob light timer requires the light page")
 
         if raw or data[:2] == b"\x6e\x01":
             if not raw and (self.single or len(data) != 5 or data[2] > 2):
@@ -216,12 +236,14 @@ class GoodVibeBed:
             return "The MM role rejection leaves no active session for this command"
         if (
             declared
-            and not self.light
+            and not self.light_page
             and self.app in {"mlily", "bobpowerbase"}
             and name in _LIGHT_PROBES
             and error == "ValueError"
             and detail == _LIGHT_MISSING
         ):
+            if self.light:
+                return "The connected product offers a motor light key without a light page"
             return "This product's light menu requires the connected bed's light capability reply"
         return None
 
@@ -277,10 +299,19 @@ def build(route: Route) -> Recipe | None:
             extra["alarm:read_after_delete"] = _request("alarms")
         else:
             extra["alarm:cancel"] = _request("cancel_single")
-    if not bed.light and route.bed_type in {"mlily", "bobpowerbase"}:
+    if not bed.light_page and route.bed_type in {"mlily", "bobpowerbase"}:
         extra["gate:light_off"] = _request("light_off")
         if route.bed_type == "bobpowerbase":
             extra["gate:light_timer"] = _request("light_duration", seconds=300)
+            extra["gate:light_color"] = _request("light_color", rgb={"tuple": [16, 32, 48]})
+    elif route.bed_type == "bobpowerbase":
+        extra["light:rgb"] = _request("light_color", rgb={"tuple": [16, 32, 48]})
+    if route.bed_type == "bobpowerbase" and not bed.single and route.variant.endswith("_sh"):
+        if route.variant == "elite_sh" or bed.light_page:
+            key = "goodvibe_light" if route.variant == "elite_sh" else "goodvibe_light_off"
+            extra["light:right_selected"] = steps(
+                set_value("select", "goodvibe_side", "1"), press(key),
+            )
 
     control = {
         "bobpowerbase": "head_up",

@@ -1707,7 +1707,11 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             [row["expected_bytes"][offset:offset + 10] for offset in (0, 10)]
             if row["builder"] == "light_rgb" else [row["expected_bytes"]]
         )
-    ),
+    ) | {
+        json.loads((Path(__file__).parent / "fixtures/bobpowerbase/commands_110.json").read_text())[
+            "P2-music-query"
+        ]["frame"]
+    },
     # pre-v5 RichmatController, WiLinke framing, every remote code (smartbed-mqtt and app catalogs)
     "richmat_wilinke": frozenset(
         {

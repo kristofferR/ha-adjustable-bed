@@ -56,7 +56,12 @@ def pulse_to_angle(pulse: int, table: list[int]) -> int:
     # Values of 32768 and above are inverted.
     if pulse >= 32768:
         pulse = 65535 - pulse
-    return min(bisect.bisect_left(table, pulse), len(table) - 1)
+    upper = bisect.bisect_left(table, pulse)
+    if upper == len(table):
+        return upper - 1
+    if upper and pulse - table[upper - 1] <= table[upper] - pulse:
+        return upper - 1
+    return upper
 
 
 class QPlusAppController(AppController):
