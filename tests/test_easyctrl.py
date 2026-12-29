@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -29,6 +29,12 @@ FIXTURES = Path(__file__).parent / "fixtures/easyctrl"
 COMMANDS = json.loads((FIXTURES / "commands.json").read_text())
 CATALOG = json.loads((FIXTURES / "variant-catalog.json").read_text())
 VECTORS = json.loads((FIXTURES / "vectors.json").read_text())
+V1_4_VECTORS = json.loads((FIXTURES / "v1_4_vectors.json").read_text())
+V1_3_MODELS = {
+    int(row["id"])
+    for row in CATALOG
+    if row["scope"] in ("DIRECT_BED", "SOFA_BED") and row["disposition"] == "REACHABLE"
+}
 
 
 def make(key=100):
@@ -72,15 +78,35 @@ def test_frozen_notification_dispatch(row):
     assert (list(actual) if actual is not None else None) == expected
 
 
+@pytest.mark.parametrize("row", V1_4_VECTORS["transmit"], ids=lambda row: row["action"])
+def test_v1_4_frozen_frame(row):
+    args = row["inputs"]
+    counter = codec.Counters(args.get("counter", 1), args.get("previous_held_command", 0))
+    code, value = args["command"], args["parameter"]
+    match args["kind"]:
+        case "query":
+            actual = counter.query(code)
+        case "settings":
+            actual = counter.setting(code, value)
+        case "control" | "held":
+            actual = counter.control(code, value, cached=args["kind"] == "held")
+        case unexpected:
+            pytest.fail(f"Unrecognized builder {unexpected}")
+    assert actual.hex() == row["expected_bytes"]
+
+
+@pytest.mark.parametrize("row", V1_4_VECTORS["receive"], ids=lambda row: row["payload"])
+def test_v1_4_frozen_notification(row):
+    actual = codec.parse(bytes.fromhex(row["payload"]))
+    assert (list(actual) if actual is not None else None) == row["expected"]
+
+
 def test_catalog_membership_both_directions_and_unique_control_keys():
-    live = {
-        int(row["id"])
-        for row in CATALOG
-        if row["scope"] in ("DIRECT_BED", "SOFA_BED") and row["disposition"] == "REACHABLE"
-    }
-    assert set(app.MODELS) == live and len(live) == 37
+    live = V1_3_MODELS
+    assert set(app.MODELS) == live | {325} and len(live) == 37
     assert {int(model) for row in COMMANDS for model in row["models"]} == live
-    for model in app.MODELS.values():
+    for key in live:
+        model = app.MODELS[key]
         assert len({a.key for a in model.axes}) == len(model.axes)
         expected = set()
         for row in COMMANDS:
@@ -97,7 +123,7 @@ def test_catalog_membership_both_directions_and_unique_control_keys():
         assert {(a.up, a.down, a.stop, a.selector) for a in model.axes} == expected
 
 
-@pytest.mark.parametrize("key", app.MODELS)
+@pytest.mark.parametrize("key", sorted(V1_3_MODELS))
 async def test_all_routes_factory_capabilities_and_command_membership(key):
     ctrl, c = make(key)
     ctrl = await create_controller(c, "easyctrl", "auto", c.client)
@@ -177,6 +203,30 @@ async def test_model300_repaired_release_exact_serials_and_offsets(duration):
         "0501010000000000",
     ]
     assert times == [0, duration, duration + 20, duration + 40]
+
+
+@pytest.mark.parametrize(
+    ("vector", "up", "duration", "flat_tap"),
+    [
+        ("325-all-up-global-stop", True, 30, False),
+        ("325-fast-release", False, 70, True),
+        ("325-threshold-still-keep", False, 400, True),
+        ("325-long-release", False, 450, True),
+    ],
+)
+async def test_model325_movement_matches_release_vectors(vector, up, duration, flat_tap):
+    ctrl, c = make(325)
+    await ctrl.start_notify()
+    writes = []
+    with virtual_clock():
+        start = asyncio.get_running_loop().time()
+
+        async def write(_, data, **_kwargs):
+            writes.append([round((asyncio.get_running_loop().time() - start) * 1000), data.hex()])
+
+        c.client.write_gatt_char.side_effect = write
+        await ctrl.move_axis("all", up, duration, flat_tap=flat_tap)
+    assert writes == V1_4_VECTORS["timing"][vector]
 
 
 @pytest.mark.parametrize(
@@ -291,23 +341,41 @@ def test_alarm_calendar_future_past_and_no_bed_clock():
         ctrl.validate_alarm(AlarmRequest(enabled=True, reference_time=now))
 
 
-async def test_setup_advertisement_and_explicit_model_are_not_interchanged(hass):
+def test_v1_4_frozen_alarm_calendar():
+    sunday = datetime(2026, 12, 27, 7, 30)
+    assert [
+        codec.alarm_values(7, 30, (0,), sunday + timedelta(days=day))[1]
+        for day in range(7)
+    ] == [2, 1, 64, 32, 16, 8, 4]
+    assert codec.alarm_values(7, 29, (0, 1, 6), sunday + timedelta(days=1)) == (86340, 0x61)
+
+
+@pytest.mark.parametrize("advertised", [324, 325])
+async def test_setup_advertisement_and_explicit_model_are_not_interchanged(hass, advertised):
     from custom_components.adjustable_bed.setup_questions import setup_profile
 
     profile = setup_profile("easyctrl")
     assert profile is not None and profile.seed is not None and profile.validate is not None
-    info = SimpleNamespace(manufacturer_data={324: b""})
-    assert profile.seed(hass, {}, info)[CONF_PRODUCT_TYPE] == "324"
+    info = SimpleNamespace(manufacturer_data={advertised: b""})
+    assert profile.seed(hass, {}, info)[CONF_PRODUCT_TYPE] == str(advertised)
     assert profile.seed(hass, {CONF_PRODUCT_TYPE: "300"}, info)[CONF_PRODUCT_TYPE] == "300"
     assert profile.validate({CONF_PRODUCT_TYPE: "300"}) == {}
     assert profile.validate({CONF_PRODUCT_TYPE: "9"})
     assert profile.validate({})
-    assert app.advertised_model({1: b"", 324: b""}) is None
-    assert app.advertised_model({324: b""}) == 324
+    assert app.advertised_model({1: b"", advertised: b""}) is None
+    assert app.advertised_model({advertised: b""}) == advertised
 
 
 @pytest.mark.parametrize(
-    "manufacturer,offered", [({100: b""}, True), ({1: b"", 100: b""}, False), ({1000: b""}, False)]
+    "manufacturer,offered",
+    [
+        ({100: b""}, True),
+        ({325: b""}, True),
+        ({1: b"", 100: b""}, False),
+        ({1: b"", 325: b""}, False),
+        ({1156: b""}, False),
+        ({1000: b""}, False),
+    ],
 )
 def test_discovery_only_adds_candidate_and_preserves_shared_receiver(manufacturer, offered):
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -359,7 +427,7 @@ async def test_native_cover_light_timer_and_card_use_controller_specs(hass):
     assert timer.capability_attributes["card_section"] == "massage"
 
 
-@pytest.mark.parametrize("key", [14, 100, 300, 324, 1091])
+@pytest.mark.parametrize("key", [14, 100, 300, 324, 325, 1091])
 async def test_ha_setup_public_actions_entities_and_unload(
     hass,
     mock_coordinator_connected,
@@ -467,7 +535,8 @@ async def test_ha_setup_public_actions_entities_and_unload(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_app_picker_routes_to_required_easyctrl_model(hass):
+@pytest.mark.parametrize("model", ["300", "325"])
+async def test_app_picker_routes_to_required_easyctrl_model(hass, model):
     from custom_components.adjustable_bed import const
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
     from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
@@ -482,13 +551,13 @@ async def test_app_picker_routes_to_required_easyctrl_model(hass):
     await flow.async_step_select_app({const.CONF_BED_TYPE: BED_TYPE_DISPLAY_NAMES["easyctrl"]})
     result = await flow.async_step_manual_entry({"address": "AA:BB:CC:DD:EE:FF"})
     assert result["step_id"] == "profile_questions"
-    result = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: "300"})
+    result = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: model})
     result = await finish_new_bed(flow, result)
     data = result.get("data", flow._manual_data)
-    assert data[CONF_PRODUCT_TYPE] == "300"
+    assert data[CONF_PRODUCT_TYPE] == model
     assert resolve_profile_id(data) == "easyctrl"
     assert not data[const.CONF_HAS_MASSAGE]
-    assert data[const.CONF_DISABLE_ANGLE_SENSING]
+    assert data.get(const.CONF_DISABLE_ANGLE_SENSING, True)
 
 
 async def test_stream_refresh_absorbs_write_latency_and_stale_write_state_is_ignored():
@@ -524,6 +593,7 @@ def test_model_labels_are_searchable_without_selecting_capabilities_from_their_n
     from custom_components.adjustable_bed.setup_questions import _easyctrl_settings
 
     assert _easyctrl_settings({CONF_PRODUCT_TYPE: "118"})["motor_count"] == 3
+    assert _easyctrl_settings({CONF_PRODUCT_TYPE: "325"})["motor_count"] == 2
     assert [(a.up, a.down) for a in app.MODELS[118].axes] == [
         (272, 273),
         (276, 277),

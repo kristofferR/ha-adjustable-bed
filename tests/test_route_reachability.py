@@ -1867,6 +1867,43 @@ def cheerssleep_cases() -> Iterator[Case]:
         )
 
 
+def easyctrl_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "easyctrl" / "v1_4_vectors.json").read_text())
+    rows = {
+        row["action"]: bytes.fromhex(row["expected_bytes"])[1:]
+        for row in vectors["transmit"]
+        if row["inputs"]["kind"] in {"control", "query"}
+    }
+    rows.update({
+        "all up": bytes.fromhex("01100100000000"),
+        "all down": bytes.fromhex("01110100000000"),
+        "global STOP": bytes.fromhex("01010000000000"),
+        "KEEP": bytes.fromhex("01030000000000"),
+        "back up": bytes.fromhex("01010100000000"),
+        "back down": bytes.fromhex("01020100000000"),
+        "back STOP": bytes.fromhex("01000100000000"),
+        "legs up": bytes.fromhex("01050100000000"),
+        "legs down": bytes.fromhex("01060100000000"),
+        "legs STOP": bytes.fromhex("01040100000000"),
+    })
+    yield Case("easyctrl", "325", scenario("easyctrl:325"), rows, family_actions=_easyctrl_alarms)
+
+
+def _easyctrl_alarms(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    # Monday, Saturday and Sunday yield the frozen action mask 0x61.
+    alarm = AlarmRequest(
+        enabled=True, hour=7, minute=30, weekdays=(0, 5, 6),
+        wake_action="backrest", massage=True,
+        reference_time=datetime(2026, 12, 28, 7, 29, tzinfo=UTC),
+    )
+    yield "action:set_alarm", lambda: controller.configure_alarm(alarm)
+    yield "action:delete_alarm", lambda: controller.configure_alarm(replace(alarm, enabled=False))
+    yield "number:sleep_countdown=120", lambda: controller.set_sleep_minutes(120.0)
+    yield "switch:sleep_countdown=on", lambda: controller.sleep_timer(True)
+
+
 def cheers_z_series_cases() -> Iterator[Case]:
     """Each model's remote, with its own motors and either presets or massage."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -3383,6 +3420,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ergomotion_sync_cases,
     okin_coway_cases,
     adjustable_lumbar_cases,
+    easyctrl_cases,
 )
 
 
@@ -3403,7 +3441,7 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     if case.family == "cnzxa":
         # Remove only the changing sequence/checksum header, retaining option and body.
         sent = {packet[7:] for packet in sent}
-    if case.family == "relax_remote":
+    if case.family in {"easyctrl", "relax_remote"}:
         sent = {packet[1:] for packet in sent}  # The serial counts on.
     if case.family == "sleepyq":
         # An encrypted command goes out in two parts.
