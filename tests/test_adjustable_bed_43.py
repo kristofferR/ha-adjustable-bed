@@ -238,6 +238,7 @@ async def _attach_link(coordinator, manufacturer, *, write=None):
         client=client,
         is_current=lambda: coordinator.client is client and client.is_connected,
         async_start_notify=controller.start_notify,
+        persist_capability_snapshot=Mock(),
     )
     await controller.async_on_connect(session)
     client.write_gatt_char.reset_mock()
@@ -815,6 +816,16 @@ async def test_p1_split_interrupts_a_preset_only_for_explicit_stop(hass):
         await co.async_stop_command()
     assert _writes(client) == ["08020000000400000000"] + ["08020000000000000000"] * 3
     await co.async_shutdown()
+
+
+async def test_fixed_star_does_not_override_the_observed_table_for_auto(hass):
+    data = {**_data(), const.CONF_PROTOCOL_VARIANT: "adjustable_bed_star_5a"}
+    co, controller, *_ = await _connected(hass, data, b"other")
+    try:
+        assert controller.supports_massage_timer
+        assert controller.capability_snapshot() == {"star_table": False}
+    finally:
+        await co.async_shutdown()
 
 
 @pytest.mark.parametrize(("name", "old_product"), [("STAR252202", None), ("star254205", "bed")])

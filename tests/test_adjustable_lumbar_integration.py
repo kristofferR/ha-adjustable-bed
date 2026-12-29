@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import _build_paired_children, const
 from custom_components.adjustable_bed.bed_traits import (
     bed_traits,
     bed_type_has_position_feedback,
@@ -45,7 +46,10 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type, get_bed_type_options
+from custom_components.adjustable_bed.entity_sweep import built_unique_ids
 from custom_components.adjustable_bed.errors import BedCommandFailedError
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.validators import (
     get_variants_for_bed_type,
@@ -53,9 +57,11 @@ from custom_components.adjustable_bed.validators import (
 )
 from tests.conftest import make_controller_mock
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.test_adjustable_lumbar import LONG_ROWS, STAR_ROWS, make_controller, okin_services
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_malouf_app_entities import configure_entity_runtime
+from tests.test_paired_setup import _paired_entry_data
 
 
 @pytest.mark.parametrize(
@@ -299,6 +305,516 @@ async def test_connection_reads_the_manufacturer_once_and_persists_the_raw_name(
     assert star_client.read_gatt_char.await_count == 1
     assert entry.data[CONF_BLE_DEVICE_NAME] == "Star252201"
     await coordinator.async_disconnect()
+
+
+def _paired_star_entry(hass, bed_type, name, product):
+    data = _paired_entry_data()
+    data[CONF_BED_TYPE] = bed_type
+    data[const.CONF_PRODUCT_TYPE] = product
+    for side in data[const.CONF_PAIR_CHILDREN]:
+        side.update({
+            CONF_BED_TYPE: bed_type,
+            CONF_MOTOR_COUNT: 3 if bed_type == BED_TYPE_ADJUSTABLE_LUMBAR else 2,
+            CONF_BLE_DEVICE_NAME: name,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            const.CONF_PRODUCT_TYPE: product,
+            const.CONF_HAS_MASSAGE: True,
+            "capabilities": {},
+        })
+    entry = MockConfigEntry(domain=DOMAIN, data=data, unique_id=data[const.CONF_PAIR_ID], version=5)
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.mark.usefixtures("mock_coordinator_connected")
+@pytest.mark.parametrize(
+    ("bed_type", "name", "product"),
+    [
+        (const.BED_TYPE_ADJUSTABLE_BED, "Star254205", "auto"),
+        (const.BED_TYPE_ADJUSTABLE_BED, "Star252202", "massage"),
+        (BED_TYPE_ADJUSTABLE_LUMBAR, "Star254201", "auto"),
+    ],
+)
+async def test_paired_star_controls_survive_offline_reload(
+    hass, star_client, mock_async_ble_device_from_address, bed_type, name, product
+):
+    entry = _paired_star_entry(hass, bed_type, name, product)
+    mock_async_ble_device_from_address.return_value.name = name
+    left = _build_paired_children(hass, entry)[const.SIDE_LEFT]
+    with patch("asyncio.sleep", new=AsyncMock()):
+        assert await left.async_connect()
+    assert left.controller.supports_massage_timer
+    motors = [spec.key for spec in left.controller.motor_control_specs]
+    selects = [spec.key for spec in left.controller.controller_select_specs]
+    await left.async_disconnect()
+
+    # A failed read limits this connection, but does not disprove the saved table.
+    star_client.read_gatt_char.side_effect = TimeoutError
+    with patch("asyncio.sleep", new=AsyncMock()):
+        assert await left.async_connect()
+    assert not left.controller.supports_massage_timer
+    await left.async_disconnect()
+
+    restored = _build_paired_children(hass, entry)[const.SIDE_LEFT]
+    await restored.async_prime_offline_controller()
+    offline = restored.capability_controller
+    assert offline.supports_massage_timer
+    assert [spec.key for spec in offline.motor_control_specs] == motors
+    assert [spec.key for spec in offline.controller_select_specs] == selects
+    star_client.read_gatt_char.side_effect = None
+    star_client.read_gatt_char.return_value = bytearray(b"other")
+    with patch("asyncio.sleep", new=AsyncMock()):
+        assert await restored.async_connect()
+    await restored.async_disconnect()
+    changed = _build_paired_children(hass, entry)[const.SIDE_LEFT]
+    await changed.async_prime_offline_controller()
+    assert not changed.capability_controller.supports_massage_timer
+    assert not entry.data[const.CONF_PAIR_CHILDREN][1]["capabilities"]
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize("sequential", [False, True])
+async def test_manufacturer_timeout_keeps_the_paired_timer_but_blocks_both_saves(
+    hass, mock_establish_connection, mock_async_ble_device_from_address, sequential
+):
+    name = "Star254205"
+    entry = _paired_star_entry(hass, const.BED_TYPE_ADJUSTABLE_BED, name, "auto")
+    if sequential:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "pair_connection_mode": const.PAIR_CONNECTION_MODE_SEQUENTIAL},
+        )
+    right = entry.data[const.CONF_PAIR_CHILDREN][1][CONF_ADDRESS]
+    writes = []
+    mock_async_ble_device_from_address.side_effect = lambda _hass, address, **kw: SimpleNamespace(
+        address=address, name=name, details={"source": "local"},
+    )
+    timeout = False
+
+    def connect(_cls, device, *args, disconnected_callback, **kwargs):
+        response = TimeoutError() if timeout and device.address == right else b"STAR"
+        client = make_controller(name, manufacturer=response).client
+        client.address = device.address
+
+        async def disconnect():
+            client.is_connected = False
+            disconnected_callback(client)
+            return True
+
+        client.disconnect = disconnect
+        client.write_gatt_char.side_effect = lambda _char, frame, **kw: writes.append(frame)
+        for service in client.services:
+            for char in service.characteristics:
+                char.descriptors = []
+        return client
+
+    mock_establish_connection.side_effect = connect
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    timer = registry.async_get_entity_id("select", DOMAIN, f"{right}_massage_timer")
+    row = registry.async_update_entity(timer, name="Right timer")
+    device = next(
+        item.device_id
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if item.unique_id.endswith("_stop_both")
+    )
+    for missing in (True, False):
+        timeout = missing
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        current = registry.async_get(timer)
+        assert current is not None and current.id == row.id and current.name == "Right timer"
+        if missing:
+            writes.clear()
+            with pytest.raises(HomeAssistantError):
+                await hass.services.async_call(
+                    DOMAIN, "save_preset", {"device_id": device, "preset": 1, "confirmed": True},
+                    blocking=True,
+                )
+            assert not writes
+        else:
+            assert row.unique_id in built_unique_ids(hass, entry)
+
+
+@pytest.fixture
+def setup_adjustable_star_pair(
+    hass, mock_establish_connection, mock_async_ble_device_from_address, enable_custom_integrations
+):
+    async def setup(
+        *, sequential, timeouts=False, fixed_5a_sides=(), bed_type=const.BED_TYPE_ADJUSTABLE_BED,
+    ):
+        name = "Star254201" if bed_type == BED_TYPE_ADJUSTABLE_LUMBAR else "Star254205"
+        entry = _paired_star_entry(hass, bed_type, name, "auto")
+        if fixed_5a_sides:
+            children = [
+                {**child, CONF_PROTOCOL_VARIANT: "adjustable_bed_star_5a"}
+                if child[const.CONF_SIDE] in fixed_5a_sides else child
+                for child in entry.data[const.CONF_PAIR_CHILDREN]
+            ]
+            hass.config_entries.async_update_entry(
+                entry, data={**entry.data, const.CONF_PAIR_CHILDREN: children},
+            )
+        if sequential:
+            hass.config_entries.async_update_entry(
+                entry, data={**entry.data, "pair_connection_mode": const.PAIR_CONNECTION_MODE_SEQUENTIAL},
+            )
+        addresses = tuple(row[CONF_ADDRESS] for row in entry.data[const.CONF_PAIR_CHILDREN])
+        replies = dict.fromkeys(addresses, TimeoutError() if timeouts else b"STAR")
+        traffic = []
+        mock_async_ble_device_from_address.side_effect = lambda _hass, address, **kw: SimpleNamespace(
+            address=address, name=name, details={"source": "local"},
+        )
+
+        def connect(_cls, device, *args, disconnected_callback, **kwargs):
+            address = device.address
+            client = make_controller(name, manufacturer=replies[address]).client
+            client.address = address
+            traffic.append((address, "connect"))
+
+            async def disconnect():
+                client.is_connected = False
+                disconnected_callback(client)
+                return True
+
+            client.disconnect = disconnect
+            client.write_gatt_char.side_effect = lambda _char, frame, **kw: traffic.append(
+                (address, frame.hex())
+            )
+            for service in client.services:
+                for char in service.characteristics:
+                    char.descriptors = []
+            return client
+
+        mock_establish_connection.side_effect = connect
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        pair = entry_runtime(hass, entry.entry_id)
+        assert isinstance(pair, PairedBedCoordinator)
+        device_id = next(
+            entity.device_id
+            for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if entity.unique_id.endswith("_stop_both")
+        )
+        return entry, pair, addresses, replies, traffic, device_id
+
+    return setup
+
+
+@pytest.mark.parametrize("sequential", [False, True])
+async def test_save_preset_checks_cold_split_receivers_before_writing(
+    hass, setup_adjustable_star_pair, sequential,
+):
+    _, pair, (left, right), replies, traffic, device_id = await setup_adjustable_star_pair(
+        sequential=sequential
+    )
+    for child in pair.children.values():
+        if child.is_connected:
+            await child.async_disconnect(reason="idle_timeout")
+        assert child.capability_controller.supports_memory_programming
+    replies[right] = TimeoutError("manufacturer read timed out")
+    traffic.clear()
+    action = {"device_id": device_id, "preset": 1, "confirmed": True}
+    if sequential:
+        with raises_key("live_capabilities_sequential", ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "save_preset", action, blocking=True)
+        assert not traffic
+    else:
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(DOMAIN, "save_preset", action, blocking=True)
+        assert (left, "5a0b00a5") in traffic and (right, "000b") in traffic
+        assert all(frame in {"connect", "5a0b00a5", "5ab000a5", "000b", "0204"} for _, frame in traffic)
+
+    for child in pair.children.values():
+        if child.is_connected:
+            await child.async_disconnect(reason="idle_timeout")
+    replies[right] = b"STAR"
+    traffic.clear()
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN, "save_preset", {**action, **({"side": "left"} if sequential else {})}, blocking=True,
+        )
+    saves = [address for address, frame in traffic if frame == "5a010410309401a5"]
+    assert set(saves) == ({left} if sequential else {left, right})
+    if not sequential:
+        first_save = next(i for i, (_, frame) in enumerate(traffic) if frame == "5a010410309401a5")
+        assert {(left, "5ab000a5"), (right, "5ab000a5")} <= set(traffic[:first_save])
+
+
+@pytest.mark.parametrize(
+    ("fixed_5a", "action", "left_key", "right_key"),
+    [
+        (True, "save_preset", "5a010410309401a5", "5a010410309401a5"),
+        (False, "goto_preset", "5a010410301a01a5", "08020001000000000000"),
+    ],
+)
+async def test_sequential_split_keeps_stable_saves_and_table_independent_recalls(
+    hass, setup_adjustable_star_pair, fixed_5a, action, left_key, right_key,
+):
+    _, _, (left, right), replies, traffic, device_id = await setup_adjustable_star_pair(
+        sequential=True, fixed_5a_sides=(const.SIDE_LEFT, const.SIDE_RIGHT) if fixed_5a else (),
+    )
+    replies[right] = TimeoutError("manufacturer read timed out")
+    traffic.clear()
+    payload = {"device_id": device_id, "preset": 1}
+    if fixed_5a:
+        payload["confirmed"] = True
+    with virtual_clock():
+        await hass.services.async_call(DOMAIN, action, payload, blocking=True)
+    assert (left, left_key) in traffic and (right, right_key) in traffic
+
+
+@pytest.mark.parametrize("sequential", [False, True])
+async def test_split_receiver_recovers_own_buttons_while_peer_is_unresolved(
+    hass, setup_adjustable_star_pair, sequential,
+):
+    entry, pair, (left, right), replies, _, _ = await setup_adjustable_star_pair(
+        sequential=sequential, timeouts=True,
+    )
+    registry = er.async_get(hass)
+    save = "adjustable_bed_save_memory_1"
+    assert all(registry.async_get_entity_id("button", DOMAIN, f"{address}_{save}") is None
+               for address in (left, right))
+    coordinator = pair.children[const.SIDE_LEFT]
+    if coordinator.is_connected:
+        await coordinator.async_disconnect(reason="idle_timeout")
+    replies[left] = b"STAR"
+    assert await coordinator.async_connect()
+    await hass.async_block_till_done()
+    assert pair.children[const.SIDE_RIGHT].capability_controller.defer_entity_reconciliation
+    assert registry.async_get_entity_id("button", DOMAIN, f"{left}_{save}") is not None
+    assert registry.async_get_entity_id("button", DOMAIN, f"{right}_{save}") is None
+    assert not any(uid.endswith("_head_up_both") for uid in built_unique_ids(hass, entry))
+
+
+@pytest.mark.parametrize("bed_type", [const.BED_TYPE_ADJUSTABLE_BED, BED_TYPE_ADJUSTABLE_LUMBAR])
+async def test_confirmed_star_save_reconnects_after_recovery_and_idle_disconnect(
+    hass, setup_adjustable_star_pair, bed_type,
+):
+    split_app = bed_type == const.BED_TYPE_ADJUSTABLE_BED
+    entry, _, (left, right), replies, traffic, _ = await setup_adjustable_star_pair(
+        sequential=True, bed_type=bed_type,
+    )
+    registry = er.async_get(hass)
+    key = "adjustable_bed_save_memory_1" if split_app else "program_memory_1"
+    button = registry.async_get_entity_id("button", DOMAIN, f"{left}_{key}")
+    assert button is not None
+    row_id = registry.async_get(button).id
+    for address in (left, right):
+        replies[address] = TimeoutError("manufacturer read timed out during reload")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    coordinator = pair.children[const.SIDE_LEFT]
+    saved_capabilities = coordinator.entry.data["capabilities"]
+    cached_at_reload = coordinator._offline_controller
+    assert saved_capabilities[bed_type] == (
+        {"star_table": True} if split_app else {"star_5a": True, "three_motor_layout": True}
+    )
+    assert not coordinator.is_connected
+    assert not coordinator.capability_controller.supports_memory_programming
+    replies[left] = b"STAR"
+    assert await coordinator.async_connect()
+    await hass.async_block_till_done()
+    recovered = coordinator.controller
+    assert recovered is not None and recovered.supports_memory_programming
+    if split_app:
+        assert recovered.command_capability_session is not None
+    assert pair.children[const.SIDE_RIGHT].capability_controller.defer_entity_reconciliation
+    assert f"{left}_{key}" in built_unique_ids(hass, entry)
+    coordinator.pause_disconnect_timer()
+    await coordinator._async_idle_disconnect()
+    await hass.async_block_till_done()
+    assert not coordinator.is_connected
+    assert coordinator.capability_controller is recovered
+    assert recovered.command_capability_session is None
+    assert coordinator.entry.data["capabilities"] == saved_capabilities
+
+    traffic.clear()
+    action = {"entity_id": button, "confirmed": True}
+    with virtual_clock():
+        await hass.services.async_call(DOMAIN, "press_confirmed", action, blocking=True)
+    assert (left, "5a010410309401a5" if split_app else "5a0103103094a5") in traffic
+    assert (left, "connect") in traffic
+    assert all(address == left for address, _ in traffic)
+    assert cached_at_reload.supports_memory_programming
+    assert registry.async_get(button).id == row_id
+
+    # The cache can admit the request to reconnect. Only the new receiver table
+    # can authorize the save.
+    replies[left] = TimeoutError("manufacturer read timed out again")
+    traffic.clear()
+    with virtual_clock(), pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "press_confirmed", action, blocking=True)
+    assert traffic == [(left, frame) for frame in ("connect", "000b", "0204")]
+    assert registry.async_get(button).id == row_id
+
+
+@pytest.mark.parametrize("fixed_right", [False, True], ids=["both-auto", "auto-and-fixed-5a"])
+async def test_sequential_split_rebuilds_combined_head_after_auto_recovers(
+    hass, setup_adjustable_star_pair, fixed_right,
+):
+    entry, pair, (left, right), replies, traffic, _ = await setup_adjustable_star_pair(
+        sequential=True, fixed_5a_sides=(const.SIDE_RIGHT,) if fixed_right else (),
+    )
+    registry = er.async_get(hass)
+    key = f"{pair.pair_id}_head_up_both"
+    button = registry.async_get_entity_id("button", DOMAIN, key)
+    assert button is not None
+    row_id = registry.async_get(button).id
+    for address in (left, right):
+        replies[address] = TimeoutError("manufacturer read timed out during reload")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(button).id == row_id
+    assert key not in built_unique_ids(hass, entry)
+
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    left_coordinator = pair.children[const.SIDE_LEFT]
+    traffic.clear()
+    replies[left] = b"STAR"
+    assert await left_coordinator.async_connect()
+    await hass.async_block_till_done()
+    assert all(address == left for address, _ in traffic)
+    if not fixed_right:
+        assert key not in built_unique_ids(hass, entry)
+        await left_coordinator.async_disconnect(reason="idle_timeout")
+        replies[right] = b"STAR"
+        assert await pair.children[const.SIDE_RIGHT].async_connect()
+        await hass.async_block_till_done()
+    assert key in built_unique_ids(hass, entry)
+    assert hass.states.get(button).state != STATE_UNAVAILABLE
+    assert registry.async_get(button).id == row_id
+
+
+@pytest.mark.parametrize("sequential", [False, True], ids=["concurrent", "sequential"])
+async def test_lumbar_save_preflights_recovered_receivers_before_either_write(
+    hass, setup_adjustable_star_pair, sequential
+):
+    entry, _, (left, right), replies, traffic, device_id = await setup_adjustable_star_pair(
+        sequential=sequential, bed_type=BED_TYPE_ADJUSTABLE_LUMBAR
+    )
+    registry = er.async_get(hass)
+    for address in (left, right):
+        replies[address] = TimeoutError("manufacturer read timed out during reload")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    assert (
+        registry.async_get_entity_id("button", DOMAIN, f"{pair.pair_id}_program_memory_1_both")
+        is None
+    )
+
+    for child in pair.children.values():
+        if child.is_connected:
+            await child.async_disconnect(reason="idle_timeout")
+        replies[child.address] = b"STAR"
+        assert await child.async_connect()
+        controller = child.capability_controller
+        assert controller.command_capability_session is not None
+        child.pause_disconnect_timer()
+        await child._async_idle_disconnect()
+        assert not child.is_connected
+        assert child.capability_controller.supports_memory_programming
+        assert controller.command_capability_session is None
+
+    replies[right] = TimeoutError("manufacturer read timed out again")
+    traffic.clear()
+    save_both = {"device_id": device_id, "preset": 1, "confirmed": True}
+    with virtual_clock():
+        if sequential:
+            with raises_key("live_capabilities_sequential", ServiceValidationError):
+                await hass.services.async_call(DOMAIN, "save_preset", save_both, blocking=True)
+            assert not traffic
+        else:
+            with raises_key("memory_programming_not_supported", ServiceValidationError):
+                await hass.services.async_call(DOMAIN, "save_preset", save_both, blocking=True)
+            assert (left, "5a0b00a5") in traffic and (right, "000b") in traffic
+            startup = {"connect", "5a0b00a5", "5ab000a5", "000b", "0204"}
+            assert {frame for _, frame in traffic} <= startup
+
+    # Numbered recall remains valid on both Star tables.
+    traffic.clear()
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN, "goto_preset", {"device_id": device_id, "preset": 1}, blocking=True,
+        )
+    assert (left, "5a010310301aa5") in traffic and (right, "08020001000000000000") in traffic
+
+    if not sequential:
+        # Keep Left live while Right reconnects. Both links must be proven
+        # before the first slot-2 save.
+        left_child, right_child = pair.children[const.SIDE_LEFT], pair.children[const.SIDE_RIGHT]
+        assert await left_child.async_connect()
+        await right_child.async_disconnect(reason="idle_timeout")
+        replies[right] = b"STAR"
+    traffic.clear()
+    save = {**save_both, "preset": 2}
+    if sequential:
+        save["side"] = "left"
+    with virtual_clock():
+        await hass.services.async_call(DOMAIN, "save_preset", save, blocking=True)
+    slot_2 = "5a0103103095a5"
+    assert {address for address, frame in traffic if frame == slot_2} == (
+        {left} if sequential else {left, right}
+    )
+    if not sequential:
+        assert traffic.index((right, "5ab000a5")) < next(
+            index for index, (_, frame) in enumerate(traffic) if frame == slot_2
+        )
+    else:
+        assert all(address == left for address, _ in traffic)
+
+
+async def test_stop_during_lumbar_save_preflight_leaves_both_slots_untouched(
+    hass, setup_adjustable_star_pair, mock_establish_connection
+):
+    _, pair, (left, right), _, traffic, device_id = await setup_adjustable_star_pair(
+        sequential=False, bed_type=BED_TYPE_ADJUSTABLE_LUMBAR
+    )
+    for child in pair.children.values():
+        await child.async_disconnect(reason="idle_timeout")
+    reading = asyncio.Event()
+    resume = asyncio.Event()
+    connect = mock_establish_connection.side_effect
+
+    def connect_with_delayed_read(cls, device, *args, **kwargs):
+        client = connect(cls, device, *args, **kwargs)
+        if device.address == right:
+            read = client.read_gatt_char
+
+            async def wait_for_stop(*args, **kwargs):
+                reading.set()
+                await resume.wait()
+                return await read(*args, **kwargs)
+
+            client.read_gatt_char = AsyncMock(side_effect=wait_for_stop)
+        return client
+
+    mock_establish_connection.side_effect = connect_with_delayed_read
+    traffic.clear()
+    request = asyncio.create_task(
+        hass.services.async_call(
+            DOMAIN,
+            "save_preset",
+            {"device_id": device_id, "preset": 1, "confirmed": True},
+            blocking=True,
+        )
+    )
+    try:
+        await asyncio.wait_for(reading.wait(), 3)
+        await hass.services.async_call(
+            DOMAIN, "stop_all", {"device_id": device_id, "side": "left"}, blocking=True
+        )
+    finally:
+        resume.set()
+        await request
+
+    assert (left, "5a010310300fa5") in traffic and (left, "5a010310301fa5") in traffic
+    assert all(frame not in {"5a0103103094a5", "5a0103103095a5"} for _, frame in traffic)
 
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"

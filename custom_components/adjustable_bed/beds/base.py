@@ -1558,6 +1558,11 @@ class BedController(GattWriter):
         return True
 
     @property
+    def defer_entity_reconciliation(self) -> bool:
+        """Keep old registry rows while live commands use a fallback profile."""
+        return False
+
+    @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
         """(platform, key) of entities that appear only once the bed reports them.
 

@@ -5387,6 +5387,10 @@ saves, including on Legacy layouts, and resets use `adjustable_bed.press_confirm
 The disabled diagnostic voice-route buttons send the corresponding bed command
 directly from Home Assistant.
 
+When a numbered save depends on a table negotiated at connection, `save_preset`
+checks the writing links first. Target one side at a time on a sequential Bluetooth
+pair, or use concurrent connections to save on both sides in one call.
+
 #### Evidence
 
 Based on the Android app's 1.2.1 builds 33 and 43. Hardware motion, effects and
@@ -5570,6 +5574,12 @@ tables, it taps Head up before release if a recalled position may still be
 running. A named preset save holds the app's save key for six seconds.
 Home Assistant sends the numbered save key directly after confirmation so it
 does not first recall a position.
+
+The `save_preset` action verifies the `35_22_01` table on the active connection
+of every selected receiver before sending a numbered save key. Saving to both
+sides in one call requires concurrent Bluetooth connections. With sequential
+connections, select one side per call. The three-motor layout can recall
+numbered presets on either Star table.
 
 The three-motor massage controls refresh after release. Decrease, next mode,
 next timer and timer selection need a current active massage report. The timer

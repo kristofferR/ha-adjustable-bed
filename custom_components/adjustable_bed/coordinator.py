@@ -498,6 +498,7 @@ class AdjustableBedCoordinator(
         # still gets its per-side entities up-front. None until primed / for bed
         # types whose controller needs a live connection (auto-detected variants).
         self._offline_controller: BedController | None = None
+        self._offline_fallback_controller: BedController | None = None
         # Persistence is a property of the resolved controller, but _on_disconnect
         # clears the controller before the reconnect decision runs. Cache the last
         # resolved value so connection-lifecycle checks stay correct across the
@@ -1002,6 +1003,7 @@ class AdjustableBedCoordinator(
         # then miss after a later disconnect).
         if bed_type_changed:
             self._offline_controller = None
+            self._offline_fallback_controller = None
 
         entry_data = dict(self.entry.data)
         entry_data[CONF_BED_TYPE] = corrected_bed_type
@@ -1314,7 +1316,9 @@ class AdjustableBedCoordinator(
             and not controller.controller_entity_discovery_complete
         ):
             return self._offline_controller
-        return controller if controller is not None else self._offline_controller
+        # A failed observation restricts the capability view until the next
+        # proof. It does not replace the last resolved offline controller.
+        return controller or self._offline_fallback_controller or self._offline_controller
 
     async def async_prime_offline_controller(self, *, preview: bool = False) -> None:
         """Best-effort mint of a client-free controller for capability reads.
@@ -1329,7 +1333,7 @@ class AdjustableBedCoordinator(
         lists the controls the configuration declares before connecting, so it
         skips the runtime safety gate and never reads or writes app state.
         """
-        if self._offline_controller is not None or self._controller is not None:
+        if self.capability_controller is not None:
             return
         bed_type = self._bed_type
         # Octo is not statically offline-safe (it discovers capabilities post
@@ -1461,12 +1465,21 @@ class AdjustableBedCoordinator(
         refresh them. A stream without a final report can opt into caching
         the current connection while its controls are still arriving.
         """
-        if self._controller is not None and (
+        controller = self._controller
+        if controller is None:
+            return
+        policy = controller.capability_snapshot_policy
+        if policy is not None and policy.refresh_offline_on_snapshot is True:
+            if controller.defer_entity_reconciliation is True:
+                self._offline_fallback_controller = controller
+                return
+            self._offline_fallback_controller = None
+        if (
             allow_partial
             or self._offline_controller is None
-            or self._controller.controller_entity_discovery_complete
+            or controller.controller_entity_discovery_complete
         ):
-            self._offline_controller = self._controller
+            self._offline_controller = controller
 
     @property
     def controller_state(self) -> ControllerState:
@@ -1606,8 +1619,8 @@ class AdjustableBedCoordinator(
     def _persist_capability_snapshot(self) -> None:
         """Persist the live controller's capability snapshot under this bed type.
 
-        No-op when the controller declares no snapshot policy, nothing was
-        discovered, or the stored snapshot is unchanged.
+        Skip entry writes when the controller declares no snapshot policy,
+        nothing was discovered, or the stored snapshot is unchanged.
         """
         controller = self._controller
         policy = controller.capability_snapshot_policy if controller is not None else None
@@ -1616,6 +1629,8 @@ class AdjustableBedCoordinator(
         if policy.paired_side_only and not isinstance(self.entry, ChildEntryView):
             return
         snapshot = controller.capability_snapshot()
+        if policy.refresh_offline_on_snapshot is True:
+            self.cache_capability_controller()
         if not snapshot:
             return
         capabilities = dict(self.entry.data.get("capabilities") or {})
@@ -1689,6 +1704,7 @@ class AdjustableBedCoordinator(
             return
         self._begin_internal_entry_update(self._ble_bond_established)
         self._offline_controller = None
+        self._offline_fallback_controller = None
         self._async_persist_config({**self.entry.data, **updates}, keys=set(updates))
 
     def remember_sleep_number_mcr_client_id(self, identifier: int) -> None:

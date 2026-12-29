@@ -77,7 +77,7 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
     wire_store.require_full(case)
     assert not case["info"]["time_controls"]
     operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
-    app = sid.split(":")[0]
+    assert sid.partition(":")[0] == "adjustable_lumbar"
     short = table == "35_22_01"
     okin = table == "36_33_04a"
     service, tx, rx = OKIN if okin else STAR
@@ -89,25 +89,22 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
         ("read", MFR),
         ("notify", rx),
     ]
-    manufacturer = "53544152" if app == "adjustable_lumbar" and short else ""
+    manufacturer = "53544152" if short else ""
     assert device[0] == [0, 1, "value", MFR, manufacturer]
-    if app == "adjustable_lumbar":
-        expected = (
-            [(100, "5a0b00a5"), (107, "5a0103103089a5"), (400, "5ab000a5"), (414, "5ab000a5")]
-            if short
-            else [(100, "00" if okin else "000b"), (400, "0204")]
-        )
-        assert [(op.at_ms, op.payload.hex()) for op in startup[2:]] == expected
-        assert all(op.kind is okin and op.characteristic == tx for op in startup[2:])
-    else:
-        assert len(startup) == 2
+    expected = (
+        [(100, "5a0b00a5"), (107, "5a0103103089a5"), (400, "5ab000a5"), (414, "5ab000a5")]
+        if short
+        else [(100, "00" if okin else "000b"), (400, "0204")]
+    )
+    assert [(op.at_ms, op.payload.hex()) for op in startup[2:]] == expected
+    assert all(op.kind is okin and op.characteristic == tx for op in startup[2:])
     diagnostics = [row for row in published if row[2] == "diagnostic"]
     assert [row[2:] for row in diagnostics[:2]] == [
-        ["diagnostic", f"{app}_table", table],
-        ["diagnostic", f"{app}_manufacturer", bytes.fromhex(manufacturer).hex(" ")],
+        ["diagnostic", "adjustable_lumbar_table", table],
+        ["diagnostic", "adjustable_lumbar_manufacturer", bytes.fromhex(manufacturer).hex(" ")],
     ]
     reports = [row for row in device if row[2] == "notify"]
-    if app == "adjustable_lumbar" and short:
+    if short:
         assert reports[0][2:5] == ["notify", rx, "a50b00000258a3420000000000000010"]
         assert [(row[3], row[4]) for row in published[:6]] == [
             ("massage_active", True),
@@ -130,7 +127,7 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
         assert op.kind is okin and op.characteristic == tx
         writes[op.command].append((op.at_ms - commands[op.command]["at_ms"], op.payload.hex()))
 
-    _check_app_controls(sid, app, short, writes)
+    _check_app_controls(sid, short, writes)
     _check_lease_endings(sid, short, commands, writes)
     if sid != AUTO_STAR:
         assert ("no_lease" in case["info"]) is (sid == MODERN_SHORT)
@@ -171,11 +168,11 @@ def test_table_and_commands(sid: str, table: str, instant: int) -> None:
     ]
 
 
-def _check_app_controls(sid: str, app: str, short: bool, writes: dict[str, Frames]) -> None:
-    interval = 100 if app == "adjustable_lumbar" else 300
+def _check_app_controls(sid: str, short: bool, writes: dict[str, Frames]) -> None:
+    interval = 100
     stop = "5a010310300fa5" if short else "08020000000000000000"
     voice_stop = "5a010310301fa5" if short else stop
-    button = f"button:{app}_"
+    button = "button:adjustable_lumbar_"
     # The star table's interrupt follows each STOP. The others have none.
     stopped = (
         [(0, stop), (7, voice_stop), (interval, stop), (interval + 7, voice_stop)]
@@ -252,20 +249,19 @@ def _check_app_controls(sid: str, app: str, short: bool, writes: dict[str, Frame
     else:
         assert writes[button + "massage_on"] == [(0, voice_stop), (7, on), (107, on)]
         assert writes["massage_off"] == [(0, off), (7, stop), (interval + 7, stop)]
-    if app == "adjustable_lumbar":
-        voice_buttons = {
-            key.removeprefix(button) for key in writes if key.startswith(button + "voice_")
-        }
-        if short:
-            assert voice_buttons == {f"voice_{action}" for action in VOICE_P2}
-            assert writes["stop_all"][-1][1] == voice_stop
-        elif sid == MODERN_LONG:
-            assert voice_buttons == {"voice_head_massage_down", "voice_foot_massage_down"}
-            for action in voice_buttons:
-                assert writes[button + action] == [(0, stop), (7, "080200"), (107, "080200")]
-        else:
-            assert not voice_buttons
-    if app == "adjustable_lumbar" and short:
+    voice_buttons = {
+        key.removeprefix(button) for key in writes if key.startswith(button + "voice_")
+    }
+    if short:
+        assert voice_buttons == {f"voice_{action}" for action in VOICE_P2}
+        assert writes["stop_all"][-1][1] == voice_stop
+    elif sid == MODERN_LONG:
+        assert voice_buttons == {"voice_head_massage_down", "voice_foot_massage_down"}
+        for action in voice_buttons:
+            assert writes[button + action] == [(0, stop), (7, "080200"), (107, "080200")]
+    else:
+        assert not voice_buttons
+    if short:
         for action, voice in VOICE_P2.items():
             assert writes[button + "voice_" + action] == [
                 (0, voice_stop),
@@ -293,7 +289,7 @@ def _check_lease_endings(
     sid: str, short: bool, commands: wire_store.Snapshot, writes: dict[str, Frames]
 ) -> None:
     stop = "5a010310300fa5" if short else "08020000000000000000"
-    interval = 100 if sid.startswith("adjustable_lumbar") else 300
+    interval = 100
     for end, expiry in (("expire", 2000), ("stop", 1375)):
         name = "lease:" + end
         call = commands[name]["call"]

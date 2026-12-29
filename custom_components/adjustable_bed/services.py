@@ -1261,7 +1261,13 @@ async def async_save_preset(targets: list[tuple[BedTarget, str]], preset: int, *
 
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
-        links = _LiveCommandChecks(targets, "memory", check)
+        def requires_live_save(controller: BedController) -> bool:
+            return (
+                controller.command_capabilities_require_live("memory_save") is True
+                or controller.command_capabilities_require_live("memory") is True
+            )
+
+        links = _LiveCommandChecks(targets, requires_live_save, check)
         live = _LiveCheck(check, links)
         preflighted = await _preflight_each(
             targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,

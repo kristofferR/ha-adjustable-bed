@@ -98,6 +98,11 @@ EXTRA_WRITE_S: Final = 0.1  # One-repeat commands write at 0 and +100 ms.
 SAVE_HOLD_MS: Final = ADJUSTABLE_LUMBAR_SAVE_HOLD_MS
 # Integration guard, not a protocol value: bounds the manufacturer read.
 MANUFACTURER_READ_TIMEOUT_S: Final = 5.0
+_CAPABILITY_SNAPSHOT_POLICY: Final = CapabilitySnapshotPolicy(
+    deferred_reload=True,
+    reconcile_on_persistent_link=True,
+    refresh_offline_on_snapshot=True,
+)
 
 # 35_22_01 frames are Okin 5A key frames: (page, key) for ``codec/okin_5a.py``.
 _STAR_KEYS: Final[dict[str, tuple[int, int]]] = {
@@ -261,6 +266,19 @@ class _AdjustableAppController(
         self._notify_char: BleakGATTCharacteristic | None = None
 
     # ------------------------------------------------------------------ profile
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return _CAPABILITY_SNAPSHOT_POLICY
+
+    @property
+    def defer_entity_reconciliation(self) -> bool:
+        # Falling back to the long table does not disprove the previous controls.
+        return self._branch == "star" and self._manufacturer is None
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return self._branch == "star"
 
     @property
     def table(self) -> Table | None:
@@ -723,12 +741,9 @@ class AdjustableLumbarController(_AdjustableAppController):
     def _modern_5a(self) -> bool:
         return self._three_motor_layout and self._has_5a
 
-    @property
-    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
-        return CapabilitySnapshotPolicy(deferred_reload=True, reconcile_on_persistent_link=True)
-
     def capability_snapshot(self) -> dict[str, bool] | None:
-        if self._branch != "star" or self._write_client is None:
+        # The long table is a live fallback until the manufacturer replies.
+        if self._branch != "star" or self._write_client is None or self._manufacturer is None:
             return None
         return {
             "star_5a": self._table == "35_22_01",
@@ -752,6 +767,8 @@ class AdjustableLumbarController(_AdjustableAppController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._session = session
         await super().async_on_connect(session)
+        if self._session is not session or not self._link_current():
+            return
         session.persist_capability_snapshot()
         if self._table is None:
             return
@@ -946,6 +963,15 @@ class AdjustableLumbarController(_AdjustableAppController):
     @property
     def supports_memory_programming(self) -> bool:
         return self._modern_5a
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        return action == "memory_save" and self._three_motor_layout
+
+    @property
+    def command_capability_session(self) -> ControllerSession | None:
+        if self._table == "35_22_01" and self._three_motor_layout and self._link_current():
+            return self._session
+        return None
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
@@ -1238,9 +1264,6 @@ _ZONE_MASSAGE: Final = (
 _MASSAGE_HOLD: Final = (*_ZONE_MASSAGE, "massage_up", "massage_down", "wave_1", "wave_2", "wave_3")
 _MASSAGE_RELEASE: Final = (*_MASSAGE_HOLD, "massage_on", "massage_stop", "wave_step", "timer_cycle")
 _NAMED_SAVES: Final = ("save_anti_snore", "save_incline", "save_lounge", "save_zero_g")
-_SCOPE_POLICY: Final = CapabilitySnapshotPolicy(
-    deferred_reload=True, reconcile_on_persistent_link=True
-)
 
 
 class _WhiteRequestSuperseded(Exception):
@@ -1301,13 +1324,14 @@ class AdjustableBedAppController(_AdjustableAppController):
         }
 
     @property
-    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
-        return _SCOPE_POLICY
+    def defer_entity_reconciliation(self) -> bool:
+        return not self._fixed_star and super().defer_entity_reconciliation
 
     def capability_snapshot(self) -> dict[str, bool] | None:
-        if self._branch == "star" and self._write_char is not None:
-            return {"star_table": self._short}
-        return None
+        if self._branch != "star" or self._write_char is None or self._manufacturer is None:
+            return None
+        # An explicit 5A choice must not change what Auto observed.
+        return {"star_table": star_table(self._manufacturer) == "35_22_01"}
 
     async def async_discover_capabilities(self) -> None:
         await super().async_discover_capabilities()
@@ -1335,6 +1359,15 @@ class AdjustableBedAppController(_AdjustableAppController):
 
     def _session_is_current(self, session: ControllerSession | None) -> bool:
         return session is not None and self._session is session and session.is_current()
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        # Numbered presets can be recalled on either table, but saving needs 5A.
+        return action == "memory_save" and self._shared_massage and not self._fixed_star
+
+    @property
+    def command_capability_session(self) -> object | None:
+        session = self._session
+        return session if self._session_is_current(session) else None
 
     def _frame(self, action: str) -> bytes:
         profile = self.profile
@@ -2168,6 +2201,9 @@ class AdjustableBedAppController(_AdjustableAppController):
         if self._split and self._coordinator.controller_state.get(SIDE) is None:
             self._select("Left")
         await session.async_start_notify()
+        if not self._session_is_current(session):
+            return
+        session.persist_capability_snapshot()
         loop = asyncio.get_running_loop()
         began = loop.time()
         profile = self.profile
