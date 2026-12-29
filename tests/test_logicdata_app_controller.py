@@ -230,6 +230,19 @@ async def test_runtime_characteristic_write_mode(coordinator):
     )
 
 
+async def test_phone_reset_uses_shared_t2_endpoint_until_family_mismatch(coordinator):
+    bed = controller(coordinator, transport="t2")
+    endpoint = "88121427-11e2-52a2-4615-ff00dec16801"
+    reset = next(s for s in bed.controller_button_specs if s.key == "logicdata_app_reset_memory")
+    await reset.press_fn(bed)
+    bed._notification_handler(MagicMock(uuid=endpoint), bytearray.fromhex("f2f2110001"))
+    with pytest.raises(ValueError, match="different packet family"):
+        await reset.press_fn(bed)
+    coordinator.client.write_gatt_char.assert_awaited_once_with(
+        endpoint, bytes.fromhex("f1f11d0200001f7e"), response=True
+    )
+
+
 async def test_known_family_mismatch_rejects_motion_but_allows_cleanup(coordinator):
     bed = controller(coordinator)
     sender = MagicMock(uuid=profiles.TRANSPORTS["t1"].notify_uuid)

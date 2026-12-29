@@ -307,7 +307,7 @@ async def test_factory_reset_and_massage_query_are_profile_actions(coordinator, 
     assert packets(coordinator) == ["f1f11d0200001f7e"] + ["f1f1000208000a7e"] * 3
     phone = bed(coordinator, profile="phone")
     assert not phone.supports_factory_reset
-    assert phone.controller_button_specs == ()
+    assert [spec.key for spec in phone.controller_button_specs] == ["logicdata_app_reset_memory"]
     with pytest.raises(NotImplementedError):
         await phone.factory_reset()
 

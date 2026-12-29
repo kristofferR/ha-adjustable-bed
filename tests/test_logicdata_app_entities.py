@@ -6,8 +6,9 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from homeassistant.components.cover import CoverEntityFeature
-from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.const import CONF_ADDRESS, CONF_NAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import async_update_entity
 from pytest_homeassistant.common import MockConfigEntry
@@ -24,9 +25,20 @@ from custom_components.adjustable_bed.const import (
     CONF_LOGICDATA_APP_PROFILE,
     CONF_LOGICDATA_APP_TRANSPORT,
     CONF_MOTOR_COUNT,
+    CONF_PAIR_CHILDREN,
+    CONF_PAIR_ID,
+    CONF_PAIR_MEMBER_ADDRESSES,
+    CONF_PAIR_MODE,
     CONF_PREFERRED_ADAPTER,
+    CONF_SIDE,
     DOMAIN,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
+    PAIR_MODE_SEPARATE_ADDRESS,
+    SIDE_LEFT,
+    SIDE_RIGHT,
 )
+from custom_components.adjustable_bed.paired_topology import PairedSideError
+from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 SERVICE_UUID = "0000ff12-0000-1000-8000-00805f9b34fb"
@@ -117,6 +129,164 @@ def _keys(hass: HomeAssistant, entry: MockConfigEntry, domain: str) -> set[str]:
     }
 
 
+async def _enable_reset(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    button = _entity_id(hass, "button", "logicdata_app_reset_memory")
+    assert registry.async_get(button).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    registry.async_update_entity(button, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    return button
+
+
+@pytest.mark.parametrize(
+    ("family", "layout", "massage"),
+    [
+        pytest.param("p1", "standard_2", True, id="vienna"),
+        pytest.param("p1", "vienna_split", True, id="vienna-split-massage"),
+        pytest.param("p1", "standard_2", False, id="toronto"),
+        pytest.param("p2", "middle", False, id="middle-rail"),
+    ],
+)
+async def test_phone_reset_requires_confirmation_and_never_drives_a_motor(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations, family, layout, massage
+):
+    entry = _entry(hass, family=family, layout=layout, has_massage=massage)
+    button = await _enable_reset(hass, entry)
+
+    attributes = hass.states.get(button).attributes
+    assert attributes["requires_confirmation"] is True
+    assert attributes["confirmation_key"] == "logicdata_confirm_reset_memory"
+    assert "held_control" not in attributes
+    app_ble.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    app_ble.write_gatt_char.assert_not_awaited()
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True
+    )
+    app_ble.write_gatt_char.assert_awaited_once_with(
+        WRITE_UUID, bytes.fromhex("f1f11d0200001f7e"), response=True
+    )
+
+
+@pytest.mark.parametrize("sequential", [False, True], ids=["standalone", "sequential"])
+async def test_queued_reset_cannot_reconnect_after_link_loss(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations, mock_establish_connection,
+    sequential,
+):
+    entry = _entry(hass, has_massage=False)
+    data = {**entry.data, CONF_CONNECTION_MODE: "release"}
+    if sequential:
+        other = "AA:BB:CC:DD:EE:01"
+        data = {
+            CONF_BED_TYPE: BED_TYPE_LOGICDATA_APP,
+            CONF_NAME: "Pair",
+            CONF_PAIR_ID: "pair_reset",
+            CONF_PAIR_MODE: PAIR_MODE_SEPARATE_ADDRESS,
+            CONF_PAIR_CONNECTION_MODE: PAIR_CONNECTION_MODE_SEQUENTIAL,
+            CONF_PAIR_MEMBER_ADDRESSES: [ADDRESS, other],
+            CONF_PAIR_CHILDREN: [
+                {**data, CONF_SIDE: SIDE_LEFT},
+                {**data, CONF_SIDE: SIDE_RIGHT, CONF_ADDRESS: other},
+            ],
+        }
+    hass.config_entries.async_update_entry(entry, data=data)
+    button = await _enable_reset(hass, entry)
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    coordinator = runtime.children[SIDE_LEFT] if sequential else runtime
+    if not coordinator.is_connected:
+        assert await coordinator.async_connect()
+    await hass.async_block_till_done()
+    queued = asyncio.Event()
+    owner = runtime._sequential if sequential else coordinator
+    method = "_join_lane" if sequential else "_async_execute_controller_operation"
+    lock = owner.command_lock if sequential else coordinator._command_lock
+    execute = getattr(owner, method)
+
+    async def waiting(*args, **kwargs):
+        queued.set()
+        return await execute(*args, **kwargs)
+
+    mock_establish_connection.reset_mock()
+    app_ble.write_gatt_char.reset_mock()
+    data = {"entity_id": button, "confirmed": True}
+    with patch.object(owner, method, waiting):
+        async with lock:
+            press = asyncio.create_task(
+                hass.services.async_call(DOMAIN, "press_confirmed", data, blocking=True)
+            )
+            await asyncio.wait_for(queued.wait(), 2)
+            app_ble.is_connected = False
+            coordinator._on_disconnect(app_ble)
+        with pytest.raises(PairedSideError if sequential else ConnectionError):
+            await asyncio.wait_for(press, 3)
+
+    await hass.async_block_till_done()
+    assert hass.states.get(button).state == STATE_UNAVAILABLE
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", data, blocking=True
+    )
+    mock_establish_connection.assert_not_awaited()
+    app_ble.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("layout", ["standard_2", "vienna_split"])
+async def test_reconnect_during_movement_drops_old_repeats_and_release(
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations,
+    mock_establish_connection, layout,
+):
+    entry = _entry(hass, layout=layout)
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CONNECTION_MODE: "release"}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    old = coordinator.controller
+    sent = asyncio.Event()
+    resume = asyncio.Event()
+
+    async def between_pulses(seconds, cancel_event=None):
+        sent.set()
+        await resume.wait()
+        return True
+
+    old._pause = between_pulses
+    app_ble.write_gatt_char.reset_mock()
+    move = asyncio.create_task(hass.services.async_call(
+        "cover", "open_cover", {"entity_id": _entity_id(hass, "cover", "back")}, blocking=True
+    ))
+    await asyncio.wait_for(sent.wait(), 2)
+    app_ble.write_gatt_char.assert_awaited_once_with(
+        WRITE_UUID, bytes.fromhex("f1f1010101037e"), response=True
+    )
+    app_ble.is_connected = False
+    coordinator._on_disconnect(app_ble)
+    replacement = MagicMock(
+        services=app_ble.services, is_connected=True, mtu_size=23,
+        read_gatt_char=AsyncMock(return_value=bytearray()), write_gatt_char=AsyncMock(),
+        start_notify=AsyncMock(), stop_notify=AsyncMock(), disconnect=AsyncMock(),
+    )
+    mock_establish_connection.side_effect = [replacement]
+    try:
+        await hass.services.async_call(
+            "button", "press", {"entity_id": _entity_id(hass, "button", "connect")}, blocking=True
+        )
+        assert coordinator.is_connected and coordinator.client is replacement
+        assert replacement.write_gatt_char.await_count == 8
+        replacement.write_gatt_char.reset_mock()
+    finally:
+        resume.set()
+    with pytest.raises(ConnectionError):
+        await asyncio.wait_for(move, 2)
+    old._notification_handler(SimpleNamespace(uuid=NOTIFY_UUID), bytearray.fromhex("f2f250000000"))
+    assert old._clock_task is None
+    replacement.write_gatt_char.assert_not_awaited()
+
+
 async def test_p2_middle_exposes_only_its_reachable_controls(
     hass, mock_coordinator_connected, app_ble, enable_custom_integrations
 ):
@@ -173,12 +343,17 @@ async def test_p2_middle_exposes_only_its_reachable_controls(
     ]
 
 
+@pytest.mark.parametrize("layout", ["split_series", "vienna_split"])
 async def test_p1_split_right_massage_uses_its_own_state_and_serialized_action(
-    hass, mock_coordinator_connected, app_ble, enable_custom_integrations
+    hass, mock_coordinator_connected, app_ble, enable_custom_integrations, layout
 ):
-    entry = _entry(hass, layout="split_series")
+    entry = _entry(hass, layout=layout)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    if layout == "vienna_split":
+        assert _keys(hass, entry, "cover") == {"back", "legs"}
+    else:
+        assert "logicdata_app_reset_memory" not in _keys(hass, entry, "button")
     right_id = _entity_id(hass, "number", "massage_right_intensity")
     head_id = _entity_id(hass, "number", "massage_head_intensity")
     assert "massage_foot_intensity" not in _keys(hass, entry, "number")

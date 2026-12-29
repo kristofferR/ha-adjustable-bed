@@ -1155,10 +1155,13 @@ class TestSideProxy:
         async def cmd(_ctrl):
             return None
 
-        await proxy.async_execute_controller_command(cmd, cancel_running=False)
+        controller = MagicMock()
+        await proxy.async_execute_controller_command(
+            cmd, cancel_running=False, expected_controller=controller
+        )
         parent.async_execute_controller_command.assert_awaited_once_with(
             cmd, side=SIDE_LEFT, cancel_running=False, skip_disconnect=False,
-            resource=None, resources=None,
+            resource=None, resources=None, expected_controller=controller,
         )
 
     async def test_seek_and_stop_route_through_parent_with_side(self):
