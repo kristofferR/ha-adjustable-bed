@@ -1,4 +1,4 @@
-"""Receiver for SUTA Smart Home 3.20.0 (com.shuta.smart_home).
+"""Receiver for the two SUTA Smart Home app profiles.
 
 Sources: queue001 ANALYSIS, variant_inventory, commands and vectors, including
 the R128-A1/A2/A3 repair. GATT UUID assignments within name-selected services,
@@ -8,10 +8,13 @@ are synthetic. The app supplies no captured handset-to-bed round trip.
 
 from __future__ import annotations
 
+import json
 import re
 import struct
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
+from pathlib import Path
 
 from scripts.wire_calls import Description, method, press, set_value, steps
 
@@ -295,6 +298,12 @@ _FIRMNESS_PROBE = re.compile(r"button:suta_adaptive_(4|5|6|7|14)_(stiff|moderate
 _FIRMNESS_ERROR = "Wait until the bed reports its adaptive mode, then change the firmness"
 _BINARY_VERSION = bytes((26, 11, 16, 1))
 _ADAPTIVE_MODES = (4, 5, 6, 7, 14)
+_CURRENT_FIXTURE = Path(__file__).resolve().parents[2] / "tests/fixtures/suta/current_receiver.json"
+
+
+@cache
+def _current_panels() -> dict[str, dict[str, tuple[str, list[str]]]]:
+    return json.loads(_CURRENT_FIXTURE.read_text())
 
 
 def _uuid(short: str) -> str:
@@ -340,7 +349,7 @@ class HeatingSide:
 
 
 class Suta:
-    def __init__(self, product: str, tx: str, receivers: tuple[str, ...]) -> None:
+    def __init__(self, product: str, tx: str, receivers: tuple[str, ...], *, panel: str | None = None) -> None:
         self.product = product
         self.tx = tx
         self.receivers = receivers
@@ -350,6 +359,10 @@ class Suta:
         # The app's snore event has direct BLE effects shared by text layouts.
         if product not in ("IMattress", "TempController"):
             self.vocabulary.update(("both_snore", "mode_flat"))
+        self.current_commands = _current_panels()[panel] if panel else None
+        if self.current_commands is not None:
+            self.controls = set(self.current_commands)
+            self.vocabulary = {"get_alarm", "get_date", "get_sys_version"}
         self.refusal = (
             {"error": "ValueError", "detail": _SHORT_OR_DRAWER}
             if product in ("", "Drawer")
@@ -432,6 +445,15 @@ class Suta:
             return
         for key in self.vocabulary:
             if _matches_text(key, command):
+                self._apply_text(key, command, now_ms, notify)
+                return
+        for key, (stem, suffixes) in (self.current_commands or {}).items():
+            if not command.startswith(stem):
+                continue
+            suffix = command[len(stem):]
+            if suffix in (suffixes or [""]) or (
+                suffixes == ["minutes"] and re.fullmatch(r"[0-9]{3}", suffix) and 1 <= int(suffix) <= 120
+            ):
                 self._apply_text(key, command, now_ms, notify)
                 return
         raise ValueError(f"Unavailable SUTA command for {self.product}: {command}")
@@ -649,8 +671,10 @@ def build(route: Route) -> Recipe | None:
     name = route.entry_data.get("ble_device_name")
     if not isinstance(name, str):
         return None
-    product = _product(name)
-    service = _uuid("ffe0" if name.startswith(_FFE0_NAMES) else "fff0")
+    panel = route.receiver_options.get("current_panel")
+    product = panel.removeprefix("MattressController").removesuffix("Fragment") if panel else _product(name)
+    ffe0_names = (*_FFE0_NAMES, "SUTA-CHILD", "SUTA-YogaChair") if panel else _FFE0_NAMES
+    service = _uuid("ffe0" if name.startswith(ffe0_names) else "fff0")
     characteristics = route.layout.get("services", {}).get(service, ())
     properties = route.layout.get("properties", {})
     writers = tuple(
@@ -666,7 +690,7 @@ def build(route: Route) -> Recipe | None:
         if uuid not in writers and set(properties.get(uuid, ())) & {"notify", "indicate"}
     )
     fault = route.receiver_options.get("drop_during_motion") is True
-    bed = Suta(product, writers[-1], receivers)
+    bed = Suta(product, writers[-1], receivers, panel=panel)
     if bed.refusal:
         return Recipe(bed)
 
@@ -676,7 +700,7 @@ def build(route: Route) -> Recipe | None:
         "RollSofaController": ("mode_sofa_bed", "mode_sofa", "mode_sofa_bed"),
         "SofaBedController": ("mode_sofa_bed", "mode_sofa", "mode_sofa_bed"),
     }
-    if product in finite_keys:
+    if product in finite_keys and (panel is None or product in ("IMattress", "TempController")):
         probe = FiniteProbe(
             steps(*(press(f"suta_{key}") for key in finite_keys[product])), 10, 11, cancel_only=True
         )
@@ -698,6 +722,22 @@ def build(route: Route) -> Recipe | None:
         probe = None
 
     extra = {"alarm:enable": _alarm(True), "alarm:disable": _alarm(False)}
+    if panel:
+        extra["alarm:delete"] = method("action", "delete_alarm", "20635")
+        if "mass_head_lv" in bed.controls:
+            extra["massage:gear"] = steps(
+                method("action", "mass_head_dt", "20"),
+                method("action", "mass_foot_dt", "20"),
+                method("action", "mass_head_lv", "10"),
+                method("action", "mass_head_lv", "00"),
+            )
+        for key, (command, _) in (bed.current_commands or {}).items():
+            if command.startswith("AT+SETMODE") and key.startswith("set_mode_both_m"):
+                extra[f"memory:save:{key}"] = method("action", key)
+            if key in {"mode_prone", "mode_lateral", "mode_supine"}:
+                extra[f"posture:{key}"] = press(f"suta_{key}")
+        if "set_lock_off" in bed.controls and "set_lock_on" not in bed.controls:
+            extra["lock:off"] = method("action", "set_lock_off")
     if product == "Motor":
         if fault:
             # Drop 75 ms after the first write. The running controller notices
@@ -724,11 +764,13 @@ def build(route: Route) -> Recipe | None:
         "text:date": method("action", "get_date"),
         **extra,
     }
+    blocked_hold = panel is not None and not any(key.startswith("ctrl_") for key in bed.controls)
     return Recipe(
         bed,
         extra=extra,
         finite=probe,
         observe_after=dict.fromkeys(extra, ("observations",)),
-        renew=(1200, 800) if probe is None else None,
-        stop_ms=1350 if probe is None else None,
+        blocked_hold=blocked_hold,
+        renew=(1200, 800) if probe is None and not blocked_hold else None,
+        stop_ms=1350 if probe is None and not blocked_hold else None,
     )

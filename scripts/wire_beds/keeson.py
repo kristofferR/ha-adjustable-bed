@@ -39,6 +39,7 @@ from . import (
     Route,
     _cheers_remote,
     _keeson_purple_smart_base,
+    _members_mark,
     _sleep_assist_pro,
 )
 from ._keeson_coway import CowayBed
@@ -79,6 +80,7 @@ BED_TYPES = (
     "jd_jingzao",
     "junasleep",
     "keeson",
+    "members_mark",
     "kingkoil",
     "konfurt",
     "luffabenzpro3",
@@ -364,6 +366,8 @@ class Keeson:
 def build(route: Route) -> Recipe | None:
     if route.bed_type == "keeson" and route.variant in _keeson_purple_smart_base.VARIANTS:
         return _keeson_purple_smart_base.recipe(route)
+    if route.bed_type == "members_mark":
+        return _members_mark.build(route)
     if route.bed_type == "keeson" and route.variant == "cheers_remote":
         return _cheers_remote.recipe(route)
     if route.bed_type == "sleep_assist_pro" and (carrier := route.receiver_options.get("carrier")):

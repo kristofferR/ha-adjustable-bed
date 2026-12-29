@@ -133,6 +133,75 @@ def side_frame(word: int, side: Side) -> bytes:
     return frame(word, header=0xE6, side=SIDE_SELECTORS[side])
 
 
+def members_mark_key(word: int, selection: str) -> bytes:
+    """Encode a Member's Mark A, B or Both key, including the restored-value fallback."""
+    word &= 0xFFFFFFFF
+    if selection == "Both":
+        return frame(word)
+    return frame(word, header=0xE6, side={"A": 1, "B": 2}.get(selection, 0))
+
+
+# Pulse counts by degree for the Member's Mark FFE4 reports.
+MEMBERS_MARK_HEAD_PULSES: Final = (
+    0, 327, 577, 855, 1148, 1676, 2083, 2401, 2711, 3020, 3402, 3679, 4019,
+    4529, 4864, 5262, 5633, 6024, 6453, 6826, 7239, 7611, 8015, 8423, 8862, 9240,
+    9632, 10029, 10404, 10840, 11245, 11640, 11976, 12351, 12752, 13106, 13511,
+    13819, 14169, 14518, 14901, 15217, 15556, 15856, 16177, 16530, 16788, 17118,
+    17389, 17700, 18000, 18268, 18481, 18767, 19035, 19260, 19487, 19757, 19970,
+    20164, 20413,
+)
+MEMBERS_MARK_FOOT_PULSES: Final = (
+    0, 570, 784, 968, 1150, 1372, 1653, 1837, 2062, 2283, 2494, 2755, 3015,
+    3290, 3578, 3819, 4039, 4261, 4544, 4895, 5170, 5461, 5723, 6020, 6334,
+    6631, 6922, 7243, 7546, 7810, 8174, 8546, 8718,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class MembersMarkStatus:
+    timer: int | None
+    pulses: tuple[int, int] | None = None
+    flags: int = 0
+
+    @property
+    def angles(self) -> tuple[int, int] | None:
+        if self.pulses is None:
+            return None
+        return (
+            members_mark_angle(self.pulses[0], MEMBERS_MARK_HEAD_PULSES),
+            members_mark_angle(self.pulses[1], MEMBERS_MARK_FOOT_PULSES),
+        )
+
+
+def members_mark_angle(pulse: int, calibration: tuple[int, ...]) -> int:
+    """Find the closest calibration entry, choosing the lower angle on a tie."""
+    pulse = min(pulse, 0xFFFF - pulse)
+    return min(range(len(calibration)), key=lambda index: abs(calibration[index] - pulse))
+
+
+def members_mark_status(data: bytes, selection: str) -> MembersMarkStatus | None:
+    """Decode the independently gated timer and position fields in FFE4."""
+    if len(data) == 20:
+        return MembersMarkStatus(data[14])
+    if len(data) == 16:
+        if data[13] & 0x20:
+            return None
+        timer = data[14]
+    elif len(data) == 19:
+        selector = data[16] & 3
+        # The RX code matches literal Right. The A/B/Both menu never stores it.
+        if selector and bool(selector & 2) != (selection == "Right"):
+            return None
+        timer = data[15]
+    else:
+        return None
+    return MembersMarkStatus(
+        timer if not any(data[7:10]) else None,
+        (int.from_bytes(data[3:5], "little"), int.from_bytes(data[5:7], "little")),
+        data[13] & 3,
+    )
+
+
 def p2(word: int, carrier: Carrier = "p2") -> bytes:
     """Encode a big-endian ``04 02`` or ``05 02`` frame.
 

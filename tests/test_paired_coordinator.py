@@ -72,6 +72,10 @@ class SchedulerSurface:
     prepared_scopes: list[frozenset[str]]
 
     @property
+    def command_scheduler(self) -> DeviceCommandScheduler:
+        return self.scheduler
+
+    @property
     def operation_identity(self) -> int:
         return id(self.scheduler)
 

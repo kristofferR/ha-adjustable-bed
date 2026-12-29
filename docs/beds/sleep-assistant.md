@@ -16,7 +16,7 @@ Assistant ships each app's own list and asks the same question during setup.
 
 | Analyzed | App | Package ID | Profile |
 |---|---|---|---|
-| ✅ | [Softide](https://play.google.com/store/apps/details?id=com.sfd.i18n.smartbed) 1.2.4 | `com.sfd.i18n.smartbed` | [Softide](#softide) |
+| ✅ | [Softide](https://play.google.com/store/apps/details?id=com.sfd.i18n.smartbed) 1.2.4 and 1.2.6 | `com.sfd.i18n.smartbed` | [Softide](#softide) |
 | Partial | Softide (舒福德) 3.3.5 | `com.sfd.smartbedpro` | [Softide 3.3.5](#softide-335) |
 | ✅ | [ErgoSportive](https://play.google.com/store/apps/details?id=com.keeson.ergosportive) 2.5.5 | `com.keeson.ergosportive` | [ErgoSportive subset](#ergosportive-subset) |
 | ✅ | Wellness Retreat 1.0.5 | `com.keeson.wellness` | [Wellness Retreat](#wellness-retreat) |
@@ -529,16 +529,19 @@ and the physical sensor measurements remain unverified.
 
 ### Softide
 
-**App:** [Softide](https://play.google.com/store/apps/details?id=com.sfd.i18n.smartbed) 1.2.4, `com.sfd.i18n.smartbed`
+**App:** [Softide](https://play.google.com/store/apps/details?id=com.sfd.i18n.smartbed) 1.2.4 and 1.2.6, `com.sfd.i18n.smartbed`
 
 **Status:** Not yet tested
 
 #### Setup
 
 Select **Softide app**, then the model shown by your app and its ordinary or
-care remote route. An unknown model uses the app's IQ1 fallback. The ordinary
-no-selected-model route has no remote controls. The care route is a separate
-physical connection, not a Left/Right command selector.
+care remote route. S100 Pro (10) and S Teener (11) use the S300 movement layout
+and get all three fixed massage modes on both routes. If you set up either
+model as **Other model**, use **Reconfigure** to select its model and show
+those modes. Unknown models use the S100 remote. On the ordinary route, **No
+selected model** offers the primary programs without a manual remote. Set up
+the care receiver at its own Bluetooth address.
 
 Detection offers Softide as a low-confidence candidate for a case-sensitive
 `KSWF16S` substring or the shared A00A service. A stronger receiver signature
@@ -553,17 +556,19 @@ connection.
 
 | Model | Primary remote | Care remote | Controls | Primary programs |
 |---|---|---|---|---|
-| IQ1 exhibition (1) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
-| Teenagers exhibition (2) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
-| IQ3 Plus exhibition (3) | IQ3 | IQ3 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
-| IQ3Y Plus (4) | IQ3Y | IQ3Y | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
-| S Nova (5) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
-| S100 brushless (6) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
-| Teenagers brushless (7) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
-| S300 Plus brushless (8) | IQ3 | IQ3 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
-| S300Y Plus brushless (9) | IQ3Y | IQ3Y | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
-| Other model (IQ1 remote) | IQ1 | IQ1 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
-| No selected model (-1) | None | IQ1 |  | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| IQ1 exhibition (1) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
+| Teenagers exhibition (2) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
+| IQ3 Plus exhibition (3) | S300 | S300 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| IQ3Y Plus (4) | S300Y | S300Y | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| S Nova (5) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
+| S100 brushless (6) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
+| Teenagers brushless (7) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose |
+| S300 Plus brushless (8) | S300 | S300 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| S300Y Plus brushless (9) | S300Y | S300Y | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| S100 Pro (10) | S300 | S300 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose |
+| S Teener (11) | S300 | S300 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off, relaxation, lumbar_relaxation, sleep_relaxation | One button sleep, Smart relaxation program, Rest pose |
+| Other model (S100 remote) | S100 | S100 | flat, zero_g, tv, reading, massage_head, massage_foot, massage_timer, massage_off | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
+| No selected model (-1) | None | S100 |  | One button sleep, Smart relaxation program, Rest pose, After-drinking program, Reverse arrow pose, Supine bound angle pose, Locust pose, Bow pose |
 <!-- /generated -->
 
 <!-- generated:softide-transport -->
@@ -729,6 +734,10 @@ There are no direct light, heating, clock or onboard alarm controls.
 | Moon display gate | 482 s |
 | Moon packet gate | Reject elapsed intervals <= 1500 ms; every packet resets its clock |
 | Moon new-sample budget | 96 |
+| Moon and Smart relaxation start | 1500 ms after launch |
+| Moon stop completion | 1500 ms after requesting Rest pose |
+| Moon countdown | 960 s |
+| Smart relaxation countdown | 600 s |
 | Home Assistant tap policy | 3 refreshes; held controls use the gesture duration |
 <!-- /generated -->
 
@@ -741,8 +750,9 @@ bounded. A button press ends its own gesture, including cancellation and failed
 writes. STOP does not substitute for the advanced Rest pose program.
 
 The connection stays open while One button sleep or Smart relaxation needs
-live reports. Rest pose or a One button sleep ended report returns to the
-configured connection policy.
+live reports. Countdown expiry, **Stop all**, Rest pose, or a One button sleep
+ended report returns the bed to the configured connection policy. Countdown
+expiry clears the running program without sending a bed command.
 
 Each program runs its ordered stages in the shared command lane. Cancellation
 ends remaining stages and cleans up the original session. Once a pose command
@@ -773,26 +783,29 @@ subscription, avoiding the app's care filter that accepts unrelated devices.
 
 One button sleep retains Moon's independent sensor gate: more than 18 displayed
 samples after the initial display period and its Java-float zero-rate fraction
-trigger Rest pose followed by disabling updates. The program stops adding
-samples when its generated sample budget is reached. Smart relaxation keeps its
-separate occupancy and side-cache rules. Both consumers use only the selected
-connection. A replacement retires the previous consumer before its first
-preparation write. Program state appears only after the full uncancelled staged
-sequence finishes, or changes after a subsequent program-ended report. An
-automatic Rest waits for the command lane and checks that its original program
-still owns the connection. These reports are not command acknowledgements.
+trigger Rest pose and disable updates at the start of that sequence. A manual
+Rest pose sends just the staged Rest command. The program stops adding samples
+when it reaches its sample budget. Smart relaxation keeps its own occupancy and
+side-cache rules. Both consumers start 1.5 seconds after launch once the staged
+commands have completed, and only use reports from the selected connection.
+A replacement retires the previous consumer before its first preparation write.
+An automatic Rest waits for the command lane and checks that its original
+program still owns the connection. The Rest sequence can finish if the
+separate upload-disable request fails on that live connection.
 
 #### Services
 
 Use the shared `hold_control` action for movement or named-preset gestures, and
 the standard cover, button and STOP actions. Program and massage buttons use the
-same per-device command lane. A single Bluetooth address has no native split
-side addressing. Two separately configured physical addresses can use Home
-Assistant's paired routing without copying one side's model or sensor settings.
+same per-device command lane. A hold targeting several Softide receivers checks
+their Bluetooth subscriptions before sending the first movement frame. A
+single Bluetooth address has no native split side addressing. Two separately
+configured physical addresses can use Home Assistant's paired routing without
+copying one side's model or sensor settings.
 
 #### Evidence
 
-Based on Softide 1.2.4. The independent app profile uses the shared Sleep
+Based on Softide 1.2.4 and 1.2.6. The app profile uses the shared Sleep
 Assistant AA carrier with its own literal auxiliary records and JSON parser.
 Frozen vectors and native Home Assistant paths are covered in
 `tests/test_softide.py`. Hardware behavior remains unverified.

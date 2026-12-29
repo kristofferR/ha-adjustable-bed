@@ -902,6 +902,7 @@ class AppProfile:
     actions: tuple[AppAction, ...]
     alarm: AlarmTableScheduleSpec | None
     tap_preset_stop: bool = False
+    recall_limit_ms: int = RECALL_LIMIT_MS
     p2_keys: frozenset[int] | None = None
     """Keys the layout's private P2 builder accepts; any other key is sent as zero."""
     rename_units: int = 14
@@ -910,8 +911,11 @@ class AppProfile:
     clock_init_delay_ms: int | None = None
     shutdown_count: int = 0
     shutdown_delay_ms: int = 400
+    shutdown_label: str = "Dismiss wake vibration"
     subscription_required: bool = True
     """False when the keys work without notifications: a refused subscription leaves them working."""
+    subscribe_all_matches: bool = False
+    prefer_unacknowledged_writes: bool = False
     roles: AppRoles | None = None
     """None: the last match in any service, and both characteristics are required."""
     release_waits_ms: tuple[int, ...] = (0,)
@@ -931,6 +935,7 @@ APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
     "tempur_au": ("B1", "B2", "C1", "D1", "E1"),
     "lotus_slimflex": ("standard",),
     "emmas_remote": ("standard",),
+    "members_mark": ("H", "M1", "M2", "M3"),
 }
 DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "tempur_curve": "standard",
@@ -943,6 +948,7 @@ DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "tempur_au": "B2",
     "lotus_slimflex": "standard",
     "emmas_remote": "standard",
+    "members_mark": "M2",
 }
 APP_NAMES: Final[dict[str, str]] = {
     "tempur_curve": "Tempur Curve",
@@ -955,6 +961,7 @@ APP_NAMES: Final[dict[str, str]] = {
     "tempur_au": "TEMPUR AU",
     "lotus_slimflex": "Lotus Slimflex III",
     "emmas_remote": "Emmas Remote",
+    "members_mark": "Member's Mark Base Remote",
 }
 # Emmas Remote reads its timer from both channels with one parser.
 _EMMAS_ROLES: Final = AppRoles(
@@ -970,7 +977,59 @@ _EMMAS_ROLES: Final = AppRoles(
 MX_SINGLE_QUERIES_MS: Final = (500, 800)
 _MX_MASSAGE_QUERIES_MS: Final = (500, 600, 800, 900, 1200)
 
+
+_MEMBERS_MARK_COMMON: Final = (
+    AppAction("head_up", "Head up", 0x01, "held"),
+    AppAction("head_down", "Head down", 0x02, "held"),
+    AppAction("foot_up", "Foot up", 0x04, "held"),
+    AppAction("foot_down", "Foot down", 0x08, "held"),
+    AppAction("flat", "Flat", 0x08000000, "single"),
+    AppAction("zero_g", "Zero G", 0x1000, "single"),
+)
+_MEMBERS_MARK_ZONES: Final = (
+    AppAction("head_massage", "Head massage", 0x0800, "single"),
+    AppAction("foot_massage", "Foot massage", 0x0400, "single"),
+)
+_MEMBERS_MARK_TILT: Final = (
+    AppAction("tilt_up", "Head tilt up", 0x10, "held"),
+    AppAction("tilt_down", "Head tilt down", 0x20, "held"),
+)
+_MEMBERS_MARK_H_M1: Final = (
+    *_MEMBERS_MARK_COMMON,
+    *_MEMBERS_MARK_ZONES,
+    AppAction("massage_off", "Massage off", 0x0100, "single"),
+    AppAction("lumbar_massage", "Lumbar massage", 0x00400000, "single"),
+    AppAction("light", "Light", 0x00020000, "single"),
+    AppAction("position_i", "Position I", 0x8000, "held"),
+    AppAction("position_ii", "Position II", 0x2000, "held"),
+    AppAction("position_iii", "Position III", 0x4000, "held"),
+)
+
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
+    ("members_mark", "H"): (
+        *_MEMBERS_MARK_H_M1,
+        *_MEMBERS_MARK_TILT,
+        AppAction("lumbar_up", "Lumbar up", 0x40, "held"),
+        AppAction("lumbar_down", "Lumbar down", 0x80, "held"),
+        AppAction("pattern_1", "Massage pattern 1", 0x00100000, "single"),
+        AppAction("pattern_2", "Massage pattern 2", 0x00200000, "single"),
+        AppAction("pattern_3", "Massage pattern 3", 0x00080000, "single"),
+    ),
+    ("members_mark", "M1"): _MEMBERS_MARK_H_M1,
+    ("members_mark", "M2"): (
+        *_MEMBERS_MARK_COMMON,
+        *_MEMBERS_MARK_TILT,
+        *_MEMBERS_MARK_ZONES,
+        AppAction("massage_all", "Massage all", 0x0100, "single"),
+        AppAction("anti_snore", "Anti-snore", 0x8000, "single"),
+        AppAction("position_i", "Position I", 0x4000, "held"),
+        AppAction("position_ii", "Position II", 0x2000, "held"),
+    ),
+    ("members_mark", "M3"): (
+        *_MEMBERS_MARK_COMMON,
+        AppAction("massage_wave", "Massage wave", 0x0100, "single"),
+        AppAction("memory", "Memory", 0x2000, "held"),
+    ),
     ("tempur_curve", "standard"): (
         AppAction("head_up", "Head Up", 0x1, "held"),
         AppAction("head_down", "Head Down", 0x2, "held"),
@@ -1472,6 +1531,30 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
     layout = layout or DEFAULT_LAYOUTS[app]
     if layout not in APP_LAYOUTS[app]:
         raise ValueError(f"Unknown {APP_NAMES[app]} layout: {layout}")
+    if app == "members_mark":
+        return AppProfile(
+            key=app,
+            execution=STREAM_HOLD,
+            app=APP_NAMES[app],
+            layout=layout,
+            actions=_ACTIONS[app, layout],
+            alarm=AlarmTableScheduleSpec(
+                0,
+                0,
+                wake_actions=(("zero_g", 0x10), ("lounge", 0x20), ("tv", 0x30)),
+                order_by_time=True,
+                pause_after_both=False,
+            ),
+            clock_init_delay_ms=2000,
+            # A short recall keeps these keys out of unknown long-press behavior.
+            recall_limit_ms=300,
+            shutdown_count=4,
+            shutdown_delay_ms=200,
+            shutdown_label="Dismiss wake alarm",
+            subscription_required=False,
+            subscribe_all_matches=True,
+            prefer_unacknowledged_writes=True,
+        )
     alarm = (
         None
         if app in ("serta_mp_remote", "lotus_slimflex", "emmas_remote")
@@ -1509,6 +1592,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         else 0,
         shutdown_delay_ms=200 if app in ("qplus_app", "ergo_slim") else 400,
         subscription_required=app not in ("lotus_slimflex", "emmas_remote"),
+        subscribe_all_matches=app == "qplus_app",
         roles=_EMMAS_ROLES if app == "emmas_remote" else None,
         release_waits_ms=(100, 100) if app == "emmas_remote" else (0,),
     )

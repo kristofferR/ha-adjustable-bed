@@ -693,36 +693,43 @@ class GoodVibeController(RichmatStop):
             # Pacing holds the wire lock; cancellation/link ownership are checked again.
             if not await self._pace(cleanup):
                 return False
-            if self._current_link() is not link:
-                raise ConnectionError("Catalog link was replaced during pacing")
-            if cancel.is_set():
-                note_frame_skipped()
-                return False
-            if deadline is not None and monotonic() >= deadline:
-                return False
-            context = current_command_context()
-            if (
-                self.catalog.bed is not None
-                and not cleanup
-                and context is not None
-                and context.lease is not None
-                and (
-                    context.hold_deadline is not None
-                    and asyncio.get_running_loop().time() >= context.hold_deadline
-                )
-            ):
-                return False
-            if release_gesture is not None and (
-                self._gesture is not release_gesture or not release_gesture.release_is_current
-            ):
-                return False
-            response = self.kind == 3 or (
-                self.kind == 1 and "write-without-response" not in link.tx.properties
-            )
 
-            def submitted() -> None:
+            async def submit() -> bool:
+                if self._current_link() is not link:
+                    raise ConnectionError("Catalog link was replaced before submission")
+                if cancel.is_set():
+                    note_frame_skipped()
+                    return False
+                if deadline is not None and monotonic() >= deadline:
+                    return False
+                context = current_command_context()
+                if (
+                    self.catalog.bed is not None
+                    and not cleanup
+                    and context is not None
+                    and context.lease is not None
+                    and (
+                        context.hold_deadline is not None
+                        and asyncio.get_running_loop().time() >= context.hold_deadline
+                    )
+                ):
+                    return False
+                if release_gesture is not None and (
+                    self._gesture is not release_gesture or not release_gesture.release_is_current
+                ):
+                    return False
+                # Validate each Power Bob refresh in the task that submits it.
+                # A real STOP still drains on the original link.
+                if self.catalog.bed is not None and (not cleanup or release_gesture is not None):
+                    recheck_next_frame()
+                    admit_frame(release_gesture.cancel_event if release_gesture else cancel)
+                elif not cleanup:
+                    admit_frame(cancel)
                 if dispatch is not None:
                     dispatch()
+                response = self.kind == 3 or (
+                    self.kind == 1 and "write-without-response" not in link.tx.properties
+                )
                 self._coordinator.record_command_trace(
                     payload={"hex": data.hex()},
                     characteristic_uuid=link.tx.uuid,
@@ -736,36 +743,16 @@ class GoodVibeController(RichmatStop):
                 if on_submit is not None:
                     on_submit()
                 self._frame_submitted(data)
-
-            if self.catalog.bed is None:
-                submitted()
                 await link.client.write_gatt_char(link.tx, data, response=response)
                 note_frame_written(cancel)
-            else:
-                async def write_bob() -> bool:
-                    if self._current_link() is not link:
-                        raise ConnectionError("Power Bob Base link changed before writing")
-                    if cancel.is_set():
-                        note_frame_skipped()
-                        return False
-                    if release_gesture is not None and (
-                        self._gesture is not release_gesture or not release_gesture.release_is_current
-                    ):
-                        return False
-                    if not cleanup or release_gesture is not None:
-                        # Check every refresh in the task that submits it. A
-                        # real STOP still drains on the original link.
-                        recheck_next_frame()
-                        admit_frame(release_gesture.cancel_event if release_gesture else cancel)
-                    submitted()
-                    await link.client.write_gatt_char(link.tx, data, response=response)
-                    note_frame_written(cancel)
-                    return True
+                return True
 
-                write = asyncio.create_task(write_bob())
+            if self.catalog.bed is None:
+                written = await submit()
+            else:
+                write = asyncio.create_task(submit())
                 try:
-                    if not await asyncio.shield(write):
-                        return False
+                    written = await asyncio.shield(write)
                 except asyncio.CancelledError:
                     # A submitted GATT write must drain before cleanup releases
                     # the same physical link and wire lock.
@@ -777,6 +764,8 @@ class GoodVibeController(RichmatStop):
                                 raise
                     write.result()
                     raise
+            if not written:
+                return False
             self._frame_written(data)
             self._last_write = asyncio.get_running_loop().time()
         return True

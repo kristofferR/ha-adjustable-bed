@@ -60,6 +60,7 @@ QPLUS_FRAMES = json.loads(
 )
 APPS = tuple(APP_LAYOUTS)
 ALARM_APPS = tuple(app for app in APPS if app_profile(app).alarm is not None)
+MASSAGE_ALARM_APPS = tuple(app for app in ALARM_APPS if not app_profile(app).alarm.wake_actions)
 NOW = datetime(2026, 10, 27, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
 
 
@@ -222,7 +223,7 @@ async def test_rename_trace_keeps_the_typed_name_out(app):
 
 
 
-@pytest.mark.parametrize("app", ALARM_APPS)
+@pytest.mark.parametrize("app", MASSAGE_ALARM_APPS)
 def test_alarm_exact_weekday_wake_fields_and_disabled_rows(app):
     spec = app_profile(app).alarm
     value = AlarmTableSchedule(
@@ -277,7 +278,8 @@ async def test_alarm_dispatch_empty_table_is_attempted_wire(app, dispatch, heade
     ctrl, coord = await ready(app)
     await ctrl.configure_alarm_table_schedule(replace(schedule(), dispatch=dispatch))
     assert [p[2] for p in packets(coord)] == headers
-    assert [x.args[0] for x in ctrl._wait.await_args_list] == waits
+    expected = waits if ctrl.profile.alarm.pause_after_both or dispatch != "both" else waits[:-1]
+    assert [x.args[0] for x in ctrl._wait.await_args_list] == expected
     assert all(p[3:15] == bytes(12) for p in packets(coord))
 
 
@@ -285,7 +287,7 @@ def alarm(slot, enabled=True, **fields):
     return AlarmRequest(enabled=enabled, slot=slot, reference_time=fields.pop("now", NOW), **fields)
 
 
-@pytest.mark.parametrize("app", ALARM_APPS)
+@pytest.mark.parametrize("app", MASSAGE_ALARM_APPS)
 async def test_alarm_slots_keep_three_repeating_and_three_one_time(app):
     ctrl, coord = await ready(app)
     assert ctrl.alarm_capability.slots == 6
@@ -392,11 +394,11 @@ async def test_stored_slots_change_only_when_every_table_reached_the_bed():
         ctrl._wait = AsyncMock(return_value=True)
         await ctrl.configure_alarm(alarm(2, hour=12))
         assert len(packets(coord)) == 1
-        assert ctrl.persisted_app_state == stored
+        assert ctrl.persisted_app_state == {**stored, "needs_both_tables": True}
         # STOP before the write: nothing is sent and nothing is stored.
         coord.cancel_command.set()
         await ctrl.configure_alarm(alarm(1, hour=6, weekdays=(0,)))
-        assert ctrl.persisted_app_state == stored
+        assert ctrl.persisted_app_state == {**stored, "needs_both_tables": True}
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
 
@@ -437,7 +439,12 @@ async def test_slots_are_not_kept_when_cancelled_between_two_tables(during):
         _CURRENT_COMMAND_CONTEXT.reset(token)
     # The second write was attempted, but raised before its frame went out.
     assert len(packets(coord)) == (1 if during == "pause" else 2)
-    assert ctrl.persisted_app_state == stored
+    assert ctrl.persisted_app_state == {**stored, "needs_both_tables": True}
+    restored, coord = await ready()
+    restored.restore_persisted_app_state(ctrl.persisted_app_state)
+    await restored.configure_alarm(alarm(1, hour=6, weekdays=(0,)))
+    assert [frame[2] for frame in packets(coord)] == [3, 2]
+    assert "needs_both_tables" not in restored.persisted_app_state
 
 
 @pytest.mark.parametrize("state", [

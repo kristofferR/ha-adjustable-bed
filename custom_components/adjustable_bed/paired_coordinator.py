@@ -50,8 +50,10 @@ from .command_scheduler import (
     HoldLease,
     HoldWindows,
     PairedCleanupStop,
+    PairedHoldAdmission,
     command_resources,
     resources_overlap,
+    track_paired_hold_admissions,
 )
 from .command_target import (
     capture_command_targets,
@@ -151,6 +153,22 @@ class _ConcurrentReleaseStop:
     task: asyncio.Task[None]
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class ConcurrentHoldGroup:
+    """The reservations and final cleanup of one concurrent pair admission."""
+
+    members: dict[str, tuple[AdjustableBedCoordinator, PairedHoldAdmission]]
+    finished: asyncio.Future[BaseException | None]
+
+    @property
+    def committed(self) -> bool:
+        """Whether a linked command crossed its all-receiver commit barrier."""
+        return len(self.members) > 1 and all(
+            (handle := hold.handle) is not None and handle.prepared and handle.commit.is_set()
+            for _, hold in self.members.values()
+        )
+
+
 __all__ = [
     "BedChild",
     "PairedBedCoordinator",
@@ -197,6 +215,7 @@ class PairedBedCoordinator:
         # fallback is disconnecting those same children before switching modes.
         self._connection_mode_transition_lock = asyncio.Lock()
         self._concurrent_release_stops: dict[BedChild, _ConcurrentReleaseStop] = {}
+        self._concurrent_holds: list[ConcurrentHoldGroup] = []
         self._admission = PairAdmission()
         # Held-control presses live and die with this runtime: a reload starts clean.
         self.hold_windows = HoldWindows()
@@ -274,16 +293,21 @@ class PairedBedCoordinator:
             yield
 
     @contextlib.asynccontextmanager
-    async def async_own_link(self, child: BedChild) -> AsyncGenerator[None]:
+    async def async_own_link(
+        self, child: BedChild, *, admit: Callable[[], None] | None = None,
+    ) -> AsyncGenerator[None]:
         """Keep a one-link pair's lane while ``child`` opens a connection of its own.
 
         A sequential pair releases its other side first and starts no cycle until
         the caller's connection has closed. Other topologies give each side a link.
+        Optional admission runs under the sequential lane before switching links.
         """
         if self._sequential is not None and self._topology is self._sequential:
-            async with self._sequential.own_link(child):
+            async with self._sequential.own_link(child, admit=admit):
                 yield
         else:
+            if admit is not None:
+                admit()
             yield
 
     async def async_remove_child(self, side: str) -> None:
@@ -373,6 +397,59 @@ class PairedBedCoordinator:
     def cycle_is_current(self, cycle: SequentialCycle) -> bool:
         """Return whether no STOP or newer command on its sides has cancelled ``cycle``."""
         return cycle.matches(self._admission)
+
+    def sequential_hold_cycles(self, side: str) -> tuple[SequentialCycle, ...]:
+        """Return admitted hold cycles for a sequential side, including queued ones."""
+        return self._sequential.held_cycles(side) if self._sequential is not None else ()
+
+    def concurrent_hold_groups(self, side: str) -> tuple[ConcurrentHoldGroup, ...]:
+        """Snapshot each admission that includes this side, even during preparation."""
+        return tuple(group for group in self._concurrent_holds if side in group.members)
+
+    @contextlib.contextmanager
+    def _track_concurrent_holds(self, targets: list[PairTarget]) -> Generator[None]:
+        from .coordinator import AdjustableBedCoordinator
+
+        members = {
+            side: (child, PairedHoldAdmission())
+            for side, child in targets
+            if isinstance(child, AdjustableBedCoordinator) and child.command_scheduler.hold_requested
+        }
+        if not members:
+            yield
+            return
+        group = ConcurrentHoldGroup(members, asyncio.get_running_loop().create_future())
+        self._concurrent_holds.append(group)
+        error = None
+        try:
+            with track_paired_hold_admissions({
+                child.command_scheduler: hold for child, hold in members.values()
+            }):
+                yield
+        except BaseException as err:
+            error = err
+            raise
+        finally:
+            self._concurrent_holds.remove(group)
+            group.finished.set_result(error)
+
+    def cancel_sequential_hold_for_replacement(
+        self, cycle: SequentialCycle, side: str, resources: frozenset[str], *,
+        expected_generations: Mapping[str, tuple[int, ...]],
+        expected_stop_epochs: Mapping[str, int],
+    ) -> None:
+        """Check pair admission before ending one selected side's outgoing hold."""
+        if side not in PAIR_SIDES or not isinstance(
+            topology := self._topology, SequentialTwoLinkTopology,
+        ):
+            return
+        targets = topology.targets_for(side)
+        scope = topology.command_scope(resources)
+        if self._admission.admission_was_cancelled(
+            targets, scope, expected_generations, expected_stop_epochs,
+        ):
+            raise invalid("action_stopped")
+        topology.cancel_hold(cycle, targets[0], scope)
 
     def is_admitted_child(self, child: BedChild) -> bool:
         """Return whether ``child`` belongs to the command this pair admitted last."""
@@ -690,10 +767,6 @@ class PairedBedCoordinator:
                         active_child.request_command_cancel(resources=command_scope)
         entry_cancel = {s: admission.generation(s, command_scope) for s in target_sides}
 
-        if (reservation_kind is not CommandKind.INSPECTION and cancel_running
-                and any(resource == "*" or resource.startswith("motor:") for resource in command_scope)):
-            await self._async_prepare_primary_flags(targets)
-
         async def bound(child: BedChild) -> None:
             with command_target_scope(command_targets):
                 if passive_side is not None and child is self._children[passive_side]:
@@ -711,9 +784,41 @@ class PairedBedCoordinator:
                 else:
                     await op(child)
 
-        try:
-            with _bed_control_passive_side(passive_side):
-                await topology.run(
+        track_holds = (
+            self._track_concurrent_holds(targets)
+            if isinstance(topology, ConcurrentTwoLinkTopology) and reservation_kind is not CommandKind.INSPECTION
+            else contextlib.nullcontext()
+        )
+        with track_holds:
+            if (reservation_kind is not CommandKind.INSPECTION and cancel_running
+                    and any(resource == "*" or resource.startswith("motor:") for resource in command_scope)):
+                await self._async_prepare_primary_flags(targets)
+            try:
+                with _bed_control_passive_side(passive_side):
+                    await topology.run(
+                        action,
+                        targets,
+                        bound,
+                        cancel_running=cancel_running,
+                        resources=command_scope,
+                        entry_cancel=entry_cancel,
+                        expected_stop_epochs=expected_stop_epochs,
+                        reservation_kind=reservation_kind,
+                        expected_controller=expected_controller,
+                        prepare_linked=prepare_linked,
+                    )
+            except ConnectionModeChanged:
+                # Queued in concurrent mode, admitted after automatic fallback: run
+                # on the one-link path with the STOP ownership captured above.
+                if prepare_linked is not None:
+                    raise invalid("live_capabilities_sequential") from None
+                if len(targets) > 1 and linked_readiness_required(targets):
+                    raise ValueError(
+                        "This linked profile requires concurrent ready physical receivers"
+                    ) from None
+                if self._sequential is None:
+                    raise
+                await self._sequential.run(
                     action,
                     targets,
                     bound,
@@ -723,30 +828,7 @@ class PairedBedCoordinator:
                     expected_stop_epochs=expected_stop_epochs,
                     reservation_kind=reservation_kind,
                     expected_controller=expected_controller,
-                    prepare_linked=prepare_linked,
                 )
-        except ConnectionModeChanged:
-            # Queued in concurrent mode, admitted after automatic fallback: run
-            # on the one-link path with the STOP ownership captured above.
-            if prepare_linked is not None:
-                raise invalid("live_capabilities_sequential") from None
-            if len(targets) > 1 and linked_readiness_required(targets):
-                raise ValueError(
-                    "This linked profile requires concurrent ready physical receivers"
-                ) from None
-            if self._sequential is None:
-                raise
-            await self._sequential.run(
-                action,
-                targets,
-                bound,
-                cancel_running=cancel_running,
-                resources=command_scope,
-                entry_cancel=entry_cancel,
-                expected_stop_epochs=expected_stop_epochs,
-                reservation_kind=reservation_kind,
-                expected_controller=expected_controller,
-            )
 
     async def _async_prepare_primary_flags(self, targets: list[PairTarget]) -> None:
         """Resolve a peer-dependent motor/STOP policy through the owning topology."""

@@ -263,13 +263,19 @@ async def test_native_child_settings_and_shared_save_preserve_each_layout(
         }
 
 
+@pytest.mark.parametrize("app", ["qplus_app", "members_mark"])
 @pytest.mark.parametrize("selector", ["side_a", "side_b", "both"])
-async def test_options_preserve_qplus_wire_selector(
-    hass, monkeypatch, enable_custom_integrations, selector
+async def test_options_preserve_the_wire_selector(
+    hass, monkeypatch, enable_custom_integrations, app, selector
 ):
-    config = entry(hass, "qplus_app", "M3", protocol_variant=selector)
+    selection = (
+        {"protocol_variant": selector} if app == "qplus_app"
+        else {"cb24_bed_selection": {"both": 0, "side_a": 1, "side_b": 2}[selector]}
+    )
+    config = entry(hass, app, "M3", **selection)
     monkeypatch.setattr(hass.config_entries, "async_reload", AsyncMock(return_value=True))
     await save_options(hass, config, idle_disconnect_seconds=48)
+    assert all(config.data[key] == value for key, value in selection.items())
     _, _, client, device = await live(hass, monkeypatch, config)
     await async_register_services(hass)
     await call(hass, device, "hold_control", control="head_up", duration=0.1)
@@ -343,12 +349,14 @@ async def test_options_preserve_custom_serta_memories_per_physical_child(
         )
 
 
-async def pair(hass, monkeypatch, app, layout=None):
+async def pair(hass, monkeypatch, app, layout=None, **settings):
     rows = {
-        s: await live(hass, monkeypatch, entry(hass, app, layout), install=False)
+        s: await live(hass, monkeypatch, entry(hass, app, layout, **settings.get(s, {})), install=False)
         for s in ("left", "right")
     }
-    config = paired_entry(hass, app, layout or DEFAULT_LAYOUTS[app], layout or DEFAULT_LAYOUTS[app])
+    config = paired_entry(
+        hass, app, layout or DEFAULT_LAYOUTS[app], layout or DEFAULT_LAYOUTS[app], **settings,
+    )
     owner = PairedBedCoordinator(hass, config, {s: r[0] for s, r in rows.items()})
     hass.data.setdefault(DOMAIN, {})[config.entry_id] = owner
     registry = dr.async_get(hass)
@@ -368,6 +376,24 @@ async def call(hass, device, action, **fields):
     await hass.services.async_call(
         DOMAIN, action, {"device_id": [device.id], **fields}, blocking=True
     )
+
+
+async def test_members_mark_paired_seek_rejects_unassigned_side_before_moving(hass, monkeypatch):
+    _, parent, children, rows = await pair(
+        hass, monkeypatch, "members_mark",
+        left={"cb24_bed_selection": 0, "disable_angle_sensing": False},
+        right={"cb24_bed_selection": 2, "disable_angle_sensing": False},
+    )
+    assert rows["left"][1].position_number_specs
+    assert rows["right"][1].position_number_specs == ()
+    await async_register_services(hass)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, parent, "set_position", motor="back", position=10)
+    assert all(not frames(row[2]) for row in rows.values())
+
+    await call(hass, children["right"], "hold_control", control="head_up", duration=0.1)
+    assert not frames(rows["left"][2])
+    assert frames(rows["right"][2]) == [bytes.fromhex("e6fe16010000000202"), bytes.fromhex("e6fe16000000000203")]
 
 
 @pytest.mark.parametrize("shape", ["standalone", "paired", "multi_target"])

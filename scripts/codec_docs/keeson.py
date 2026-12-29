@@ -15,6 +15,7 @@ from custom_components.adjustable_bed.beds import serta_mp_remote as serta_mp_mo
 from custom_components.adjustable_bed.beds.glideaway_motion import controller as glideaway_module
 from custom_components.adjustable_bed.beds.keeson import layout_app as keeson_layout_app_module
 from custom_components.adjustable_bed.beds.keeson import okin_apps as okin_apps_module
+from custom_components.adjustable_bed.beds.keeson.members_mark import MembersMarkController
 from custom_components.adjustable_bed.beds.ore_comfort_bed import ORE_COMFORT_BED_APPS
 from custom_components.adjustable_bed.codec import keeson as keeson_codec
 from custom_components.adjustable_bed.profiles import keeson as keeson_profiles
@@ -1012,6 +1013,8 @@ _C033_ROLES = {
 def _c033_controller(
     profile: keeson_profiles.AppProfile, side: str = "both"
 ) -> keeson_layout_app_module.AppController:
+    if profile.key == "members_mark":
+        return MembersMarkController(cast(Any, None), profile, side="Both")
     return keeson_layout_app_module.AppController(cast(Any, None), profile, side=side)
 
 
@@ -1033,6 +1036,8 @@ def _c033_layouts(app: str) -> str:
 def _c033_frame(app: str) -> str:
     if app == "qplus_app":
         return "K1 `E5` (Both) or `E6` + side byte (A/B); MX: P2 6-byte"
+    if app == "members_mark":
+        return "K1 `E5` (Both) or `E6` + side byte (A/B)"
     return "K1 `E5`, little-endian"
 
 
@@ -1059,6 +1064,9 @@ def _c033_alarm(profile: keeson_profiles.AppProfile) -> str:
     if spec is None:
         return "none"
     marker = f"marker `{spec.weekday_marker:#04x}`" if spec.weekday_marker else "no marker"
+    if spec.wake_actions:
+        actions = ", ".join(f"`{action}` `{value:#04x}`" for action, value in spec.wake_actions)
+        return f"{actions}, {marker}, {spec.capacity} per table"
     return f"wake byte `{spec.wake_byte:#04x}`, {marker}, {spec.capacity} per table"
 
 
@@ -1167,6 +1175,20 @@ def render_keeson_qplus_sides() -> str:
         _table(("Selector", "Head up", "Release"), rows),
         f"MX keys the sparse builder accepts (any other key is sent as zero): {keys}.",
     )
+
+
+def render_keeson_members_mark_sides() -> str:
+    return _block(_table(
+        ("Selector", "Head up", "Release"),
+        (
+            (
+                selection,
+                _hex(keeson_codec.members_mark_key(keeson_codec.HEAD_UP, selection)),
+                _hex(keeson_codec.members_mark_key(keeson_codec.RELEASE, selection)),
+            )
+            for selection in ("Both", "A", "B")
+        ),
+    ))
 
 
 def render_keeson_serta_mp() -> str:
@@ -1325,6 +1347,7 @@ BLOCKS: list[Block] = [
         for app in keeson_profiles.APP_LAYOUTS
     ),
     (GUIDE, "keeson-qplus-sides", render_keeson_qplus_sides),
+    (GUIDE, "keeson-members-mark-sides", render_keeson_members_mark_sides),
     (GUIDE, "keeson-serta-mp", render_keeson_serta_mp),
     (GUIDE, "keeson-controllers", render_keeson_controllers),
     (GUIDE, "keeson-glideaway", render_keeson_glideaway),

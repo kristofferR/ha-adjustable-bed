@@ -8,6 +8,18 @@ def text(command: str) -> bytes:
     return (command + "\r\n").encode("utf-8")
 
 
+def alarm_command(operation: str, weekday: int, hhmm: str, loop: str) -> str:
+    """Format the weekday and time fields. Delete always sends loop 01."""
+    return f"AT+{operation}=0{weekday}{hhmm}{'01' if operation == 'DA' else loop}"
+
+
+def fan_timer(minutes: int) -> str:
+    """A fan timer is entered in minutes and sent as three ASCII digits."""
+    if not 1 <= minutes <= 120:
+        raise ValueError("Choose a fan timer from 1 to 120 minutes")
+    return f"{minutes:03d}"
+
+
 def binary(group: int, operation: int, payload: bytes) -> bytes:
     """Build the proven 53 59 / length / payload / sum8 / 54 43 format."""
     if len(payload) > 255:

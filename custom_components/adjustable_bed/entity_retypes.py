@@ -236,6 +236,11 @@ RETYPES: Final[tuple[Retype, ...]] = (
             ("adjustamattress_alarm_commit", "adjustamattress_alarm"),
         )
     ),
+    Retype(
+        "button", "richmat_mh_c4", "switch",
+        "controller_switch_wsilver_usb_music", only_on=frozenset({"wsilver_products"}),
+        disabled_by_default=True,
+    ),
     # Toggle buttons whose state the bed reports.
     Retype(
         "button",

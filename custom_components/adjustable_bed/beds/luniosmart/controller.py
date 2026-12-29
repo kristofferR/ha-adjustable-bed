@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...profiles.luniosmart import DIRECTIONS, PRESETS, PROFILE, RELEASE, LunioSmartProfile
 from ..base import BedController, ProfileExecution, require_controller
 from ..entity_specs import (
@@ -219,6 +219,7 @@ class LunioSmartController(ProfileExecution[LunioSmartProfile], RichmatStop):
                     link.tx.uuid, packet, response=response, characteristic=link.tx
                 )
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
+                    admit_frame(cancel)
                     self._frame_submitted(packet)
                     await link.client.write_gatt_char(link.tx, packet, response=response)
                     self._frame_written(packet)

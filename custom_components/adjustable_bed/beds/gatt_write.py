@@ -14,11 +14,12 @@ from bleak import BleakClient
 from bleak.exc import BleakError
 
 from ..command_scheduler import (
-    admit_frame,
     current_command_context,
+    gatt_frame_admission,
     note_frame_skipped,
     note_frame_written,
     note_write_not_counted,
+    submit_gatt_first_frame,
 )
 from ..diagnostic_payloads import format_payload
 from ..errors import BedNotConnectedError
@@ -281,6 +282,7 @@ class GattWriter(ABC):
                 deadline = timeout_at if deadline is None else min(timeout_at, deadline)
             if on_submit is not None:
                 on_submit()
+            submit_gatt_first_frame()
             write = (
                 client.write_gatt_char(
                     characteristic if characteristic is not None else char_uuid,
@@ -338,49 +340,48 @@ class GattWriter(ABC):
                         raise ConnectionError("Command belongs to a previous BLE connection")
                     if wall_clock_pacing:
                         write_started = asyncio.get_running_loop().time()
-                    if track_command_write:
-                        admit_frame(effective_cancel)
-                    if before_write is not None:
-                        try:
-                            before_write()
-                        except BedNotConnectedError as err:
-                            if failure is not None:
-                                raise failure from err
-                            raise
-                    outbound = command_factory() if command_factory is not None else command
-                    if command_factory is not None or skip_if_busy:
-                        self._record_command_trace(
-                            char_uuid,
-                            outbound,
-                            response=response,
-                            repeat_count=1,
-                            repeat_delay_ms=repeat_delay_ms,
-                            command_origin=command_origin,
-                            characteristic=characteristic,
-                        )
-                    try:
-                        if settle_write:
-                            await settled(
-                                send(client, outbound), eager_start=True,
-                                on_cancel=on_settled_write_cancel,
-                            )
-                        else:
-                            await send(client, outbound)
-                    except asyncio.CancelledError:
-                        # Cancelled mid-write: the repeats after it are unsent.
-                        if i < repeat_count - 1:
-                            note_frame_skipped()
-                        raise
-                    except OSError as err:
-                        # Backend I/O failures can use OSError instead of BleakError.
-                        # Keep the release attempts on the same live client.
-                        if not releasing or isinstance(err, TimeoutError):
-                            raise
-                        if client is not self.client or not client.is_connected:
-                            if failure is None:
+                    with gatt_frame_admission(effective_cancel, counted=track_command_write):
+                        if before_write is not None:
+                            try:
+                                before_write()
+                            except BedNotConnectedError as err:
+                                if failure is not None:
+                                    raise failure from err
                                 raise
-                            raise failure from err
-                        failure = failure or err
+                        outbound = command_factory() if command_factory is not None else command
+                        if command_factory is not None or skip_if_busy:
+                            self._record_command_trace(
+                                char_uuid,
+                                outbound,
+                                response=response,
+                                repeat_count=1,
+                                repeat_delay_ms=repeat_delay_ms,
+                                command_origin=command_origin,
+                                characteristic=characteristic,
+                            )
+                        try:
+                            if settle_write:
+                                await settled(
+                                    send(client, outbound), eager_start=True,
+                                    on_cancel=on_settled_write_cancel,
+                                )
+                            else:
+                                await send(client, outbound)
+                        except asyncio.CancelledError:
+                            # Cancelled mid-write: the repeats after it are unsent.
+                            if i < repeat_count - 1:
+                                note_frame_skipped()
+                            raise
+                        except OSError as err:
+                            # Backend I/O failures can use OSError instead of BleakError.
+                            # Keep the release attempts on the same live client.
+                            if not releasing or isinstance(err, TimeoutError):
+                                raise
+                            if client is not self.client or not client.is_connected:
+                                if failure is None:
+                                    raise
+                                raise failure from err
+                            failure = failure or err
             except (BleakError, TimeoutError) as err:
                 if isinstance(err, TimeoutError):
                     _LOGGER.debug("Write timed out for %s to %s", logged_command, char_uuid)

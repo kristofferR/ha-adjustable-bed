@@ -36,7 +36,7 @@ from collections.abc import (
     Mapping,
 )
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -59,6 +59,7 @@ from .command_scheduler import (
     current_command_context,
     more_commands_follow,
     note_frame_skipped,
+    resources_overlap,
 )
 from .const import (
     BED_TYPE_LINAK,
@@ -256,6 +257,9 @@ class SequentialCycle:
     task: asyncio.Task[object] | None
     generations: tuple[tuple[str, tuple[int, ...]], ...]
     resources: frozenset[str]
+    finished: asyncio.Future[BaseException | None]
+    held_sides: set[str] = field(default_factory=set, compare=False, repr=False)
+    replaced: asyncio.Event = field(default_factory=asyncio.Event, compare=False, repr=False)
 
     def matches(self, admission: PairAdmission) -> bool:
         return all(
@@ -1590,12 +1594,53 @@ class SequentialTwoLinkTopology(PairTopology):
         # Orders connection switching; one command cycle owns the link lane.
         self.command_lock = asyncio.Lock()
         self._cycle: SequentialCycle | None = None
+        self._cycles: list[SequentialCycle] = []
         self._active_side: SequentialActiveSide | None = None
 
     @property
     def cycle(self) -> SequentialCycle | None:
         """Return the command cycle that owns the link lane, if one runs."""
         return self._cycle
+
+    def held_cycles(self, side: str) -> tuple[SequentialCycle, ...]:
+        """Snapshot holds on a side before they can connect or start writing."""
+        return tuple(cycle for cycle in self._cycles if side in cycle.held_sides and not cycle.finished.done())
+
+    def cancel_hold(self, cycle: SequentialCycle, target: PairTarget, scope: frozenset[str]) -> None:
+        """End one captured cycle without preempting a newer movement."""
+        from .coordinator import AdjustableBedCoordinator
+
+        if cycle.finished.done() or not resources_overlap(cycle.resources, scope):
+            return
+        side = self._active_side
+        if self._cycle is cycle and side is not None and side.stop is not None:
+            return
+        cycle.replaced.set()
+        if self._cycle is not cycle:
+            # The cycle never owned the link, and the lane guard will skip it.
+            cycle.finished.set_result(None)
+            return
+        child = target[1]
+        if isinstance(child, AdjustableBedCoordinator) and side is not None and side.target == target:
+            scheduler = child.command_scheduler
+            for handle in scheduler.held_commands():
+                if handle.context.hold_lane_cancel is cycle.replaced:
+                    scheduler.replace_hold(handle)
+
+    @contextlib.contextmanager
+    def _track_cycle(self, cycle: SequentialCycle) -> Generator[None]:
+        self._cycles.append(cycle)
+        error: BaseException | None = None
+        try:
+            yield
+        except BaseException as err:
+            error = err
+            raise
+        finally:
+            if not cycle.finished.done():
+                # The result covers movement cleanup and release of the link.
+                cycle.finished.set_result(error)
+            self._cycles.remove(cycle)
 
     def check_admission(self, targets: Collection[PairTarget], *, persistent_link_error: str | None = None) -> None:
         if persistent_link_error is not None:
@@ -1631,42 +1676,53 @@ class SequentialTwoLinkTopology(PairTopology):
     ) -> None:
         if prepare_linked is not None:
             raise invalid("live_capabilities_sequential")
+        from .coordinator import AdjustableBedCoordinator
+
         del cancel_running
         admission = self._admission
+        cycle = SequentialCycle(
+            asyncio.current_task(), tuple(entry_cancel.items()), resources,
+            asyncio.get_running_loop().create_future(),
+            {
+                side for side, child in targets
+                if isinstance(child, AdjustableBedCoordinator) and child.command_scheduler.hold_requested
+            },
+        )
+        for _, child in targets:
+            if (
+                isinstance(child, AdjustableBedCoordinator)
+                and (hold := child.command_scheduler.paired_hold_admission) is not None
+            ):
+                hold.sequential_cycle = cycle
+                if hold.replaced:
+                    cycle.replaced.set()
         async with contextlib.AsyncExitStack() as lane:
+            lane.enter_context(self._track_cycle(cycle))
             await self._join_lane(lane)
             # A STOP (or newer command) bumped one of OUR target sides while we
             # waited — drop this now-stale movement instead of starting it right
             # after the safety stop.
-            if any(
+            if cycle.replaced.is_set() or any(
                 admission.was_cancelled(s, resources, entry_cancel) for s, _ in targets
             ) or not admission.stop_epochs_match(targets, expected_stop_epochs):
                 return
 
             admission.active_children = {child for _, child in targets}
             admission.active_group_targets = list(targets)
-            self._cycle = SequentialCycle(
-                asyncio.current_task(), tuple(entry_cancel.items()), resources
-            )
+            self._cycle = cycle
             try:
-                try:
-                    await self._run_cycle(
-                        action, targets, op, entry_cancel, resources, expected_controller
-                    )
-                except asyncio.CancelledError:
-                    # The parent command was cancelled (service cancellation or
-                    # config-entry unload) while a side may still be moving.
-                    # Cancelling the child TASKS is not the same as a STOP write,
-                    # so explicitly STOP the still-connected side(s) before
-                    # propagating — otherwise a motor can be left running.
-                    # Session-bound controllers already settled their own
-                    # release before disconnect. Other sides may need a fallback.
-                    await self._pair._stop_children([
-                        (side, child) for side, child in targets
-                        if (controller := child.capability_controller) is None
-                        or not controller.paired_abort_requires_registered_stop
-                    ])
-                    raise
+                await self._run_cycle(
+                    action, targets, op, entry_cancel, resources, expected_controller, cycle
+                )
+            except asyncio.CancelledError:
+                # Cancelling the child tasks does not send a STOP. Controllers
+                # with session-bound releases already settled their own cleanup.
+                await self._pair._stop_children([
+                    (side, child) for side, child in targets
+                    if (controller := child.capability_controller) is None
+                    or not controller.paired_abort_requires_registered_stop
+                ])
+                raise
             finally:
                 self._cycle = None
                 admission.active_children = set()
@@ -1680,6 +1736,7 @@ class SequentialTwoLinkTopology(PairTopology):
         entry_cancel: Mapping[str, tuple[int, ...]],
         resources: frozenset[str],
         expected_controller: BedController | None,
+        cycle: SequentialCycle,
     ) -> None:
         """Run each side in turn holding only ONE BLE link at a time: connect the
         side, run its op, then disconnect it before moving to the next.
@@ -1692,13 +1749,15 @@ class SequentialTwoLinkTopology(PairTopology):
         and abort the rest of the cycle — otherwise a STOP during side A would still
         let side B connect and move.
         """
+        from .coordinator import AdjustableBedCoordinator
+
         errors: dict[str, BaseException] = {}
 
         def cycle_cancelled() -> bool:
             # A STOP / newer command for ANY targeted side supersedes the whole
             # cycle — checking only the side about to run would let a later side
             # connect after an earlier side of a both-cycle was already cancelled.
-            return any(
+            return cycle.replaced.is_set() or any(
                 self._admission.was_cancelled(s, resources, entry_cancel) for s, _ in targets
             )
 
@@ -1726,6 +1785,8 @@ class SequentialTwoLinkTopology(PairTopology):
             # Connect button) before opening this link, so we never hold two.
             if expected_controller is None and not await self._release_other_sides(child):
                 errors[side] = failed("side_not_released", side="other")
+                break
+            if cycle_cancelled():
                 break
 
             try:
@@ -1756,8 +1817,13 @@ class SequentialTwoLinkTopology(PairTopology):
             active_side = SequentialActiveSide((side, child))
             self._active_side = active_side
             op_error: BaseException | None = None
+            track_hold = (
+                child.command_scheduler.track_hold_start(partial(cycle.held_sides.add, side), cycle.replaced)
+                if isinstance(child, AdjustableBedCoordinator)
+                else contextlib.nullcontext()
+            )
             try:
-                with more_commands_follow(side != last_side):
+                with more_commands_follow(side != last_side), track_hold:
                     await op(child)
             except Exception as err:
                 op_error = err
@@ -1800,10 +1866,14 @@ class SequentialTwoLinkTopology(PairTopology):
             await lane.enter_async_context(self.command_lock)
 
     @contextlib.asynccontextmanager
-    async def own_link(self, child: BedChild) -> AsyncGenerator[None]:
+    async def own_link(
+        self, child: BedChild, *, admit: Callable[[], None] | None = None,
+    ) -> AsyncGenerator[None]:
         """Hold the one link lane for ``child``'s own connection, other sides released."""
         async with contextlib.AsyncExitStack() as lane:
             await self._join_lane(lane)
+            if admit is not None:
+                admit()
             if not await self._release_other_sides(child):
                 raise failed("side_not_released", side="other")
             yield

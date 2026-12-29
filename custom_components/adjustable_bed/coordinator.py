@@ -2126,6 +2126,11 @@ class AdjustableBedCoordinator(
         if self._bed_type == BED_TYPE_DANDY_HOME and "configuration" in resources:
             # A stop on any DANDY HOME motor interrupts a receiver-wide alarm exchange.
             return command_resources("*")
+        if bed_traits(self._bed_type, self._protocol_variant).shared_motor_resource:
+            return command_resources(*(
+                "motor:*" if resource.startswith("motor:") else resource
+                for resource in resources
+            ))
         if self._bed_type == BED_TYPE_SLEEP_NUMBER and any(
             item == "*"
             or item.startswith("motor:")

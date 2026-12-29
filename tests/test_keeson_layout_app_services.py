@@ -37,6 +37,7 @@ def target(spec):
     )
     # The controller's own request-to-table mapping, on a mock bed.
     ctrl._alarms = {}
+    ctrl._alarm_state.needs_both_tables = False
     ctrl._coordinator = MagicMock()
     for name in ("_alarm_slots", "_alarm_schedule", "validate_alarm", "configure_alarm"):
         setattr(ctrl, name, getattr(AppController, name).__get__(ctrl))
@@ -170,7 +171,7 @@ def test_findable_app_and_side_owned_options(app, layouts):
     assert {
         "motor_count",
         "has_massage",
-        *(("disable_angle_sensing",) if app != "qplus_app" else ()),
+        *(("disable_angle_sensing",) if app not in ("qplus_app", "members_mark") else ()),
         "protocol_variant",
         "motor_pulse_delay_ms",
     } <= hidden_generic_fields(app, None)
@@ -181,8 +182,10 @@ def test_findable_app_and_side_owned_options(app, layouts):
         data = {"bed_type": app, "product_type": layout}
         assert profile.validate(data) == {}
         settled = profile.settled(data)
-        assert settled["motor_count"] == 2
-        if app == "qplus_app":
+        assert settled["motor_count"] == (
+            {"H": 4, "M2": 3}.get(layout, 2) if app == "members_mark" else 2
+        )
+        if app in ("qplus_app", "members_mark"):
             # Only the MX remote reports no position, so only it is saved unread.
             expected = True if layout == "MX" else None
         else:

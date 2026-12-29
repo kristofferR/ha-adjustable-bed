@@ -5465,6 +5465,12 @@
  "button:suta_king_koil_clock": {
   "card_section": "hidden"
  },
+ "button:suta_panel_stop": {
+  "card_section": "utility"
+ },
+ "button:suta_panel_stop_massage": {
+  "card_section": "utility"
+ },
  "button:suta_release": {
   "card_section": "hidden"
  },
@@ -8432,6 +8438,18 @@
  "number:suta_2_setpoint": {
   "card_section": "utility"
  },
+ "number:suta_fan_back_level": {
+  "card_section": "utility"
+ },
+ "number:suta_fan_back_timer": {
+  "card_section": "utility"
+ },
+ "number:suta_fan_waist_level": {
+  "card_section": "utility"
+ },
+ "number:suta_fan_waist_timer": {
+  "card_section": "utility"
+ },
  "number:suta_king_koil_foot_step": {
   "card_section": "massage"
  },
@@ -9577,6 +9595,9 @@
   "card_section": "utility"
  },
  "select:stareep_snore_sensitivity": {
+  "card_section": "utility"
+ },
+ "select:suta_fan_direction": {
   "card_section": "utility"
  },
  "select:suta_intretech_controlled_side": {
@@ -13808,6 +13829,9 @@
  },
  "switch:vivasleep_sync_enabled": {
   "card_section": "utility"
+ },
+ "switch:wsilver_usb_music": {
+  "card_section": "audio"
  },
  "switch:zleep_back_massage": {
   "card_section": "massage"
