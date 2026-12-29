@@ -5473,8 +5473,9 @@ its saved setup. It has two memory positions and is absent from the iPhone
 app's fresh setup picker. Use **Reconfigure** to switch to or from Bed 2 so
 you can check the receiver and review the control changes before applying.
 For a combined bed with two Bluetooth receivers, Reconfigure asks for each
-receiver's layout and shows both choices in the review. You can still switch
-between Bed 0 and Bed 1 from **Configure** for an individual receiver.
+receiver's layout before checking either receiver. The review and **Switch
+back** menu show both layouts. You can still switch between Bed 0 and Bed 1
+from **Configure** for an individual receiver.
 
 The Bluetooth local-name prefixes below can suggest the app when the
 advertisement includes service UUIDs. The layout always comes from your choice.

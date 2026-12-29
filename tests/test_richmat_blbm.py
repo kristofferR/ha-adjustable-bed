@@ -681,6 +681,11 @@ async def test_reconfigure_applies_the_restored_layout_after_live_check(
         const.CONF_PROTOCOL_VARIANT: profile.APP,
         const.CONF_PRODUCT_TYPE: old_layout,
     })
+    shadow = "bed_0" if old_layout == "bed_1" else "bed_1"
+    connection_options = {const.CONF_IDLE_DISCONNECT_SECONDS: 75}
+    hass.config_entries.async_update_entry(
+        entry, options={**connection_options, const.CONF_PRODUCT_TYPE: shadow},
+    )
     original = dict(entry.data)
     manager = hass.config_entries.flow
     mock_bleak_client.address = ADDRESS
@@ -718,8 +723,24 @@ async def test_reconfigure_applies_the_restored_layout_after_live_check(
         establish.assert_awaited_once()
         mock_bleak_client.write_gatt_char.assert_not_awaited()
         result = await manager.async_configure(result["flow_id"], {"action": "apply"})
-    assert result["reason"] == "migration_applied"
-    assert entry.data[const.CONF_PRODUCT_TYPE] == "bed_2"
+        assert result["reason"] == "migration_applied"
+        assert result["description_placeholders"]["selection"] == labels["selection"]
+        assert entry.data[const.CONF_PRODUCT_TYPE] == "bed_2"
+        assert entry.options == connection_options
+
+        result = await reconfigure(hass, entry)
+        assert result["step_id"] == "reconfigure"
+        assert result["description_placeholders"]["previous"] == labels["current"]
+        mock_bleak_client.is_connected = True
+        result = await manager.async_configure(result["flow_id"], {"next_step_id": "reconfigure_switch_back"})
+        result = await finish_check(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        assert result["description_placeholders"]["selection"] == labels["current"]
+        result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        assert entry.data[const.CONF_PRODUCT_TYPE] == old_layout
+        assert entry.options == connection_options
+        assert establish.await_count == 2
     assert entry.data[const.CONF_PROFILE_ID] == original[const.CONF_PROFILE_ID]
 
 
@@ -763,11 +784,21 @@ async def test_configure_changes_involving_restored_layout_require_reconfigure(
         assert side_setup(entry.data, const.SIDE_LEFT, entry.options) == side_setup(original, const.SIDE_LEFT)
 
 
-@pytest.mark.parametrize(("left_layout", "right_layout"), [("bed_2", "bed_1"), ("bed_0", "bed_2")])
+@pytest.mark.parametrize(("left_layout", "right_layout", "left_error"), [
+    ("bed_2", "bed_1", None), ("bed_0", "bed_2", None), ("bed_0", "bed_1", None),
+    ("bed_2", "bed_1", "wrong_peer"), ("bed_2", "bed_1", "no_writer"),
+])
 async def test_pair_reconfigure_reviews_each_blbm_layout_independently(
-    hass, enable_custom_integrations, mock_async_ble_device_from_address, left_layout, right_layout,
+    hass, enable_custom_integrations, mock_async_ble_device_from_address, left_layout, right_layout, left_error,
 ):
-    route = {const.CONF_PROTOCOL_VARIANT: profile.APP}
+    route = {
+        const.CONF_PROTOCOL_VARIANT: profile.APP,
+        const.CONF_HAS_MASSAGE: False,
+        const.CONF_DISABLE_ANGLE_SENSING: True,
+        const.CONF_MOTOR_PULSE_DELAY_MS: 100,
+        const.CONF_MOTOR_PULSE_COUNT: 3,
+        const.CONF_CONNECTION_MODE: "idle",
+    }
     entry = combined_bed(
         hass, CLASSIC,
         left={**route, const.CONF_PRODUCT_TYPE: "bed_0"},
@@ -783,6 +814,13 @@ async def test_pair_reconfigure_reviews_each_blbm_layout_independently(
         )
         for address in (LEFT, RIGHT)
     }
+    if left_error == "wrong_peer":
+        clients[LEFT].address = RIGHT
+    if left_error == "no_writer":
+        layout = _layout("bed_2")
+        first = next(iter(layout["services"]))
+        layout["services"][first] = [layout["services"][first][-1]]
+        clients[LEFT].services = FakeServices(layout)
     for client in clients.values():
         client.disconnect.side_effect = lambda client=client: setattr(client, "is_connected", False)
     mock_async_ble_device_from_address.side_effect = lambda _hass, address, **_kwargs: BLEDevice(address, "Bed", {})
@@ -819,10 +857,25 @@ async def test_pair_reconfigure_reviews_each_blbm_layout_independently(
             headings.append((f"{side}, {address}", result["description_placeholders"]["profile"]))
             assert suggested(result, const.CONF_PRODUCT_TYPE) == default
             result = await manager.async_configure(result["flow_id"], {const.CONF_PRODUCT_TYPE: chosen})
-            result = await finish_check(hass, result)
             assert entry.data == original
-        assert result["step_id"] == "migration_confirm"
+            if side == "Left":
+                establish.assert_not_awaited()
         assert all(receiver in heading for receiver, heading in headings)
+        if (left_layout, right_layout) == ("bed_0", "bed_1"):
+            assert result["reason"] == "migration_unchanged"
+            establish.assert_not_awaited()
+            return
+        result = await finish_check(hass, result)
+        if left_error is not None:
+            assert result["step_id"] == "migration_check_failed"
+            assert [call.args[1].address for call in establish.await_args_list] == [LEFT]
+            assert entry.data == original
+            assert clients[LEFT].write_gatt_char.await_count == 0
+            manager.async_abort(result["flow_id"])
+            return
+        result = await finish_check(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        assert entry.data == original
         preview = result["description_placeholders"]
         for side, saved, chosen in (("Left", "bed_0", left_layout), ("Right", "bed_1", right_layout)):
             assert f"{side} ({profile.NAME} · {profile.LAYOUTS[saved].label})" in preview["current"]
@@ -836,6 +889,11 @@ async def test_pair_reconfigure_reviews_each_blbm_layout_independently(
     assert result["reason"] == "migration_applied"
     for side, chosen in ((const.SIDE_LEFT, left_layout), (const.SIDE_RIGHT, right_layout)):
         assert side_setup(entry.data, side, entry.options)[const.CONF_PRODUCT_TYPE] == chosen
+    result = await reconfigure(hass, entry)
+    assert result["step_id"] == "reconfigure"
+    assert result["description_placeholders"]["current"] == preview["selection"]
+    assert result["description_placeholders"]["previous"] == preview["current"]
+    manager.async_abort(result["flow_id"])
 
 
 @pytest.mark.parametrize("change", ["later_writer", "moved_table", "removed_writers", "proxy_later_writer"])
