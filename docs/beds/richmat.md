@@ -4173,10 +4173,14 @@ accessory, repeat-alarm and self-test data.
 
 The light acknowledgement can expose a light strip where the model
 supports one. RGB, warm/cool and groove strip layouts use their respective
-controls. Light therapy adds preset colors and, where available, a timer
+controls. Enter the strip timer in minutes. The Groove controller sends
+the total as two bytes and reads hours and minutes separately from the
+reply. For example, a five-hour timer sends `01 2C` and reports `05 00`.
+Light therapy adds preset colors and, where available, a timer
 and white, pink or brown bed sound. D1RN, E2RN and ENRN offer the USB music
 switch. Some models also offer a Speaker media player and Bluetooth music
-control. Play and Pause use the bed's latest playback report. The anti-snore
+control. Play and Pause need a playback report from the current connection.
+Reconnecting clears the previous playback and input indicators. The anti-snore
 controls appear after an eligible model responds to its anti-snore status query.
 
 #### Services
