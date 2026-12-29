@@ -566,6 +566,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | SIMMONS+ app: SIMMONS HK | `simmons_plus` `simmons_hk` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleep AZ app | `sleep_az` | 1 | 300 ms |
+| Sleep Spa Technology (S5000 / S9000) | `sleep_spa` | 3 | 100 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
 | Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
 | Smart Bed and Smart Bed LEA apps | `smart_bed_lea` | 1 | 200 ms |

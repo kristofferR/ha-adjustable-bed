@@ -3460,6 +3460,15 @@
       "sleep_smarter",
       "sleep_smarter:write"
     ],
+    "sleep_spa": [
+      "sleep_spa:255:s5000:1:bitmap",
+      "sleep_spa:255:s9000:1:star",
+      "sleep_spa:256:s5000:1:star",
+      "sleep_spa:256:s9000:1:bitmap",
+      "sleep_spa:257:s5000:1:star",
+      "sleep_spa:257:s9000:2:bitmap",
+      "sleep_spa:257:s9000:3:star"
+    ],
     "sleepstar": [
       "sleepstar"
     ],

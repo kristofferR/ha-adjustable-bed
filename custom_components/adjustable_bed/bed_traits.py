@@ -227,6 +227,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX25,
@@ -1306,6 +1307,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         position_feedback=True, percentage_positions=True, persistent_connection=True
     ),
     BED_TYPE_SLEEPSTAR: _PERCENT_FEEDBACK_SCOPED,
+    BED_TYPE_SLEEP_SPA: replace(
+        _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True,
+        single_address_native_both=False, session_bound_stop=True,
+    ),
     BED_TYPE_SLEEPTRACKER: _NO_ANGLES,
     # Only the BOX25 control boxes report head, foot and lumbar; the controller
     # narrows the others.

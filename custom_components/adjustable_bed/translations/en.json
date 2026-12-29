@@ -1588,7 +1588,8 @@
       "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
-      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
     }
   },
   "options": {
@@ -2889,7 +2890,8 @@
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
-      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -6988,6 +6990,87 @@
       },
       "stagehands_refresh_status": {
         "name": "Refresh status"
+      },
+      "sleep_spa_cycle": {
+        "name": "Cycle light color"
+      },
+      "sleep_spa_back_up": {
+        "name": "Head up"
+      },
+      "sleep_spa_back_down": {
+        "name": "Head down"
+      },
+      "sleep_spa_legs_up": {
+        "name": "Foot up"
+      },
+      "sleep_spa_legs_down": {
+        "name": "Foot down"
+      },
+      "sleep_spa_lumbar_up": {
+        "name": "Lumbar up"
+      },
+      "sleep_spa_lumbar_down": {
+        "name": "Lumbar down"
+      },
+      "sleep_spa_pillow_up": {
+        "name": "Neck up"
+      },
+      "sleep_spa_pillow_down": {
+        "name": "Neck down"
+      },
+      "sleep_spa_refresh_light": {
+        "name": "Refresh light"
+      },
+      "sleep_spa_reading": {
+        "name": "Reading"
+      },
+      "sleep_spa_refresh_alarm": {
+        "name": "Refresh alarms"
+      },
+      "sleep_spa_save_zero_g": {
+        "name": "Save zero gravity position"
+      },
+      "sleep_spa_save_reading": {
+        "name": "Save reading position"
+      },
+      "sleep_spa_save_tv": {
+        "name": "Save TV position"
+      },
+      "sleep_spa_save_reset": {
+        "name": "Reset saved positions"
+      },
+      "sleep_spa_refresh_massage": {
+        "name": "Refresh massage"
+      },
+      "sleep_spa_refresh_sonic": {
+        "name": "Refresh sonic massage and speaker"
+      },
+      "sleep_spa_refresh_speaker": {
+        "name": "Refresh speaker"
+      },
+      "sleep_spa_usb": {
+        "name": "Play USB audio"
+      },
+      "sleep_spa_bluetooth": {
+        "name": "Use Bluetooth audio"
+      },
+      "sleep_spa_reset_eq": {
+        "name": "Reset equalizer"
+      },
+      "sleep_spa_play": {
+        "name": "Play or pause audio"
+      },
+      "sleep_spa_previous": {
+        "name": "Previous track"
+      },
+      "sleep_spa_next": {
+        "name": "Next track"
+      },
+      "sleep_spa_volume_up": {
+        "name": "Increase speaker volume"
+      },
+      "sleep_spa_volume_down": {
+        "name": "Decrease speaker volume"
       }
     },
     "cover": {
@@ -7764,6 +7847,18 @@
       },
       "storage_lift": {
         "name": "Storage lift"
+      },
+      "sleep_spa_back": {
+        "name": "Head"
+      },
+      "sleep_spa_legs": {
+        "name": "Foot"
+      },
+      "sleep_spa_lumbar": {
+        "name": "Lumbar"
+      },
+      "sleep_spa_pillow": {
+        "name": "Neck"
       }
     },
     "sensor": {
@@ -11586,6 +11681,15 @@
       },
       "stagehands_registered_users": {
         "name": "Registered users"
+      },
+      "sleep_spa_model": {
+        "name": "Receiver model"
+      },
+      "sleep_spa_input": {
+        "name": "Speaker input"
+      },
+      "sleep_spa_usb_track": {
+        "name": "USB track"
       }
     },
     "light": {
@@ -12639,6 +12743,9 @@
       },
       "stagehands_head_light": {
         "name": "Head light"
+      },
+      "sleep_spa_massage": {
+        "name": "Massage"
       }
     },
     "binary_sensor": {
@@ -13385,6 +13492,28 @@
       },
       "stagehands_emergency_stop": {
         "name": "Emergency stop"
+      },
+      "sleep_spa_alarm_1": {
+        "name": "First alarm",
+        "state_attributes": {
+          "sleep_spa_alarm_time_1": {
+            "name": "Alarm time"
+          }
+        }
+      },
+      "sleep_spa_alarm_2": {
+        "name": "Second alarm",
+        "state_attributes": {
+          "sleep_spa_alarm_time_2": {
+            "name": "Alarm time"
+          }
+        }
+      },
+      "sleep_spa_moving": {
+        "name": "Bed moving"
+      },
+      "sleep_spa_light_on": {
+        "name": "Under-bed light"
       }
     },
     "number": {
@@ -14893,6 +15022,60 @@
       },
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
+      },
+      "sleep_spa_head": {
+        "name": "Head massage intensity"
+      },
+      "sleep_spa_foot": {
+        "name": "Foot massage intensity"
+      },
+      "sleep_spa_noise_volume": {
+        "name": "White noise volume"
+      },
+      "sleep_spa_cutoff": {
+        "name": "Speaker cutoff frequency"
+      },
+      "sleep_spa_eq_band_1": {
+        "name": "Equalizer band 1"
+      },
+      "sleep_spa_eq_band_2": {
+        "name": "Equalizer band 2"
+      },
+      "sleep_spa_eq_band_3": {
+        "name": "Equalizer band 3"
+      },
+      "sleep_spa_eq_band_4": {
+        "name": "Equalizer band 4"
+      },
+      "sleep_spa_eq_band_5": {
+        "name": "Equalizer band 5"
+      },
+      "sleep_spa_eq_band_6": {
+        "name": "Equalizer band 6"
+      },
+      "sleep_spa_eq_band_7": {
+        "name": "Equalizer band 7"
+      },
+      "sleep_spa_eq_band_8": {
+        "name": "Equalizer band 8"
+      },
+      "sleep_spa_eq_band_9": {
+        "name": "Bass gain"
+      },
+      "sleep_spa_eq_band_10": {
+        "name": "Treble gain"
+      },
+      "sleep_spa_back_position": {
+        "name": "Head position"
+      },
+      "sleep_spa_legs_position": {
+        "name": "Foot position"
+      },
+      "sleep_spa_lumbar_position": {
+        "name": "Lumbar position"
+      },
+      "sleep_spa_pillow_position": {
+        "name": "Neck position"
       }
     },
     "select": {
@@ -17658,6 +17841,74 @@
           "white": "White",
           "warm": "Warm",
           "custom": "Custom"
+        }
+      },
+      "sleep_spa_light_mode": {
+        "name": "Light mode",
+        "state": {
+          "palette": "Palette",
+          "custom": "Custom"
+        }
+      },
+      "sleep_spa_light_color": {
+        "name": "Light color",
+        "state": {
+          "off": "Off",
+          "white": "White",
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple"
+        }
+      },
+      "sleep_spa_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "0": "Mode 0",
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3",
+          "4": "Mode 4",
+          "5": "Mode 5",
+          "6": "Mode 6"
+        }
+      },
+      "sleep_spa_frequency": {
+        "name": "Sonic massage frequency",
+        "state": {
+          "0": "Off",
+          "30": "30 Hz",
+          "40": "40 Hz",
+          "50": "50 Hz"
+        }
+      },
+      "sleep_spa_sonic_type": {
+        "name": "Massage type",
+        "state": {
+          "normal": "Normal",
+          "sonic": "Sonic"
+        }
+      },
+      "sleep_spa_noise": {
+        "name": "Noise sound",
+        "state": {
+          "off": "Off",
+          "pink": "Pink",
+          "white": "White",
+          "brown": "Brown"
+        }
+      },
+      "sleep_spa_eq_preset": {
+        "name": "Equalizer preset",
+        "state": {
+          "pop": "Pop",
+          "classical": "Classical",
+          "rock": "Rock",
+          "jazz": "Jazz",
+          "relax": "Relax",
+          "game": "Game"
         }
       }
     },
@@ -27929,6 +28180,18 @@
     },
     "stagehands_invalid_user_name": {
       "message": "User name must be non-empty and at most 32 UTF-8 bytes."
+    },
+    "sleep_spa_gatt_roles": {
+      "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."
+    },
+    "sleep_spa_saved_receiver": {
+      "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+    },
+    "sleep_spa_receiver_mismatch": {
+      "message": "The Bluetooth receiver reports a different Sleep Spa model. Enter the Bluetooth name shown for this receiver."
+    },
+    "sleep_spa_audio_input_unknown": {
+      "message": "The bed did not report its current audio input. Try again when the bed is reachable."
     }
   },
   "issues": {

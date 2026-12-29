@@ -1178,6 +1178,7 @@ BED_TYPE_SLEEPYS_BOX24: Final = "sleepys_box24"  # Sleepy's Elite BOX24 protocol
 BED_TYPE_SLEEPYS_BOX25: Final = "sleepys_box25"  # Sleepy's Elite BOX25 Star (NUS multi-subsystem)
 BED_TYPE_SLEEPYS_ELITE_APP: Final = "sleepys_elite_app"
 BED_TYPE_SLEEPSTAR: Final = "sleepstar"  # SleepSpa S9000AI / SLEEPSTAR transparent StarCode
+BED_TYPE_SLEEP_SPA: Final = "sleep_spa"
 BED_TYPE_STAR_ELEVATE: Final = "star_elevate"  # ELEVATE two-actuator StarCode accessory
 STAR_ELEVATE_VARIANT_M1X12: Final = "adjustable_comfort_m1x12"
 BED_TYPE_SVANE: Final = "svane"  # Svane LinonPI multi-service protocol
@@ -1665,6 +1666,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEPYS_ELITE_APP,
     # SleepSpa S9000AI / SLEEPSTAR
     BED_TYPE_SLEEPSTAR,
+    BED_TYPE_SLEEP_SPA,
     # Separate ELEVATE two-actuator accessory
     BED_TYPE_STAR_ELEVATE,
     # Svane
@@ -3854,6 +3856,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.
     BED_TYPE_SLEEPSTAR: (10, 100),
+    BED_TYPE_SLEEP_SPA: (3, 100),
     # Richmat: 150ms delay → 7 repeats = 1.05s total
     # Source: com.richmat.sleepfunction ANALYSIS.md
     BED_TYPE_RICHMAT: (7, 150),
