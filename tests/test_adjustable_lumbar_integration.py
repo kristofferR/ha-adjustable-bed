@@ -377,6 +377,28 @@ async def press(hass, key, *, confirm=False):
     )
 
 
+@pytest.mark.parametrize("rejected", ("5A 0B 00 A5", "5A B0 00 A5"))
+async def test_stop_still_reaches_a_reconnected_bed_that_rejects_a_startup_query(
+    hass, setup_lumbar, star_client, rejected
+):
+    entry, coordinator = await setup_lumbar(
+        "STAR254201123", b"STAR", connection_mode=CONNECTION_MODE_RELEASE
+    )
+
+    async def reject_query(_char, payload, **_kwargs):
+        if payload == bytes.fromhex(rejected):
+            raise OSError("Query unavailable")
+
+    try:
+        await coordinator.async_disconnect()
+        star_client.write_gatt_char.reset_mock()
+        star_client.write_gatt_char.side_effect = reject_query
+        await press(hass, "stop")
+        assert frames(star_client) == ["5A 0B 00 A5", "5A B0 00 A5"] + [STOP_5A, VOICE_STOP_5A] * 2
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize("stop_service", ("stop_button", "stop_cover"))
 @pytest.mark.parametrize(
     ("name", "manufacturer", "variant", "voice", "startup", "stop", "response"),

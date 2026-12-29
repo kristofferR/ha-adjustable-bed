@@ -754,7 +754,8 @@ class AdjustableLumbarController(_AdjustableAppController):
             await asyncio.sleep(max(0, started + offset - loop.time()))
             try:
                 await self._write_session_frame(frame)
-            except BleakError, TimeoutError:
+            except BleakError, OSError:
+                # A rejected status query must not prevent STOP on a live link.
                 self._require_link()
 
     def _link_current(self) -> bool:
