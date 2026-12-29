@@ -83,6 +83,7 @@ from .const import (
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_LINAK,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_MAJESTICHOME,
     BED_TYPE_MLILY,
@@ -162,6 +163,7 @@ from .const import (
     KAIDI_VARIANT_SEAT_1_2,
     KAIDI_VARIANT_SEAT_2,
     LIMOSS_REMOTE_CONFIG_KEYS,
+    LINAK_VARIANT_BED_CONTROL_6_2,
     OFFLINE_CAPABILITY_SAFE_KEESON_VARIANTS,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -1027,6 +1029,13 @@ def truemotion_pair_supported(left: Mapping[str, Any], right: Mapping[str, Any])
     )
 
 
+def is_bed_control_6_2(data: Mapping[str, Any]) -> bool:
+    return (
+        data.get(CONF_BED_TYPE) == BED_TYPE_LINAK
+        and data.get(CONF_PROTOCOL_VARIANT) == LINAK_VARIANT_BED_CONTROL_6_2
+    )
+
+
 def build_pair_entry_data(
     left_data: Mapping[str, Any],
     right_data: Mapping[str, Any],
@@ -1061,6 +1070,8 @@ def build_pair_entry_data(
     pair's setup re-homes that entry's registry rows in place instead of letting
     the platforms recreate them (preserving per-side history/customizations).
     """
+    if is_bed_control_6_2(left_data) != is_bed_control_6_2(right_data):
+        raise invalid("linak_bed_control_pair")
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")

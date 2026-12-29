@@ -1927,6 +1927,9 @@ LINAK_TIMER_CHAR_UUID: Final = "99fa0051-338a-1024-8a49-009c0215f78a"
 LINAK_DEVICE_NAME_UUID: Final = "00002a00-0000-1000-8000-00805f9b34fb"
 
 LINAK_VARIANT_BED_CONTROL: Final = "bed_control"
+LINAK_VARIANT_BED_CONTROL_6_2: Final = "bed_control_6_2"
+CONF_LINAK_SUPPORT_ENTRY: Final = "linak_support_entry"
+CONF_LINAK_LA10: Final = "linak_la10"
 LINAK_VARIANT_AA_CONTROL_MY_BED: Final = "aa_control_my_bed"
 LINAK_VARIANT_ILOOM: Final = "iloom"
 LINAK_VARIANT_CARPE_DIEM: Final = "carpe_diem"
@@ -2706,7 +2709,8 @@ REMACRO_VARIANTS: Final = {
 }
 LINAK_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
-    LINAK_VARIANT_BED_CONTROL: "Bed Control or Bed Connect app",
+    LINAK_VARIANT_BED_CONTROL: "Bed Control (older) or Bed Connect app",
+    LINAK_VARIANT_BED_CONTROL_6_2: "Bed Control 6.2 app",
     LINAK_VARIANT_AA_CONTROL_MY_BED: "AA Control My Bed app",
     LINAK_VARIANT_CARPE_DIEM: "Carpe Diem Beds app",
     LINAK_VARIANT_ILOOM: "iloom bed control app",

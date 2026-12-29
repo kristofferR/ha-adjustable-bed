@@ -1603,6 +1603,11 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
         )
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
         return replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True)
+    if resolved == BED_TYPE_LINAK and protocol_variant == "bed_control_6_2":
+        return replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_scoped_state=True,
+            session_bound_stop=True, cancellation_only_stop=True, single_address_native_both=False,
+        )
     if resolved == "richmat_classic_apps" and protocol_variant == "lp2":
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":

@@ -270,6 +270,7 @@ from .const import (
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_LINAK_LA10,
     CONF_M_FIRM_900_RECEIVER,
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
@@ -836,6 +837,11 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
         "Tempur Relax Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
         variant_owned=True, ordered_pair=True,
         primary_features=frozenset({"favorites", "massage", "alarm", "automatic_drive", "reset"}),
+    ),
+    ("linak", "bed_control_6_2"): SideProfile(
+        "Bed Control 6.2", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_LINAK_LA10}),
+        variant_owned=True, ordered_pair=True,
+        primary_features=frozenset({"favorites", "alarm", "home"}),
     ),
     **{
         (BED_TYPE_RICHMAT_CLASSIC_APPS, app): SideProfile(profile.name, variant_owned=True)

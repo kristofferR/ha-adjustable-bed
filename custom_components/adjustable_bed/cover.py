@@ -30,6 +30,7 @@ from .entity_runtime import EntityRuntime
 from .entity_sweep import PlatformEntities, records_entities
 from .errors import rejected
 from .paired_coordinator import entity_runtimes
+from .pairing import is_bed_control_6_2
 from .position_estimate import track_motor_command, track_stream_member
 from .runtime_data import entry_runtime
 
@@ -209,12 +210,16 @@ async def async_setup_entry(
     """Set up Adjustable Bed cover entities."""
     coordinator = entry_runtime(hass, entry.entry_id)
     for runtime in entity_runtimes(coordinator):
-        async_setup_dynamic_entities(
+        discover = async_setup_dynamic_entities(
             entry,
             runtime,
             async_add_entities,
             lambda runtime=runtime: _cover_entities_for(hass, runtime),
         )
+        if is_bed_control_6_2(runtime.entry.data):
+            from .beds.linak.support import watch_support_capabilities
+
+            watch_support_capabilities(hass, entry, runtime, discover)
 
 
 def _cover_entities_for(

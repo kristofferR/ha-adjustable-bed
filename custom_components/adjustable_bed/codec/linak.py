@@ -7,6 +7,7 @@ import re
 import struct
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Final
 
 
@@ -314,6 +315,46 @@ def manufacturer_product(data: bytes | None) -> dict[str, object]:
 
 
 _NATIVE_DIAGNOSTIC_CODES: Final = frozenset((*range(1, 20), *range(23, 97), *range(100, 111)))
+
+
+class BedControlProduct(StrEnum):
+    GENERIC = "generic"
+    LA10 = "LA10"
+    FILTERED = "filtered"
+
+
+def bed_control_manufacturer_product(
+    data: bytes | None, *, allow_unpaired_la10: bool = False,
+) -> BedControlProduct:
+    """Classify Bed Control 6.2 manufacturer TLVs after the two-byte prefix."""
+    if not data or data[:2] == b"\xff\xff":
+        return BedControlProduct.GENERIC
+    if len(data) < 2:
+        raise ArtifactParseError("short manufacturer prefix")
+    product = flags = 0
+    offset = 2
+    while offset < len(data):
+        length = int.from_bytes(data[offset:offset + 1], signed=True)
+        end = offset + length + 1
+        if length < 2 or end > len(data):
+            raise ArtifactParseError("invalid manufacturer field length")
+        tag = int.from_bytes(data[offset + 1:offset + 3], "little")
+        value = data[offset + 3:end]
+        if tag == 0x9000:
+            if len(value) != 3:
+                raise ArtifactParseError("invalid manufacturer product")
+            flags = value[0]
+            product = int.from_bytes(value[1:], "little") if flags >> 4 == 2 else 0
+        elif tag == 0x9010:
+            if len(value) != 1:
+                raise ArtifactParseError("invalid manufacturer flags")
+            flags = value[0]
+        offset = end
+    if product in {4, 0x104, 0x204}:
+        return BedControlProduct.LA10 if allow_unpaired_la10 or flags & 8 else BedControlProduct.FILTERED
+    if product in {1, 0x101, 0x201, 0x602}:
+        return BedControlProduct.FILTERED
+    return BedControlProduct.GENERIC
 
 
 def parse_ar_diagnostic(data: bytes) -> bool | None:
