@@ -13281,6 +13281,9 @@
       "customatic_demo_problem": {
         "name": "Bed problem"
       },
+      "richmat_blbm_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "maxprime_alarm_enabled": {
         "name": "Alarm enabled"
       },
@@ -27781,6 +27784,9 @@
     "svenson_settings": {
       "message": "Choose an available lamp or aroma setting and provide all its values."
     },
+    "richmat_blbm_gatt": {
+      "message": "The first application service on this device needs a Bluetooth channel that supports acknowledged writes. Check the selected device and app."
+    },
     "richmat_early_gatt": {
       "message": "This bed does not offer the Bluetooth channel the selected older Richmat app uses. Check the device, or choose another app."
     },
@@ -29656,6 +29662,7 @@
         "baileys": "Bailey's Bed Control app (older)",
         "appinnova": "INNOVA app (Richmat)",
         "lp": "LP Adjustable Base app (2.0)",
+        "blbm": "智能床遥控器 (Richmat) app",
         "w_silver": "W.Silver Products app (1.1)",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",

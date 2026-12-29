@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Final
 
 from ...catalog_json import Node, load
-from ...profiles import axisdrive, dreamlab, richmat_page_apps, svenson, tss_remote
+from ...profiles import axisdrive, dreamlab, richmat_blbm, richmat_page_apps, svenson, tss_remote
 from ...profiles.richmat_early import APPS as EARLY_APPS
 from ...profiles.richmat_page_apps import APPS as PAGE_APPS
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
@@ -29,6 +29,7 @@ LEGACY_KEY_PREFIX: Final = "cluster018_"
 LEGACY_APP_STATE_KEY_PREFIX: Final = "cluster018:"
 
 APP_NAMES = {
+    richmat_blbm.APP: richmat_blbm.NAME,
     "baseremote": "Base Remote",
     "maxprime": "Maxprime",
     svenson.APP: svenson.NAME,

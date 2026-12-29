@@ -550,6 +550,7 @@ from .profiles import (
     pmt,
     purple_powerbase,
     relax_remote,
+    richmat_blbm,
     richmat_early,
     richmat_page_apps,
     sealy_smart_life,
@@ -6127,6 +6128,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         title=_classic_title,
         seed=_svenson_seed,
+    ),
+    f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{richmat_blbm.APP}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: richmat_blbm.TICK_MS,
+        },
+        questions=(Question(
+            CONF_PRODUCT_TYPE, {key: layout.label for key, layout in richmat_blbm.LAYOUTS.items()},
+        ),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in richmat_blbm.LAYOUTS
+            else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+        ),
+        title=_classic_title,
     ),
     # The early apps read the layout from the Bluetooth name, or ask for it.
     **{

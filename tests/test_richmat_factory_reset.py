@@ -10,14 +10,14 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.entity_specs import ControllerButtonSpec
-from custom_components.adjustable_bed.beds.richmat_classic.profiles import APP_NAMES, load_catalog
+from custom_components.adjustable_bed.beds.richmat_classic.models import MODEL_CHOICES
+from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.button import (
     ControllerActionButton,
     _combined_controller_buttons_for,
 )
 from custom_components.adjustable_bed.const import DOMAIN, SIDE_BOTH
 from custom_components.adjustable_bed.controller_factory import create_controller
-from custom_components.adjustable_bed.profiles.richmat_early import APPS as EARLY_APPS
 from custom_components.adjustable_bed.services import _require_held_control, async_register_services
 from tests.test_paired_coordinator import _pair
 from tests.test_richmat_classic import controller, packets
@@ -25,8 +25,7 @@ from tests.test_richmat_classic import instant as instant
 from tests.test_richmat_nisco_supreme import make
 from tests.test_richmat_page_apps import make as page_app
 
-# These build from their own profiles and name the key "Reset bed settings".
-CLASSIC_APPS = sorted(set(APP_NAMES) - set(EARLY_APPS) - {"svenson"})
+CLASSIC_APPS = sorted(MODEL_CHOICES)
 RESET = "Factory reset"
 
 

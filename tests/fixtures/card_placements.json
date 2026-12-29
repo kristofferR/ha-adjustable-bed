@@ -476,6 +476,9 @@
  "binary_sensor:reverie_pairlink_low_battery": {
   "card_section": "utility"
  },
+ "binary_sensor:richmat_blbm_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:richmat_mh_smart_light_lock": {
   "card_section": "hidden"
  },
