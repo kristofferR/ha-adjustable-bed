@@ -32,7 +32,9 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | ES700 | 12 | head, feet, elevation, lumbar | soundwave | None | Yes |
 | SS800 (Superior Sleep 800) | 13 | head, feet, neck, lumbar, elevation | soundwave | None | Yes |
 | ES500KGD | 14 | head, feet | normal | kgd | Yes |
-| ES500KGD-SHQ/SHK | 15 | head, feet, elevation | split_p1 | split_p1 | Yes |
+| Kingsdown ES500-SHQ/SHK (ES500KGD) | 15 | head, feet, elevation | split_p1 | split_p1 | Yes |
+| Rooms To Go 2950 (RTG2950) | 16 | head | rtg2950 | None | No |
+| Rooms To Go 4200 (RTG4200) | 17 | head, feet, lumbar | rtg4200 | kgd | Yes |
 | ST800HILO (Storage Series) | 20 | head, feet, elevation, head_foot_lift | hilo | None | No |
 <!-- /generated -->
 
@@ -40,7 +42,7 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 
 | Analyzed | App | Package ID | Profile |
 |---|---|---|---|
-| ✅ | [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194) | `com.okin.ist` | [Symphony Sleep Sense](#symphony-sleep-sense) |
+| ✅ | [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194) and 2.8.3 (209) | `com.okin.ist` | [Symphony Sleep Sense](#symphony-sleep-sense) |
 | ✅ | [Secret Motion Bed (시크릿 모션베드)](https://play.google.com/store/apps/details?id=com.secret.motionbed) 1.0.2 (7) | `com.secret.motionbed` | [Secret Motion Bed](#secret-motion-bed) |
 | ✅ | [MOBE Motion Bed (MOBE 모션베드)](https://play.google.com/store/apps/details?id=com.mobe.motionbed) 1.0.13 (32) | `com.mobe.motionbed` | [MOBE Motion Bed](#mobe-motion-bed) |
 
@@ -51,10 +53,10 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | Motor control | Each motor and combined moves, by product, including the SS800's fifth motor | Back and legs | Back and legs |
 | Position feedback | ❌ | ❌ | ❌ |
 | Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position | Flat, TV, Zero gravity, Anti-snore and Wake up. All but Flat can be overwritten |
-| Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration | One position (M1) |
+| Memory | Two recalls normally, one on HILO, none on ST800 or Rooms To Go 2950 | Home Assistant saved positions after calibration | One position (M1) |
 | Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ | ❌ |
-| Speaker | Track keys, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ | ❌ |
-| Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ | ❌ |
+| Speaker | Volume, track keys, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ | ❌ |
+| Lights | Toggle on most products. ES700/SS800 have on/off, color and brightness. 400E, HILO and Rooms To Go 2950 have no light control | ❌ | ❌ |
 | Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement | Home Assistant automations can schedule movement |
 | Privacy | Settings actions with control box selectors 2 and 9 | ❌ | ❌ |
 | Automatic anti-snore | Head or elevation, strength and a demonstration | Anti-snore preset for use in automations | Anti-snore preset for use in automations |
@@ -76,7 +78,7 @@ product and unknown selector retain the app's explicitly labelled fallbacks.
 | 3 | CB.24.42.X | P3 |
 | 4 | CB.23.43.12A / CB.13.X | P1 |
 | 5 | CB.24.54.04 | P3 |
-| 6 | CB.24.42.17 | P3 |
+| 6 | CB.24.42.17 / CB.24.42.66 | P3 |
 | 7 | CB.27.42.04 | P3 |
 | 8 | CB.27.42.10 / 11, CB.37.42.01, D6 | P2 |
 | 9 | New Sleep Smart | P2 |
@@ -189,6 +191,7 @@ and adds a frame that releases the motors.
 | next track | P2 | `AA 00 00 06 0A 02 00 06` |
 | play pause | P2 | `AA 00 00 06 0A 02 00 07` |
 | reset speaker | P2 | `AA 00 00 06 09 02 00 01` |
+| speaker volume 12 | P2 | `AA 00 00 06 04 02 00 0C` |
 | prompt sound volume 15 | P2 | `AA 00 00 06 0D 02 00 0F` |
 | mute prompt sound | P2 | `AA 00 00 06 09 02 00 02` |
 | unmute prompt sound | P2 | `AA 00 00 06 09 02 00 03` |
@@ -248,12 +251,7 @@ The [MOBE frames](../../tests/mobe_motionbed_vectors.py) are checked by the
 
 ### Symphony Sleep Sense
 
-After a recent preset recall on the P1 or P3 routes, a pressed Stop sends one
-Back up key before the ordinary release. On shared receivers the key addresses
-the recalled side. SoundWave already sends its separate motor and position
-stop records.
-
-**App:** [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194), `com.okin.ist`
+**App:** [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194) and 2.8.3 (209), `com.okin.ist`
 
 **Status:** Not yet tested
 
@@ -264,6 +262,8 @@ accepts contains SMARTBED/OKIN, or SLEEP with manufacturer data. Manufacturer
 0x59 and ordered name overrides determine the selector, with OKIN last. The
 manufacturer-derived six-byte logical name does not replace the BLE address.
 The setup chooser offers this app alongside stronger existing receiver matches.
+`SMARTBED417` and `SMARTBED466` both suggest selector 6. Choose **Rooms To Go
+2950**, **Rooms To Go 4200** or another product using the model shown by the app.
 The standalone split-head side is configurable; paired child targets retain
 their own side and each receiver's product/selector fields.
 
@@ -277,7 +277,15 @@ that local control gate.
 Recall and save are distinct actions. P2's short-release recall and 5.5-second
 hold save are exposed explicitly. Generic 6.5-second long-press toasts do not
 program memory. HILO's held Save modifier is represented by explicit save
-actions, and Flat never gains an invented save action.
+actions. Flat is always a recall.
+
+**Rooms To Go 2950** has Head movement, Flat recall and a Flat alarm.
+**Rooms To Go 4200** adds Feet and Lumbar movement, Zero gravity, Anti-snore,
+two memory recalls, an under-bed light toggle and vibration massage. Both
+models send preset recalls once and have no preset programming. Stop uses the
+receiver's motor release. Other P1 or P3 pages may briefly press Back up before
+Stop to interrupt a running preset. On a shared receiver that key addresses
+the recalled side.
 
 #### Timing
 
@@ -291,6 +299,12 @@ Clock sync uses one local calendar snapshot. P1 sends that identical snapshot
 twice synchronously. Selector 5 uses BCD time/calendar fields; selector 2 and
 the other selectors keep their own year/month/weekday transforms. The
 SoundWave alarm page uses its fixed P2 calendar builder.
+
+Rooms To Go alarm refresh sends the clock at +200 ms, then queries at +300 ms
+and +400 ms. Setting the alarm sends two readbacks at +300 ms, and closing it
+sends one. Selector 6 starts with a state request and repeats it 300 ms later.
+On a split side's **Refresh bed state** button, the immediate alarm query takes
+over the pending repeat. Both delayed submissions then query the alarm.
 
 Alarm day masks have Sunday as bit 0 and bit 7 for a repeat. An alarm without
 weekdays names today if its time is still ahead, otherwise tomorrow. For later on
@@ -324,6 +338,8 @@ the requested write. No alarm list or firmware slot capacity is synthesized.
 | hilo | zero_g, flat, memory_1, tv, reading, anti_snore |
 | split_p1 | zero_g, flat, memory_1, memory_2, anti_snore, massage |
 | split_p3 | zero_g, flat, memory_1, memory_2, anti_snore, massage |
+| rtg2950 | flat |
+| rtg4200 | zero_g, flat, memory_1, memory_2, massage |
 | soundwave | zero_g, reading, tv, anti_snore, memory_1, memory_2, light, massage, flat |
 
 | Mode | P1 code | P3 code |
@@ -346,24 +362,22 @@ parameter cycles likewise hydrate their current session state.
 
 On selectors 8 and 9 the app adds the sonic massage page and keeps the
 product's own massage page. For a product whose **Legacy massage** is
-`normal`, `premier`, `ss400` or `kgd`, that page's on/off is the **Bed massage**
-switch, which
-sends the P2 bed page frames in the table above; the bed reports no state
-for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
-sided helpers instead and have no such switch.
+`normal`, `premier`, `ss400` or `kgd`, that page's on/off uses the **Bed massage**
+switch. The Rooms To Go 4200 also has vibration strength, timer and wave controls
+alongside the Sonic Massage controls where the receiver offers both.
 
-Selectors 8 and 9 also have the app's Audio Control tab for the bed's own
-speaker. **Previous music track**, **Play or pause music** and **Next music track** send its keys;
-like the other catalog extras they start disabled. The app's 2.8.0 page hides
-its speaker volume slider, so Home Assistant offers no speaker volume either.
-**Reset speaker** (confirmed, also disabled by default) resets the sound
-source. **Prompt sound
-volume** (0-15) is the Settings row: the reply carries it in the high nibble of
-byte 8 and its mute in byte 12 (high nibble 0 is muted). Setting 0 also mutes
-the prompt sound, as the app's last step down does; any other value unmutes a
-muted prompt sound, as its step up does, reading the sonic state first if this
-connection has none. Music the phone plays and the phone's Bluetooth speaker
-settings are not bed controls.
+On selectors 8 and 9 the **Speaker** media player controls the bed's volume
+and track navigation. The **Play or pause music** button sends the speaker's
+toggle. Enable the **Reset speaker** button and confirm it to make the speaker
+discoverable again. The reset sends 17 frames at 250 ms intervals.
+
+**Prompt sound volume** adjusts the bed's own prompts from 0 to 15. Setting it
+to 0 mutes the prompt and setting a positive level unmutes it. **Lower prompt
+volume** and **Raise prompt volume** change it by three steps, and **Mute
+prompt sound** lowers it by three and mutes it. The speaker and prompt levels
+come from the high nibbles of bytes 7 and 8 of the SoundWave reply respectively.
+Byte 12 reports the prompt mute setting. SoundWave massage and volume commands
+query status after each change.
 
 #### Services
 

@@ -170,6 +170,8 @@ def test_discovery_clock_and_status_triggers(snapshot: dict, sid: str, instant: 
         ] == first
         expected = _clock(capture, startup[len(first)], driver)
         expected += {1: ["e6fe16000000000005"], 2: [_SNORE, _SONIC], 3: ["00b0"]}[driver]
+        if sid.startswith("symphony:10:6"):
+            expected.append("00b0")
         if _ALARMS[sid] == _WAVE_ALARM:
             expected.append(_LIGHT)
         assert writes[name] == ([_CONFIRM] if driver == 2 else []) + expected + [_ALARMS[sid][0]]
@@ -380,12 +382,12 @@ def test_sonic_cycles_and_bed_speaker_feedback(snapshot: dict, instant: int) -> 
             ("timer", "aa0000060b0400010807", "massage_timer_minutes", 20, 30),
         ):
             name = f"button:symphony_massage_{action}"
-            assert writes[name] == [_SONIC, setting, _SNORE, _SONIC]
+            assert writes[name] == [_SONIC, setting, _SONIC]
             assert _readback(stream, name, key) == [before, after]
         assert writes["massage:restart"] == [
             frame
             for setting in ("aa0000060203000104", "aa0000060b0400015802", "aa0000060b040001b004")
-            for frame in (_SONIC, setting, _SNORE, _SONIC)
+            for frame in (_SONIC, setting, _SONIC)
         ]
         assert _readback(stream, "massage:restart", "massage_timer_minutes") == [
             0,
@@ -399,9 +401,13 @@ def test_sonic_cycles_and_bed_speaker_feedback(snapshot: dict, instant: int) -> 
             ("previous_track", "aa0000060a020005"),
             ("play_pause", "aa0000060a020007"),
             ("next_track", "aa0000060a020006"),
-            ("reset_speaker", "aa00000609020001"),
         ):
             assert writes[f"button:symphony_{key}"] == [literal]
+        reset = [op for op in stream.operations if op.command == "button:symphony_reset_speaker"]
+        assert [op.payload.hex() for op in reset] == ["aa00000609020001"] * 17
+        assert [b.at_ms - a.at_ms for a, b in zip(reset, reset[1:], strict=False)] == [250] * 16
+        assert writes["speaker:volume"] == ["aa00000604020009", _SONIC]
+        assert _readback(stream, "speaker:volume", "speaker_volume") == [9]
         for level, command, mute in (
             (0, "aa0000060d020000", "aa00000609020002"),
             (15, "aa0000060d02000f", "aa00000609020003"),
@@ -430,12 +436,12 @@ def test_silence_only_blocks_controls_requiring_a_fresh_report(
     healthy, _ = _run(snapshot, "symphony:12:9", instant)
     assert not any(r[4].startswith(("2a000004", "2a000006")) for r in stream.device)
     denials = {k for k, r in rows.items() if r.get("intended") and writes[k]}
-    assert len(denials) == 14
+    assert len(denials) == 17
     for name in denials:
         assert healthy[name]["status"] == "ok"
         assert writes[name] == [_LIGHT if "light" in name else _SONIC]
         assert rows[name]["status"] == (
-            "timeout" if name == "number:symphony_prompt_volume=15" else "error"
+            "timeout" if "prompt_" in name else "error"
         )
     assert writes["light:explicit"] == ["aa0000040105020700000050", _LIGHT]
     for sid in (_SILENT, "symphony:12:9"):
