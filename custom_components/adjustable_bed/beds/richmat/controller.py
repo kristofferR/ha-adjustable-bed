@@ -1055,7 +1055,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
         await ctx.preload("rmcontrol.current")
         from ..rmcontrol.current import build_2141_controller
 
-        return build_2141_controller(ctx, rmcontrol_product)
+        return await build_2141_controller(ctx, rmcontrol_product)
 
     remote = _remote_code(ctx)
     names: _ControllerNames = {

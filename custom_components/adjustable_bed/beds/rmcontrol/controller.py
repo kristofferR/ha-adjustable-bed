@@ -219,6 +219,8 @@ class RmcontrolController(RichmatController):
 
     # How the app orders the header of its long frames.
     _record: codec.Record = staticmethod(codec.record_20_len)
+    _desk_route = False
+    _alarm_actions: Mapping[str, str] = _ALARM_ACTIONS
 
     def __init__(
         self,
@@ -238,7 +240,7 @@ class RmcontrolController(RichmatController):
         profile = profile or get_product_profile(rmcontrol_product)
         if profile is None:
             raise ValueError(f"Unknown RMControl product: {rmcontrol_product}")
-        if profile.code in _DESK_PRODUCTS:
+        if profile.code in _DESK_PRODUCTS and not self._desk_route:
             raise ValueError("This RMControl product uses the separate desk protocol")
         if rmcontrol_side not in _SIDE_VALUES:
             raise ValueError(f"Invalid RMControl bed side: {rmcontrol_side}")
@@ -1301,7 +1303,7 @@ class RmcontrolController(RichmatController):
         return AlarmCapability(
             wake_actions=tuple(
                 action
-                for action, name in _ALARM_ACTIONS.items()
+                for action, name in self._alarm_actions.items()
                 if self._alarm_action_available(name)
             ),
             # Repeating products keep seven numbered alarms; others count down once.
@@ -1319,9 +1321,8 @@ class RmcontrolController(RichmatController):
             return False
         return True
 
-    @staticmethod
-    def _alarm_action(alarm: AlarmRequest) -> str:
-        action = _ALARM_ACTIONS.get(alarm.wake_action)
+    def _alarm_action(self, alarm: AlarmRequest) -> str:
+        action = self._alarm_actions.get(alarm.wake_action)
         if action is None:
             raise ValueError("Choose a wake action this bed offers")
         return action
@@ -1372,16 +1373,18 @@ class RmcontrolController(RichmatController):
         return commands.pop()
 
     async def rmcontrol_single_alarm(self, minutes: int, action: str | None) -> None:
+        for frame in self._single_alarm_frames(minutes, action):
+            await self.write_command(frame)
+
+    def _single_alarm_frames(self, minutes: int, action: str | None) -> tuple[bytes, bytes]:
         self._require_alarm(repeat=False)
         if action is None and minutes != 0:
             raise ValueError("An active alarm requires an action")
         if action is not None and minutes == 0:
             raise ValueError("Use no action when cancelling the alarm")
-        frames = build_single_alarm(
+        return build_single_alarm(
             minutes, self._alarm_command(action) if action is not None else 0
         )
-        for frame in frames:
-            await self.write_command(frame)
 
     async def rmcontrol_repeat_alarm(
         self,
@@ -1392,6 +1395,12 @@ class RmcontrolController(RichmatController):
         action: str,
     ) -> None:
         self._require_alarm(repeat=True)
+        alarm = self._repeat_alarm_record(alarm_id, hour, minute, weekdays, action)
+        await self.write_command(self._repeat_alarm_frame(alarm))
+
+    def _repeat_alarm_record(
+        self, alarm_id: int, hour: int, minute: int, weekdays: tuple[int, ...], action: str,
+    ) -> RepeatAlarm:
         if any(
             isinstance(day, bool) or not isinstance(day, int) or not 0 <= day <= 6
             for day in weekdays
@@ -1399,8 +1408,7 @@ class RmcontrolController(RichmatController):
             raise ValueError("Weekdays must use Monday=0 through Sunday=6")
         # Bit 0 is the alarm's on/off switch.
         mask = 1 | sum(1 << (7 - day) for day in set(weekdays))
-        alarm = RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
-        await self.write_command(self._repeat_alarm_frame(alarm))
+        return RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
 
     async def rmcontrol_delete_alarm(self, alarm_id: int) -> None:
         self._require_alarm(repeat=True)
@@ -1420,6 +1428,10 @@ class RmcontrolController(RichmatController):
 
     async def rmcontrol_query_alarms(self) -> None:
         self._require_alarm(repeat=True)
+        self._clear_repeat_alarm_observations()
+        await self.write_command(query_repeat_alarms(build=self._record))
+
+    def _clear_repeat_alarm_observations(self) -> None:
         self._alarm_records.clear()
         previous_keys = [
             name for name in self._reported_state if name.startswith("rmcontrol_repeat_alarm_")
@@ -1430,7 +1442,6 @@ class RmcontrolController(RichmatController):
             self.forward_controller_state_updates(
                 *(_state_key(name)(None) for name in previous_keys)
             )
-        await self.write_command(query_repeat_alarms(build=self._record))
 
     async def rmcontrol_sync_alarm_time(self, now: datetime) -> None:
         if not self.supports_rmcontrol_alarm_time_sync:
@@ -1451,6 +1462,9 @@ class RmcontrolController(RichmatController):
     async def rmcontrol_anti_snore_config(self, mode: Literal["count", "time"], value: int) -> None:
         self._require_anti_snore()
         await self.write_command(build_anti_snore_config(mode, value, build=self._record))
+
+    def validate_anti_snore_config(self, mode: Literal["count", "time"], value: int | float) -> None:
+        build_anti_snore_config(mode, int(value), build=self._record)
 
     async def rmcontrol_query_anti_snore(self) -> None:
         self._require_anti_snore()

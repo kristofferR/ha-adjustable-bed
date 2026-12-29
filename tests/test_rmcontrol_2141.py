@@ -14,12 +14,15 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.bed_traits import DeviceKind
+from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.rmcontrol.current import Rmcontrol2141Controller
 from custom_components.adjustable_bed.beds.rmcontrol.protocol import Notification, RepeatAlarm
 from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import (
     Notifications2141,
     action_frame,
     alarm_clock,
+    countdown_minutes,
     repeat_alarm,
 )
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, DiagnosticReport
@@ -29,16 +32,24 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT,
     CONF_BED_TYPE,
     CONF_CONNECTION_MODE,
+    CONF_PAIR_ID,
     CONF_RMCONTROL_PRODUCT,
     CONF_RMCONTROL_SIDE,
     DOMAIN,
+    PAIR_CONNECTION_MODE_CONCURRENT,
+    PAIR_CONNECTION_MODE_SEQUENTIAL,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.diagnostics import async_get_config_entry_diagnostics
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError
+from custom_components.adjustable_bed.media_player import _media_player_entities_for
+from custom_components.adjustable_bed.number import _number_entities_for
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.redaction import REDACTED
+from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.state_keys import DESK_HEIGHT
 from custom_components.adjustable_bed.support_bundle import generate_support_bundle
 from scripts import wire_contract, wire_inputs, wire_store
 from scripts.wire_snapshot import FakeServices
@@ -80,7 +91,7 @@ def test_function_vectors(opcode, side, nordic, action, frame) -> None:
 
 
 def test_alarm_builder_and_timezone_vectors() -> None:
-    for offset, frame in ((330, "6e0c200802010102030405b4"), (-210, "6e0c2008020101020304ffae")):
+    for offset, frame in ((330, "6e0c200802010102030405b4"), (-210, "6e0c2008020101020304fdac")):
         local = datetime.fromtimestamp(16909060, timezone(timedelta(minutes=offset)))
         assert alarm_clock(local)[0] == bytes.fromhex(frame)
     assert alarm_clock(datetime(2026, 12, 29, 4, 45, 6, tzinfo=UTC))[1] == bytes.fromhex(
@@ -185,7 +196,7 @@ async def receivers(hass, monkeypatch):
         0.01,
     )
 
-    async def add(product, *, current=True):
+    async def add(product, *, current=True, replies=()):
         address = f"AA:BB:CC:DD:EE:{len(targets):02X}"
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -204,14 +215,19 @@ async def receivers(hass, monkeypatch):
         monkeypatch.setattr(coordinator, "_async_refresh_controller_auth", AsyncMock())
         targets.append(coordinator)
 
-        async def connect(*, reports_alarm=True):
-            _, layout = wire_inputs.case(f"rmcontrol:2141:{product}")
+        async def connect(*, reports_alarm=True, replies=()):
+            scenario = f"rmcontrol:2141:{product}"
+            if scenario not in wire_inputs.load_inputs().scenarios:
+                scenario = "rmcontrol:2141:T5RN"
+            _, layout = wire_inputs.case(scenario)
             client = _client(layout)
 
             async def subscribe(char, notify):
                 if reports_alarm:
                     notify(char, bytearray.fromhex("6e09010078"))
                 notify(char, bytearray.fromhex("6e0e00037f"))
+                for reply in replies:
+                    notify(char, bytearray.fromhex(reply))
 
             async def disconnect():
                 client.is_connected = False
@@ -236,7 +252,7 @@ async def receivers(hass, monkeypatch):
             return True
 
         monkeypatch.setattr(coordinator, "async_ensure_connected", ensure_connected)
-        return coordinator, await connect()
+        return coordinator, await connect(replies=replies)
 
     yield add
     for coordinator in targets:
@@ -1294,7 +1310,7 @@ async def test_factory_selects_roles_independently(hass, reverse) -> None:
     assert isinstance(ctrl, Rmcontrol2141Controller)
     await ctrl.start_notify()
     assert client.start_notify.await_args.args[0].uuid == (_N1_RX if reverse else _W1_RX)
-    char, packet = client.write_gatt_char.await_args.args
+    char, packet = client.write_gatt_char.await_args_list[0].args
     assert char.uuid == (_N1_TX if reverse else _W1_TX)
     assert packet == bytes.fromhex("6e02010071" if reverse else "00")
     assert client.write_gatt_char.await_args.kwargs["response"] is True
@@ -1425,7 +1441,7 @@ async def test_each_product_wake_action_reaches_the_shared_service(
         if product == "MXRN":
             prefix = bytes.fromhex("6e0d200501010500041e")
             body = prefix + bytes((opcode, 0x81))
-            assert packets == [body + bytes((sum(body) % 256,))]
+            assert packets == [body + bytes((sum(body) % 256,)), bytes.fromhex("6e0820050100009c")]
         else:
             assert packets == [
                 bytes.fromhex("6e051e0091"),
@@ -1449,9 +1465,20 @@ def test_full_clock_alarm_gesture_and_report_examples(instant: int) -> None:
 
     mxrn = case("MXRN")
     assert packets(mxrn, "fault:link_loss") == ["6e01240093"]
-    assert packets(mxrn, "reconnect:fault:link_loss") == ["6e02010071", "6e08010077"]
-    assert packets(mxrn, "alarm:repeat") == ["6e0d20050101030007235983ab"]
+    assert packets(mxrn, "reconnect:fault:link_loss") == [
+        "6e02010071",
+        ("6e0c20080201695735c4005e", "6e0c200802016a57ef0f0569")[instant],
+        ("6e0d200803013801020304240d", "6e0d2008030138071002141b27")[instant],
+        "6e08010077",
+        "6e0a000078",
+    ]
+    assert packets(mxrn, "alarm:repeat") == ["6e0d20050101030007235983ab", "6e0820050100009c"]
     assert packets(mxrn, "alarm:readback") == ["6e0820050100009c"]
+    assert packets(mxrn, "alarm:toggle_extended") == [
+        "6e0d200501010501061e00ffcb",
+        "6e0820050100009c",
+    ]
+    assert packets(mxrn, "alarm:delete_row") == ["6e082005020105a3", "6e0820050100009c"]
     assert any(
         key == "rmcontrol_repeat_alarm_repeat_mask" and value == 131
         for _, _, _, key, value in mxrn.published
@@ -1463,19 +1490,24 @@ def test_full_clock_alarm_gesture_and_report_examples(instant: int) -> None:
     assert (
         packets(mxrn, "sync_clock")
         == [
-            ["6e0c20080201695735b4004e", "6e0d20080301380102030414fd"],
-            ["6e0c200802016a57eeff0558", "6e0d2008030138071002140b17"],
+            ["6e0c20080201695735b5004f", "6e0d20080301380102030415fe"],
+            ["6e0c200802016a57ef00055a", "6e0d2008030138071002140c18"],
         ][instant]
     )
     adrm = case("ADRM")
     assert (
         packets(adrm, "sync_clock")
         == [
-            ["6e0c20080201695735b5004f", "6e0d20080301380102030415fe"],
-            ["6e0c200802016a57ef00055a", "6e0d2008030138071002140c18"],
+            ["6e0c20080201695735b60050", "6e0d20080301380102030416ff"],
+            ["6e0c200802016a57ef01055b", "6e0d2008030138071002140d19"],
         ][instant]
     )
-    assert packets(adrm, "alarm:once") == [("6e05010074", "6e052d00a0")[instant], "6e060259cf"]
+    assert packets(adrm, "alarm:once") == [("6e05000073", "6e052c009f")[instant], "6e060259cf"]
+    assert packets(case("N6RN"), "alarm:allocate") == [
+        "6e0820050100009c",
+        "6e0d200501010200072d46011f",
+        "6e0820050100009c",
+    ]
     rnrn = case("RNRN")
     for option, literal in (
         ("Always On", "6e0bffff77"),
@@ -1495,3 +1527,988 @@ def test_full_clock_alarm_gesture_and_report_examples(instant: int) -> None:
         up, stop = ("24", "6e") if model.endswith("w1-n1") else ("6e01240295", "6e016e02df")
         assert packets(t5rn, "timed:head:100") == [up, stop]
         assert packets(t5rn, "timed:head:200") == [up, up, stop]
+
+
+def _writes(client) -> list[str]:
+    return [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+
+
+def _emit(client, frame: str) -> None:
+    char, notify = client.start_notify.await_args.args
+    notify(char, bytearray.fromhex(frame))
+
+
+async def _waiting_write(controller, monkeypatch, frame, action, while_waiting):
+    """Deliver a notification while the actual write is waiting for the GATT lock."""
+    waiting = asyncio.Event()
+    original = controller._write_gatt_with_retry
+
+    async def write(uuid, payload, **kwargs):
+        if payload.hex() == frame:
+            waiting.set()
+        await original(uuid, payload, **kwargs)
+
+    monkeypatch.setattr(controller, "_write_gatt_with_retry", write)
+    async with asyncio.TaskGroup() as tasks, controller._ble_lock:
+        tasks.create_task(action())
+        async with asyncio.timeout(2):
+            await waiting.wait()
+        while_waiting()
+
+
+@pytest.mark.parametrize(
+    ("product", "stop"),
+    [("FWRM", "6e016e00dd"), ("WFRM", "6e")],
+)
+async def test_current_desks_keep_desk_traffic_separate(hass, receivers, product, stop):
+    from custom_components.adjustable_bed.beds.richmat_app.catalog import PRODUCTS
+
+    # Richmat App 4.2's restored selectors have no desk motor or preset list.
+    assert all(
+        not version["motors"] and not version["presets"]
+        for version in PRODUCTS[product]["versions"].values()
+    )
+    coordinator, client = await receivers(
+        product,
+        replies=("6e94000000000006320c460300073ed4",),
+    )
+    assert coordinator.controller_state[DESK_HEIGHT] == 76.2
+    assert coordinator.controller.static_traits.kind is DeviceKind.DESK
+    assert not coordinator.controller.supports_single_address_pairing
+    assert not coordinator.controller.supports_motor_control
+    select = next(e for e in _select_entities_for(hass, coordinator) if e.options == ["cm", "inch"])
+    number = next(e for e in _number_entities_for(hass, coordinator) if e.native_min_value == 65)
+    await select.async_select_option("inch")
+    await number.async_set_native_value(95.5)
+    assert _writes(client) == ["6e91000100", "6e88093736"]
+    _emit(client, "6e900001023233")
+    assert coordinator.controller_state[DESK_HEIGHT] == 63.5
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN,
+            "hold_control",
+            {"device_id": ["bed"], "control": "desk_up", "duration": 0.1},
+            blocking=True,
+        )
+    assert _writes(client) == ["6e01000170", stop]
+    client.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        DOMAIN,
+        "hold_control",
+        {"device_id": ["bed"], "control": "desk_memory_3", "duration": 0.1},
+        blocking=True,
+    )
+    assert _writes(client) == ["6e0100107f"]
+
+
+@pytest.mark.parametrize("product", ["FWRM", "WFRM"])
+async def test_desk_rechecks_height_bounds_at_submission(hass, receivers, monkeypatch, product):
+    coordinator, client = await receivers(product, replies=("6e94000000000006320c460300073ed4",))
+    height = next(e for e in _number_entities_for(hass, coordinator) if e.native_min_value == 65)
+
+    async def write_height():
+        with pytest.raises(ServiceValidationError):
+            await height.async_set_native_value(120)
+
+    await _waiting_write(
+        coordinator.controller,
+        monkeypatch,
+        "6e880c0002",
+        write_height,
+        lambda: _emit(client, "6e94000000000006320a000300073e8c"),
+    )
+    assert _writes(client) == []
+
+
+async def test_speaker_rechecks_playback_at_submission(hass, receivers, monkeypatch):
+    coordinator, client = await receivers("RNRN", replies=("6e09200901020200a5",))
+    (speaker,) = _media_player_entities_for(hass, coordinator)
+    await _waiting_write(
+        coordinator.controller,
+        monkeypatch,
+        "6e01d70147",
+        speaker.async_media_play,
+        lambda: _emit(client, "6e09200901020201a6"),
+    )
+    assert _writes(client) == []
+
+
+async def test_truncated_speaker_reply_cannot_send_a_play_toggle(hass, receivers):
+    coordinator, client = await receivers("RNRN", replies=("6e09200901020201a6",))
+    (speaker,) = _media_player_entities_for(hass, coordinator)
+    _emit(client, "6e082009010200a2")
+    await speaker.async_media_play()
+    assert _writes(client) == []
+
+
+@pytest.mark.parametrize(
+    ("domain", "branch", "body"),
+    [
+        (7, 2, (0,)),
+        (9, 2, (2,)),
+        (9, 3, (0,)),
+        (9, 4, (0,)),
+        (14, 1, (0,)),
+        (16, 1, (0,)),
+        (16, 2, (0, 0)),
+        (17, 2, (1, 0)),
+        (17, 3, (1, 0)),
+        (17, 5, ()),
+    ],
+)
+def test_short_current_reports_cannot_use_checksum_as_data(domain, branch, body):
+    packet = richmat.record_len_20(domain, branch, 2, body)
+    assert Notifications2141().feed(packet) == ()
+
+
+@pytest.mark.parametrize("product", ["A0RM", "FWRM", "WFRM"])
+async def test_desk_factory_preloads_its_controller_on_executor(receivers, monkeypatch, product):
+    original = BuildContext.preload
+    requested = []
+
+    async def preload(ctx, module):
+        requested.append(module)
+        await original(ctx, module)
+
+    monkeypatch.setattr(BuildContext, "preload", preload)
+    await receivers(product)
+    assert ("rmcontrol.desk" in requested) == (product != "A0RM")
+
+
+async def test_speaker_reported_controls_survive_reconnect(hass, receivers):
+    coordinator, client = await receivers("RNRN", replies=("6e09200901020201a6",))
+    (speaker,) = _media_player_entities_for(hass, coordinator)
+    client.is_connected = False
+    await speaker.async_media_next_track()
+    with raises_key("speaker_playback_unknown"):
+        await speaker.async_media_pause()
+    await speaker.async_media_play_pause()
+    assert coordinator.client is not client
+    assert _writes(coordinator.client) == ["6e01d30143", "6e016e01de", "6e01d70147", "6e016e01de"]
+
+
+@pytest.mark.parametrize("product", ["RNRN", "RNRN:split_head", "LCRN", "PARN", "V9RM:split_head"])
+async def test_eight_color_panel_reaches_every_exact_color(hass, receivers, product):
+    coordinator, client = await receivers(product)
+    chooser = next(
+        e
+        for e in _select_entities_for(hass, coordinator)
+        if e.unique_id.endswith("_rmcontrol_light_color")
+    )
+    vectors = {
+        "yellow": "6e0cffff786e0dff007a",
+        "green": "6e0cff00796e0dff007a",
+        "azure": "6e0cff00796e0d7ffff9",
+        "blue": "6e0cff00796e0d00ff7a",
+        "violet": "6e0cff8b046e0d00ff7a",
+        "white": "6e0cffff786e0dffff79",
+        "red": "6e0cffff786e0d00007b",
+        "orange": "6e0cffff786e0da50020",
+    }
+    assert tuple(chooser.options) == tuple(vectors)
+    with virtual_clock():
+        for color, packet in vectors.items():
+            await chooser.async_select_option(color)
+            assert _writes(client)[-1] == packet
+
+
+async def test_repeat_alarm_list_uses_reported_row_identity(hass, receivers):
+    coordinator, client = await receivers("MXRN")
+
+    def record(kind, hour, trailer):
+        body = bytes((0x6E, 14, 0x20, 5, 1, kind, 5, 1, hour, 30, 127, 254, trailer))
+        return (body + bytes((sum(body) & 255,))).hex()
+
+    _emit(client, record(3, 7, 3))
+    assert coordinator.controller_state.get("rmcontrol_repeat_alarm_count") is None
+    _emit(client, record(2, 6, 1))
+    _emit(client, record(2, 6, 1))
+    _emit(client, record(2, 6, 2))
+    assert coordinator.controller_state["rmcontrol_repeat_alarm_count"] == 2
+    _emit(client, record(3, 7, 3))
+    assert [row["time"] for row in coordinator.controller_state["rmcontrol_repeat_alarm_rows"]] == [
+        "07:30",
+        "06:30",
+    ]
+
+    async def call(operation, **kwargs):
+        return await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {"device_id": ["bed"], "operation": operation, "slot": 5, **kwargs},
+            blocking=True,
+        )
+
+    with raises_key("rmcontrol_alarm_occurrence"):
+        await call("toggle", enabled=True)
+    await call("toggle", enabled=True, occurrence=2)
+    assert _writes(client) == ["6e0d200501010501061e00ffcb", "6e0820050100009c"]
+    assert coordinator.controller_state["rmcontrol_repeat_alarm_count"] is None
+
+
+def _alarm_report(kind, slot, hour, tail):
+    return richmat.record_len_20(5, 1, kind, (slot, 0, hour, 30, 0x46, 0xFF, tail)).hex()
+
+
+async def test_alarm_selection_is_captured_before_module_preload(hass, receivers, monkeypatch):
+    _, client = await receivers("MXRN", replies=(_alarm_report(2, 5, 6, 1),))
+
+    async def preload(*_args):
+        _emit(client, _alarm_report(3, 5, 7, 2))
+
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.rmcontrol.services.async_import_modules", preload
+    )
+    with raises_key("rmcontrol_alarm_changed"):
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {
+                "device_id": ["bed"],
+                "operation": "toggle",
+                "slot": 5,
+                "enabled": True,
+            },
+            blocking=True,
+        )
+    assert _writes(client) == []
+
+
+@pytest.mark.parametrize("receipt", ["silent", "same_slot"])
+async def test_repeat_alarm_delete_addresses_slot_and_refreshes_without_selecting_a_row(
+    hass,
+    receivers,
+    receipt,
+):
+    coordinator, client = await receivers(
+        "MXRN",
+        replies=(
+            _alarm_report(2, 5, 6, 1),
+            _alarm_report(2, 5, 7, 2),
+        ),
+    )
+
+    async def delete(**fields):
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {
+                "device_id": ["bed"],
+                "operation": "delete",
+                "slot": 5,
+                "confirm": True,
+                **fields,
+            },
+            blocking=True,
+        )
+
+    with raises_key("rmcontrol_alarm_delete_slot"):
+        await delete(occurrence=2)
+    assert _writes(client) == []
+    if receipt == "same_slot":
+        _reply_to_alarm_list(client, _alarm_report(2, 5, 7, 2))
+    await delete()
+    assert _writes(client) == ["6e082005020105a3", "6e0820050100009c"]
+    if receipt == "silent":
+        assert coordinator.controller_state["rmcontrol_repeat_alarm_count"] is None
+    else:
+        assert coordinator.controller_state["rmcontrol_repeat_alarm_rows"][0]["time"] == "07:30"
+
+
+@pytest.mark.parametrize("same_record", [False, True])
+async def test_alarm_list_matches_last_displayed_record_across_reconnect(
+    hass,
+    receivers,
+    monkeypatch,
+    same_record,
+):
+    left, client = await receivers("MXRN", replies=(_alarm_report(2, 5, 6, 1),))
+    right, other = await receivers("MXRN")
+    other.is_connected = False
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "reconnected-alarm-pair"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, {"left": left, "right": right}, connection_mode=PAIR_CONNECTION_MODE_SEQUENTIAL
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_, **_kwargs: ([(pair, "left")], []),
+    )
+    client.is_connected = False
+    original = left.async_ensure_connected
+    refreshed = []
+
+    async def connect(*args, **kwargs):
+        result = await original(*args, **kwargs)
+        if left.client and left.client is not client and not refreshed:
+            refreshed.append(left.client)
+            _emit(left.client, "6e09010078")
+            _reply_to_alarm_list(left.client, _alarm_report(2, 5, 6 if same_record else 7, 1))
+        return result
+
+    monkeypatch.setattr(left, "async_ensure_connected", connect)
+
+    async def toggle():
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {
+                "device_id": ["bed"],
+                "operation": "toggle",
+                "slot": 5,
+                "enabled": True,
+            },
+            blocking=True,
+        )
+
+    if same_record:
+        await toggle()
+        assert _writes(refreshed[0]) == [
+            "6e0820050100009c",
+            "6e0d200501010500061e46ff10",
+            "6e0820050100009c",
+        ]
+    else:
+        with raises_key("rmcontrol_alarm_changed"):
+            await toggle()
+        assert _writes(refreshed[0]) == ["6e0820050100009c"]
+    assert not left.is_connected
+    assert _writes(client) == []
+
+
+async def test_repeated_slot_refuses_toggle_with_identical_wire_bytes_and_editor_save(
+    hass, receivers
+):
+    _, client = await receivers(
+        "MXRN",
+        replies=(
+            _alarm_report(2, 5, 6, 1),
+            _alarm_report(2, 5, 6, 2),
+        ),
+    )
+    with raises_key("rmcontrol_alarm_ambiguous_slot"):
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {
+                "device_id": ["bed"],
+                "operation": "toggle",
+                "slot": 5,
+                "occurrence": 2,
+                "enabled": True,
+            },
+            blocking=True,
+        )
+    with raises_key("rmcontrol_alarm_ambiguous_slot"):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_alarm",
+            {
+                "device_id": ["bed"],
+                "time": "07:30:00",
+                "slot": 5,
+                "enabled": True,
+                "wake_action": "lounge",
+            },
+            blocking=True,
+        )
+    assert _writes(client) == []
+
+
+async def test_sequential_alarm_query_collects_delayed_reply_before_disconnect(
+    hass, receivers, monkeypatch
+):
+    left, client = await receivers("MXRN")
+    right, _ = await receivers("MXRN")
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "list-pair"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, {"left": left, "right": right}, connection_mode=PAIR_CONNECTION_MODE_SEQUENTIAL
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_, **_kwargs: ([(pair, "left")], []),
+    )
+    delivered_at = []
+
+    async def notify():
+        await asyncio.sleep(0.05)
+        delivered_at.append(client.is_connected)
+        _emit(client, _alarm_report(2, 5, 6, 1))
+
+    async with asyncio.TaskGroup() as replies:
+
+        def write(_uuid, payload, **_kwargs):
+            if payload.hex() == "6e0820050100009c":
+                replies.create_task(notify())
+
+        client.write_gatt_char.side_effect = write
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {
+                "device_id": ["bed"],
+                "operation": "query",
+            },
+            blocking=True,
+        )
+    assert delivered_at == [True]
+    assert left.controller_state["rmcontrol_repeat_alarm_count"] == 1
+    assert not left.is_connected
+
+
+@pytest.mark.parametrize(
+    ("operation", "fields", "frame"),
+    [
+        ("toggle", {"enabled": True}, "6e0d200501010500061e46ff10"),
+        ("delete", {"confirm": True}, "6e082005020105a3"),
+    ],
+)
+async def test_alarm_list_rechecks_selected_row_at_submission(
+    hass,
+    receivers,
+    monkeypatch,
+    operation,
+    fields,
+    frame,
+):
+    coordinator, client = await receivers("MXRN", replies=(_alarm_report(2, 5, 6, 1),))
+
+    async def mutate():
+        with raises_key("rmcontrol_alarm_changed"):
+            await hass.services.async_call(
+                DOMAIN,
+                "rmcontrol_alarm_list",
+                {"device_id": ["bed"], "operation": operation, "slot": 5, **fields},
+                blocking=True,
+            )
+
+    await _waiting_write(
+        coordinator.controller,
+        monkeypatch,
+        frame,
+        mutate,
+        lambda: _emit(client, _alarm_report(3, 5, 6, 2)),
+    )
+    assert _writes(client) == []
+
+
+@pytest.mark.parametrize("side", ["both", "left"])
+async def test_alarm_list_keeps_selected_sequential_link(hass, receivers, monkeypatch, side):
+    left, client = await receivers("MXRN", replies=(_alarm_report(2, 5, 6, 1),))
+    right, other = await receivers("MXRN")
+    other.is_connected = False
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "alarm-pair"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass,
+        entry,
+        {"left": left, "right": right},
+        connection_mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_, **_kwargs: ([(pair, side)], []),
+    )
+
+    async def delete():
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_alarm_list",
+            {"device_id": ["bed"], "operation": "delete", "slot": 5, "confirm": True},
+            blocking=True,
+        )
+
+    if side == "both":
+        with raises_key("live_capabilities_sequential"):
+            await delete()
+        assert _writes(client) == []
+    else:
+
+        async def after_delete():
+            await asyncio.sleep(0.05)
+            _emit(client, _alarm_report(2, 2, 8, 0))
+
+        async with asyncio.TaskGroup() as replies:
+
+            def write(_uuid, payload, **_kwargs):
+                if payload.hex() == "6e0820050100009c":
+                    replies.create_task(after_delete())
+
+            client.write_gatt_char.side_effect = write
+            await delete()
+        assert _writes(client) == ["6e082005020105a3", "6e0820050100009c"]
+        assert left.controller_state["rmcontrol_repeat_alarm_rows"][0]["slot"] == 2
+        assert not left.is_connected
+    assert not right.is_connected
+    assert _writes(other) == []
+
+
+@pytest.mark.parametrize("interrupt", ["stop", "selection_changed"])
+async def test_alarm_list_rechecks_all_receivers_at_submission(
+    hass, receivers, monkeypatch, interrupt
+):
+    row = _alarm_report(2, 5, 6, 1)
+    left, first = await receivers("MXRN", replies=(row,))
+    right, second = await receivers("MXRN", replies=(row,))
+    selected = [left, right]
+
+    def resolve(_hass, device_ids, *_args, **_kwargs):
+        return ([(bed, "both") for bed in ([right] if device_ids == ["right"] else selected)], [])
+
+    monkeypatch.setattr("custom_components.adjustable_bed.services._resolve_sided_targets", resolve)
+    waiting = asyncio.Event()
+    original = left.controller._write_gatt_with_retry
+
+    async def write(uuid, payload, **kwargs):
+        if payload.hex() == "6e082005020105a3":
+            waiting.set()
+        await original(uuid, payload, **kwargs)
+
+    monkeypatch.setattr(left.controller, "_write_gatt_with_retry", write)
+    async with asyncio.timeout(3):
+        async with left.controller.ble_lock:
+            deleting = asyncio.create_task(
+                hass.services.async_call(
+                    DOMAIN,
+                    "rmcontrol_alarm_list",
+                    {"device_id": ["both"], "operation": "delete", "slot": 5, "confirm": True},
+                    blocking=True,
+                )
+            )
+            await waiting.wait()
+            if interrupt == "stop":
+                await hass.services.async_call(
+                    DOMAIN, "stop_all", {"device_id": ["right"]}, blocking=True
+                )
+            else:
+                selected.remove(right)
+        with raises_key("action_stopped" if interrupt == "stop" else "bed_changed"):
+            await deleting
+    assert _writes(first) == []
+    assert _writes(second) == (["6e016e01de"] if interrupt == "stop" else [])
+
+
+def test_countdown_uses_whole_seconds_and_retries_nonpositive_minutes():
+    now = datetime(2026, 12, 29, 0, 0, 30, tzinfo=UTC)
+    assert countdown_minutes(now + timedelta(seconds=30), now) == 1440
+    assert countdown_minutes(now - timedelta(seconds=30), now) == 1439
+
+
+@pytest.mark.parametrize("product", ["HNRN", "HQRN", "HSRN", "HURN", "M7RN", "MJRN", "MHRN:HNRN"])
+async def test_anti_snore_options_require_the_bed_report(hass, receivers, product):
+    coordinator, client = await receivers(product)
+    controller = coordinator.controller
+    assert not controller.supports_rmcontrol_anti_snore
+    _emit(client, "6e09200603020000a2")
+    assert controller.supports_rmcontrol_anti_snore
+    entity = next(
+        e
+        for e in _select_entities_for(hass, coordinator)
+        if e.unique_id.endswith("_rmcontrol_anti_snore_time")
+    )
+    await entity.async_select_option("5")
+    assert _writes(client) == ["6e0a20060501020005ab"]
+    _emit(client, "6e0a2006050200020ab1")
+    assert coordinator.controller_state["rmcontrol_anti_snore_time_option"] == "10"
+
+
+@pytest.mark.parametrize(
+    ("mode", "value"),
+    [
+        ("count", 0),
+        ("count", 31),
+        ("count", 3.5),
+        ("time", 1),
+        ("time", 6),
+        ("time", 255),
+        ("time", 5.9),
+    ],
+)
+async def test_current_anti_snore_service_preflights_all_targets(hass, receivers, mode, value):
+    _, legacy = await receivers("HNRN", current=False, replies=("6e20090603020000a2",))
+    _, current = await receivers("HNRN", replies=("6e09200603020000a2",))
+    with raises_key("rmcontrol_anti_snore_value"):
+        await hass.services.async_call(
+            DOMAIN,
+            "rmcontrol_anti_snore",
+            {
+                "device_id": ["bed"],
+                "operation": "configure",
+                "mode": mode,
+                "value": value,
+            },
+            blocking=True,
+        )
+    assert _writes(legacy) == _writes(current) == []
+
+
+def _reply_to_alarm_list(client, frame):
+    async def write(_uuid, payload, **_kwargs):
+        if payload.hex() == "6e0820050100009c":
+            _emit(client, frame)
+
+    client.write_gatt_char.side_effect = write
+
+
+@pytest.mark.parametrize("reply", ["occupied", "silent", "slot_taken"])
+async def test_add_repeat_alarm_queries_writing_link(hass, receivers, monkeypatch, reply):
+    coordinator, client = await receivers("N6RN")
+    if reply != "silent":
+        _reply_to_alarm_list(client, "6e0d200501020100061e46ff0d")
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.rmcontrol.controller.dt_util.now",
+        lambda: datetime(2026, 12, 29, 4, 0, tzinfo=UTC),
+    )
+
+    async def set_alarm(confirmed, **fields):
+        await hass.services.async_call(
+            DOMAIN,
+            "set_alarm",
+            {
+                "device_id": ["bed"],
+                "enabled": True,
+                "time": "06:30:00",
+                "wake_action": "anti_snore",
+                "confirm_slot_overwrite": confirmed,
+                **fields,
+            },
+            blocking=True,
+        )
+
+    with raises_key("rmcontrol_alarm_confirm_slot"):
+        await set_alarm(False)
+    assert _writes(client) == []
+    query, add = "6e0820050100009c", "6e0d200501010200061e46010f"
+    if reply == "silent":
+        with raises_key("rmcontrol_alarm_list_unread"):
+            await set_alarm(True)
+        assert _writes(client) == [query]
+        await set_alarm(False, slot=2)
+        assert _writes(client) == [query, add, query]
+    elif reply == "slot_taken":
+
+        async def rejected_add():
+            with raises_key("rmcontrol_alarm_changed"):
+                await set_alarm(True)
+
+        # The query must finish before the lock is held for an attempted mutation.
+        original = coordinator.controller._write_gatt_with_retry
+
+        async def write(uuid, payload, **kwargs):
+            if payload.hex() == add:
+                async with coordinator.controller._ble_lock:
+                    pending = asyncio.create_task(original(uuid, payload, **kwargs))
+                    await asyncio.sleep(0)
+                    _emit(client, _alarm_report(2, 2, 6, 0))
+                await pending
+            else:
+                await original(uuid, payload, **kwargs)
+
+        monkeypatch.setattr(coordinator.controller, "_write_gatt_with_retry", write)
+        await rejected_add()
+        assert _writes(client) == [query]
+    else:
+        await set_alarm(True)
+        assert _writes(client) == [query, add, query]
+
+
+@pytest.mark.parametrize(
+    ("peer", "paired"),
+    [
+        ("silent", False),
+        ("readable", False),
+        ("slot_taken", False),
+        ("readable", True),
+    ],
+)
+async def test_batch_repeat_alarm_queries_and_checks_every_receiver(
+    hass,
+    receivers,
+    monkeypatch,
+    peer,
+    paired,
+):
+    coordinator, first = await receivers("N6RN")
+    other, second = await receivers("N6RN")
+    if paired:
+        entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "repeat-pair"})
+        entry.add_to_hass(hass)
+        pair = PairedBedCoordinator(
+            hass,
+            entry,
+            {"left": coordinator, "right": other},
+            connection_mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        )
+        monkeypatch.setattr(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            lambda *_, **_kwargs: ([(pair, "both")], []),
+        )
+    _reply_to_alarm_list(first, "6e0d200501020100061e46ff0d")
+    if peer != "silent":
+        _reply_to_alarm_list(second, _alarm_report(2, 2, 6, 0))
+    writes = MagicMock()
+    writes.attach_mock(first.write_gatt_char, "first")
+    writes.attach_mock(second.write_gatt_char, "second")
+
+    query = "6e0820050100009c"
+    add = "6e0d200501010200061e46010f"
+    if paired:
+        sent = asyncio.Event()
+        previous = first.write_gatt_char.side_effect
+        original = other.controller._write_gatt_with_retry
+
+        async def write_first(uuid, payload, **kwargs):
+            await previous(uuid, payload, **kwargs)
+            if payload.hex() == query and first.write_gatt_char.await_count == 3:
+                sent.set()
+
+        async def write_other(uuid, payload, **kwargs):
+            if payload.hex() != query:
+                async with asyncio.timeout(3):
+                    await sent.wait()
+            await original(uuid, payload, **kwargs)
+
+        first.write_gatt_char.side_effect = write_first
+        monkeypatch.setattr(other.controller, "_write_gatt_with_retry", write_other)
+    elif peer == "slot_taken":
+        original = coordinator.controller._write_gatt_with_retry
+
+        async def write(uuid, payload, **kwargs):
+            if payload.hex() == add:
+                _emit(second, _alarm_report(2, 1, 7, 0))
+            await original(uuid, payload, **kwargs)
+
+        monkeypatch.setattr(coordinator.controller, "_write_gatt_with_retry", write)
+
+    async def save():
+        await hass.services.async_call(
+            DOMAIN,
+            "set_alarm",
+            {
+                "device_id": ["bed"],
+                "enabled": True,
+                "time": "06:30:00",
+                "wake_action": "anti_snore",
+                "confirm_slot_overwrite": True,
+            },
+            blocking=True,
+        )
+
+    if peer == "readable":
+        await save()
+        assert [(call[0], call.args[1].hex()) for call in writes.mock_calls] == [
+            ("first", query),
+            ("second", query),
+            ("first", add),
+            ("first", query),
+            ("second", "6e0d200501010100061e46010e"),
+            ("second", query),
+        ]
+    else:
+        with raises_key(
+            "rmcontrol_alarm_list_unread" if peer == "silent" else "rmcontrol_alarm_changed"
+        ):
+            await save()
+        assert _writes(first) == _writes(second) == [query]
+
+
+async def test_legacy_anti_snore_service_keeps_its_released_numeric_coercion(hass, receivers):
+    _, legacy = await receivers("HNRN", current=False, replies=("6e20090603020000a2",))
+    await hass.services.async_call(
+        DOMAIN,
+        "rmcontrol_anti_snore",
+        {
+            "device_id": ["bed"],
+            "operation": "configure",
+            "mode": "time",
+            "value": 5.9,
+        },
+        blocking=True,
+    )
+    assert _writes(legacy) == ["6e200a060501020005ab"]
+
+
+@pytest.mark.parametrize("interrupt", ["before_write", "after_first_frame"])
+async def test_countdown_stop_protects_first_submission_and_finishes_started_pair(
+    hass,
+    receivers,
+    monkeypatch,
+    interrupt,
+):
+    coordinator, client = await receivers("ADRM")
+    async with asyncio.timeout(3):
+        waiting = asyncio.Event()
+        finish_write = asyncio.Event()
+        if interrupt == "before_write":
+            original = coordinator.controller._write_gatt_with_retry
+
+            async def await_lane(uuid, payload, **kwargs):
+                if payload[1] == 5:
+                    waiting.set()
+                    await finish_write.wait()
+                await original(uuid, payload, **kwargs)
+
+            monkeypatch.setattr(coordinator.controller, "_write_gatt_with_retry", await_lane)
+        else:
+
+            async def write(_uuid, payload, **_kwargs):
+                if payload[1] == 5:
+                    waiting.set()
+                    await finish_write.wait()
+
+            client.write_gatt_char.side_effect = write
+
+        schedule = asyncio.create_task(
+            hass.services.async_call(
+                DOMAIN,
+                "set_alarm",
+                {
+                    "device_id": ["bed"],
+                    "enabled": True,
+                    "time": "06:30:00",
+                    "wake_action": "lounge",
+                },
+                blocking=True,
+            )
+        )
+        await waiting.wait()
+        stop_epoch = coordinator.stop_epoch
+        stop = asyncio.create_task(
+            hass.services.async_call(
+                DOMAIN,
+                "stop_all",
+                {"device_id": ["bed"]},
+                blocking=True,
+            )
+        )
+        while coordinator.stop_epoch == stop_epoch:
+            await asyncio.sleep(0)
+        finish_write.set()
+        await asyncio.gather(schedule, stop)
+    assert [packet[2:4] for packet in _writes(client)] == (
+        ["05", "06", "01"] if interrupt == "after_first_frame" else ["01"]
+    )
+
+
+async def test_auxiliary_reports_keep_branches_and_positions(hass, receivers):
+    coordinator, client = await receivers("LCRN")
+    for branch, body in ((2, (1, 0, 20)), (3, (2, 0, 40)), (2, (3, 0, 30))):
+        _emit(client, richmat.record_len_20(17, branch, 2, body).hex())
+    assert coordinator.controller.protocol_diagnostics["auxiliary_reports"]["heating"] == {
+        "2:1": {"branch": 2, "position": 1, "timer_type": 2, "timer_value": 20},
+        "3:2": {"branch": 3, "position": 2, "temperature": 40},
+        "2:3": {"branch": 2, "position": 3, "timer_type": 2, "timer_value": 30},
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "russian", "expected"),
+    [
+        ("N6RN Receiver", False, "N6RN"),
+        ("OTRM Base", False, "OTRM"),
+        ("OTRM Base", True, "O0RM"),
+        ("DEVICE 200i", False, None),
+        ("200i", False, None),
+        ("QRRN Base", False, None),
+        ("GXRN Seat", False, None),
+        ("ZRS1 Base", False, None),
+        ("RNRN Base", False, None),
+        ("FWRM Desk", False, "FWRM"),
+    ],
+)
+def test_scan_admission_and_product_selection_are_independent(name, russian, expected):
+    from custom_components.adjustable_bed.beds.rmcontrol.discovery import (
+        current_scan_words,
+        current_suggested_product,
+    )
+
+    assert len(current_scan_words()) == 872
+    assert current_suggested_product(name, russian=russian) == expected
+
+
+@pytest.mark.parametrize(
+    ("literal", "kind", "values"),
+    [
+        ("6e900000063236", "desk_height", {"inch": False, "inch_height": 65.0, "cm_height": 65.0}),
+        (
+            "6e94010000000006320c460300073ed5",
+            "desk_height",
+            {
+                "inch": True,
+                "inch_height": 30.0,
+                "cm_height": 76.2,
+                "minimum": 65.0,
+                "maximum": 127.0,
+            },
+        ),
+        (
+            "6e210d0f0102028a123456784e",
+            "desk_motor_height",
+            {
+                "height": 65.0,
+                "desk_code": 0x12345678,
+            },
+        ),
+        (
+            "6e210a0f0102028a0037",
+            "desk_motor_height",
+            {
+                "height": 65.0,
+                "desk_code": 0x02028A00,
+            },
+        ),
+        (
+            "6e21120f060301028a001e00140000000078",
+            "desk_pair_status",
+            {
+                "online": True,
+                "height": 65.0,
+                "sedentary_setting": 30,
+                "sedentary_countdown": 20,
+                "desk_code": 0,
+            },
+        ),
+    ],
+)
+def test_desk_vectors_reassemble_at_every_boundary(literal, kind, values):
+    from custom_components.adjustable_bed.beds.rmcontrol.desk import DeskNotifications
+
+    frame = bytes.fromhex(literal)
+    for split in range(len(frame)):
+        parser = DeskNotifications()
+        assert parser.feed(frame[:split]) == ()
+        assert parser.feed(frame[split:]) == (Notification(kind, values),)
+
+
+def test_desk_rejects_the_nine_byte_height_candidate():
+    from custom_components.adjustable_bed.beds.rmcontrol.desk import DeskNotifications
+
+    assert DeskNotifications().feed(bytes.fromhex("6e21090f0102028a36")) == ()
+
+
+def test_desk_rejects_a_pair_status_that_overlaps_its_header():
+    from custom_components.adjustable_bed.beds.rmcontrol.desk import DeskNotifications
+
+    body = bytes.fromhex("6e210c0f060301028a001e")
+    assert DeskNotifications().feed(body + bytes((sum(body) & 255,))) == ()
+
+
+def test_current_auxiliary_guards_use_the_complete_record():
+    assert Notifications2141().feed(bytes.fromhex("6e08200702026001")) == ()
+    vectors = (
+        ("6e09200702020001a3", "lock", {"locked": True}),
+        (
+            "6e07200a0600a5",
+            "diagnostic",
+            {
+                "branch": 6,
+                "record": tuple(bytes.fromhex("6e07200a0600a5")),
+            },
+        ),
+        ("6e08200d010200a6", "blanket", {"branch": 1}),
+    )
+    for literal, kind, values in vectors:
+        assert Notifications2141().feed(bytes.fromhex(literal)) == (Notification(kind, values),)

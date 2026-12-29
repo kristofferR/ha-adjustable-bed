@@ -1134,30 +1134,99 @@ def _richmat_product_rows(
 
 
 def rmcontrol_2141_cases() -> Iterator[Case]:
-    """The 21.4.1 details rows, the selected side and both encodings."""
+    """Every selectable layout's exact controls, on framed and Nordic links."""
     from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
     from custom_components.adjustable_bed.beds.rmcontrol.protocol import build_light_timer
-    from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import action_frame
 
-    for sid in sorted(scenario_ids("rmcontrol:2141:")):
-        setup = scenario(sid)
-        _, _, model, *mixed = sid.split(":")
+    def frame(code: int, nordic: bool) -> bytes:
+        if nordic:
+            return bytes((code,))
+        return bytes((0x6E, 1, code, 0, (0x6F + code) & 255))
+
+    before = (
+        bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f"),
+        bytes.fromhex("6e09200603020000a2"), bytes.fromhex("6e09200901020201a6"),
+    )
+    for model in products.product_choices():
+        if model in products.DESKS:
+            continue
         profile = products.product_profile(model)
-        side = ("left", "right", "both").index(setup.entry_data.get("rmcontrol_side", "left"))
-        nordic = bool(mixed)
-        rows = {}
-        for item in profile.actions:
-            if item.getter != products.DETAILS:
-                continue
-            rows[item.action] = action_frame(
-                item.nordic_short_opcode if nordic else item.short_opcode, side, nordic,
+        for nordic in (False, True):
+            suffix = ":nordic" if nordic else ""
+            name = model + suffix
+            base = "rmcontrol:2141:T5RN:w1-n1" if nordic else "rmcontrol:2141:T5RN"
+            setup = scenario(base, id="rmcontrol:2141:" + name,
+                             entry_data={"rmcontrol_product": "21.4.1:" + model})
+            rows = {}
+            for item in profile.actions:
+                if item.getter != products.DETAILS:
+                    continue
+                opcode = item.nordic_short_opcode if nordic else item.short_opcode
+                key = f"{item.action}:{item.occurrence}"
+                if item.operate != "longPress" and opcode not in (0, 0xD9):
+                    rows[key] = frame(opcode, nordic)
+                if item.operate in ("longPress", "shortAndLongPress") and item.long_opcode != 0:
+                    rows[key + ":long"] = frame(item.long_opcode, nordic)
+            if profile.settings.is_have_light_strip:
+                timers = (0, 1800, 3600, 14400, 28800) if profile.code == "RNRN" else (0, 300, 600, 900)
+                rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
+            yield Case("rmcontrol_2141", name, setup, rows, before=before)
+
+
+def _rmcontrol_alarm_profiles() -> Iterator[tuple[str, tuple[int, ...], bool]]:
+    from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
+
+    for model in products.product_choices():
+        if model in products.DESKS:
+            continue
+        profile = products.product_profile(model)
+        modes = tuple(row.short_opcode for row in profile.actions if row.getter == products.ALARMS)
+        if modes:
+            yield model, modes, profile.settings.is_support_repeat_alarm
+
+
+@pytest.mark.parametrize(
+    ("model", "modes", "repeat"),
+    tuple(_rmcontrol_alarm_profiles()),
+    ids=lambda value: value if isinstance(value, str) else None,
+)
+def test_rmcontrol_2141_alarm_modes_reach_the_shared_action(
+    model: str, modes: tuple[int, ...], repeat: bool,
+) -> None:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    def wake_actions(controller: Any) -> Iterator[Operation]:
+        async def set_alarm(wake_action: str) -> None:
+            request = AlarmRequest(
+                enabled=True, hour=6, minute=30, slot=1, wake_action=wake_action,
+                reference_time=datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC),
             )
-            if item.operate == "shortAndLongPress":
-                rows[item.action + ":long"] = action_frame(item.long_opcode, side, nordic)
-        if profile.settings.is_have_light_strip:
-            timers = (0, 1800, 3600, 14400, 28800) if model == "RNRN" else (0, 300, 600, 900)
-            rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
-        yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
+            controller.validate_alarm(request)
+            await controller.configure_alarm(request)
+
+        for name in controller.alarm_capability.wake_actions:
+            yield f"action:set_alarm:{name}", functools.partial(set_alarm, name)
+
+    setup = scenario(
+        "rmcontrol:2141:T5RN",
+        id=f"rmcontrol:2141:{model}:alarm-modes",
+        entry_data={"rmcontrol_product": "21.4.1:" + model},
+    )
+    drive = asyncio.run(entity_sends(
+        setup, before=(bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f")),
+        family_actions=wake_actions, only=lambda _domain, _entity: False,
+    ))
+    assert not drive.failures
+    frames = []
+    for code in set(modes):
+        body = (
+            bytes.fromhex("6e0d200501010100061e") + bytes((code, 1))
+            if repeat else bytes((0x6E, 6, 0, code))
+        )
+        frames.append(body + bytes((sum(body) & 255,)))
+    assert not set(frames).difference(
+        send.payload for send in drive.sends if "action:set_alarm:" in send.source
+    )
 
 
 def richmat_blbm_cases() -> Iterator[Case]:

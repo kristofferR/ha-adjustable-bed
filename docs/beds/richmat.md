@@ -2693,7 +2693,9 @@ be worked around by choosing an unrelated product.
 Choose **RMControl app** under Richmat, then select your exact product marked
 **RMControl 21.4.1**. The product choices with no version label continue to use
 the 21.3.7 route. **RMControl side** sets the side byte for framed controls.
-Nordic controls use a single byte.
+Nordic controls use a single byte. RNRN and V9RM offer separate Standard and
+Split head layouts. If the phone app shows a remote picker, select the model
+and remote together, for example **ZRS0 → B8TT**.
 
 The connection needs a write-with-response characteristic and a notification
 characteristic from the six RMControl services. If several services are
@@ -2706,11 +2708,24 @@ subscribes before sending Exit Limit. A new connection selects its own roles.
 - T5RN's **Massage off** sends the command that fires after a five-second hold
   in the phone app. The app's short press sends the same command as increasing
   head massage intensity, which Home Assistant labels as an alternate button.
-- RNRN has head and foot movement, a light toggle and the light duration
-  choices shown below. The timer requires the bed to report light support.
-- ADRM supports a countdown wake action. MXRN supports weekly wake actions.
-  Both expose the shared clock and alarm actions. Timezone synchronization
-  sends epoch seconds and a whole-hour zone followed by the local calendar.
+- RNRN has head and foot movement, massage, memory, a bed speaker and a
+  control-box lock. Split head adds synchronization. RNRN, PARN, LCRN and
+  V9RM Split head offer eight light colors once the bed reports light support.
+- The model's alarm modes appear through the shared clock and alarm actions.
+  The bed's capability reply enables the Settings alarm on most models.
+  PNRN and models with a Clock button have their own entry. Repeat-alarm models
+  support one-time or weekly alarms in slots 1 to 7. The
+  [repeat alarm list action](../SERVICES.md#rmcontrol_alarm_list) reads those
+  alarms, toggles a reported row when its command is distinct, and deletes all
+  alarms in a confirmed slot. Home Assistant keeps the selected link open to
+  collect replies and shows the list as unknown when a refresh returns none.
+- HNRN, HQRN, HSRN, HURN, M7RN and MJRN offer anti-snore settings after the bed
+  reports the required capability. Set 1 to 30 nudges or a duration from 5 to
+  30 minutes in steps of 5. D1RM and D9RM have a massage timer with Off, 10, 20
+  and 30 minute choices.
+- FWRM and WFRM offer desk height, a target height in centimetres, a display
+  unit selector, up/down, reset, three memory recalls and refresh. The app's
+  desk route uses its own frames even on a Nordic connection.
 - Holding movement starts on the first 100 ms tick. Releasing before that
   tick sends nothing. A press that started sends STOP on its command side
   and starting connection. A replacement connection does not receive the
@@ -2827,11 +2842,43 @@ preceding bytes. The receiver can fragment or combine records in a notification.
 | MXRN | Yoga position | Wake action | `6B` |  |
 | MXRN | Memory position 1 | Wake action | `2E` |  |
 | MXRN | Memory position 2 | Wake action | `2F` |  |
+| RNRN | USB music on/off | Tap | `6E 01 C4 00 33` | `C4` |
+| RNRN | Control box lock | Long press | `6E 01 84 00 F3` | `84` |
 | RNRN | Bed light | Tap | `6E 01 3C 00 AB` | `3C` |
+| RNRN | Bluetooth music on/off | Tap | `6E 01 D8 00 47` | `D8` |
+| RNRN | Music volume up | Tap | `6E 01 D4 00 43` | `D4` |
+| RNRN | Music volume down | Tap | `6E 01 D5 00 44` | `D5` |
+| RNRN | Music massage off | Tap | `6E 01 DC 00 4B` | `DC` |
+| RNRN | Music massage level 1 | Tap | `6E 01 DD 00 4C` | `DD` |
+| RNRN | Music massage level 2 | Tap | `6E 01 DE 00 4D` | `DE` |
+| RNRN | Music massage level 3 | Tap | `6E 01 DF 00 4E` | `DF` |
+| RNRN | Play or pause music | Tap | `6E 01 D7 00 46` | `D7` |
+| RNRN | Previous music track | Tap | `6E 01 D2 00 41` | `D2` |
+| RNRN | Next music track | Tap | `6E 01 D3 00 42` | `D3` |
 | RNRN | Head up | Hold | `6E 01 24 00 93` | `24` |
+| RNRN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| RNRN | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
 | RNRN | Foot up | Hold | `6E 01 26 00 95` | `26` |
 | RNRN | Head down | Hold | `6E 01 25 00 94` | `25` |
+| RNRN | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
 | RNRN | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| RNRN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| RNRN | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
+| RNRN | Anti-snore | Tap | `6E 01 46 00 B5` | `46` |
+| RNRN | Anti-snore | Long press | `6E 01 69 00 D8` | `69` |
+| RNRN | Massage mode all off | Tap | `6E 01 5E 00 CD` | `5E` |
+| RNRN | Massage head off | Tap | `6E 01 98 00 07` | `98` |
+| RNRN | Massage head intensity mode 1 | Tap | `6E 01 99 00 08` | `99` |
+| RNRN | Massage head intensity mode 2 | Tap | `6E 01 9A 00 09` | `9A` |
+| RNRN | Massage head intensity mode 3 | Tap | `6E 01 9B 00 0A` | `9B` |
+| RNRN | Massage mode change | Tap | `6E 01 48 00 B7` | `48` |
+| RNRN | Massage foot off | Tap | `6E 01 9C 00 0B` | `9C` |
+| RNRN | Massage foot intensity mode 1 | Tap | `6E 01 9D 00 0C` | `9D` |
+| RNRN | Massage foot intensity mode 2 | Tap | `6E 01 9E 00 0D` | `9E` |
+| RNRN | Massage foot intensity mode 3 | Tap | `6E 01 9F 00 0E` | `9F` |
+| RNRN | Massage 10 minute timer | Tap | `6E 01 5F 00 CE` | `5F` |
+| RNRN | Massage 20 minute timer | Tap | `6E 01 63 00 D2` | `63` |
+| RNRN | Massage 30 minute timer | Tap | `6E 01 61 00 D0` | `61` |
 | T5RN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
 | T5RN | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
 | T5RN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
@@ -2862,6 +2909,17 @@ preceding bytes. The receiver can fragment or combine records in a notification.
 | RNRN | 1 hr | `6E 0B 0E 10 97` |
 | RNRN | 4 hr | `6E 0B 38 40 F1` |
 | RNRN | 8 hr | `6E 0B 70 80 69` |
+
+| Product | Massage timer | Framed (left) | Nordic |
+|---|---|---|---|
+| D1RM | Off | `6E 01 5E 00 CD` | `5E` |
+| D1RM | 10 min | `6E 01 5F 00 CE` | `5F` |
+| D1RM | 20 min | `6E 01 63 00 D2` | `63` |
+| D1RM | 30 min | `6E 01 61 00 D0` | `61` |
+| D9RM | Off | `6E 01 8B 00 FA` | `8B` |
+| D9RM | 10 min | `6E 01 5F 00 CE` | `5F` |
+| D9RM | 20 min | `6E 01 63 00 D2` | `63` |
+| D9RM | 30 min | `6E 01 61 00 D0` | `61` |
 <!-- /generated -->
 
 #### Evidence
