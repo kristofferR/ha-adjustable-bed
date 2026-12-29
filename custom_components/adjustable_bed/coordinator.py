@@ -1236,7 +1236,8 @@ class AdjustableBedCoordinator(
             # Link loss can interrupt a motor release even without a running preset.
             return not only_releases()
         if self._bed_type == BED_TYPE_ADJUSTABLE_BED and not self.is_connected:
-            # The physical remote can start a preset HA has never seen.
+            # Reconnect for the receiver's STOP. Only the 5A table can
+            # interrupt an unobserved preset without pressing a motor key.
             return not only_releases()
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True

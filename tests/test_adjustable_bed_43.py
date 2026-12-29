@@ -799,6 +799,32 @@ async def test_sequential_stop_both_finishes_on_the_live_link_before_cold_peer(h
         await pair.async_shutdown()
 
 
+@pytest.mark.parametrize("recalled", [False, True], ids=["idle", "preset"])
+async def test_p1_split_cold_stop_only_moves_a_motor_after_a_known_recall(hass, recalled):
+    co, controller, _, _, _ = await _connected(hass, _data(), b"")
+    frames = []
+
+    async def write(_characteristic, frame, **_kwargs):
+        frames.append(frame.hex())
+
+    async def reconnect(**_kwargs):
+        await _attach_link(co, b"", write=write)
+        return True
+
+    try:
+        with virtual_clock():
+            if recalled:
+                await controller.preset_flat()
+            await co.async_disconnect(reason="idle_timeout")
+            with patch.object(co, "async_ensure_connected", side_effect=reconnect) as connect:
+                await co.async_stop_command()
+            connect.assert_awaited_once()
+        interrupt = ["08020000000400000000"] if recalled else []
+        assert frames == ["000b", "0204", *interrupt, *(["08020000000000000000"] * 3)]
+    finally:
+        await co.async_shutdown()
+
+
 async def test_p1_split_interrupts_a_preset_only_for_explicit_stop(hass):
     co, controller, client, _, _ = await _connected(hass, _data(), b"")
     await controller.preset_flat()

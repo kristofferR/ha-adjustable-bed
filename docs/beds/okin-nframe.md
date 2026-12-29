@@ -5362,9 +5362,12 @@ Home Assistant sends releases on the original link before admitting the
 next command. A normal touch release sends STOP immediately and 100 ms later.
 Split position releases add a third STOP at 200 ms. A delayed query never
 replaces a STOP. Movement from the app's one-shot route is bounded and also
-released by Home Assistant. An explicit Stop can reopen the link when a preset
-may still be running. On a P1 split receiver, it uses the shared foot key to
-interrupt the preset before sending the ordinary release frames.
+released by Home Assistant. An explicit Stop can reopen the link. On a P1 split
+receiver, Stop taps the shared foot key before releasing it only when Home
+Assistant has started a preset within the last 45 seconds and no motor key has
+followed. Otherwise that tap could raise the feet on an idle bed. P1 does not
+report presets started with the physical remote. Home Assistant sends the
+ordinary release frames, which may leave such a preset running.
 
 #### Notifications
 
