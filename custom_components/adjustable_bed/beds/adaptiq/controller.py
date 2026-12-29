@@ -14,6 +14,7 @@ from bleak.exc import BleakError
 from ...card import CARD_FIRMNESS, CARD_MASSAGE
 from ...codec import adaptiq as wire
 from ...command_scheduler import note_frame_skipped
+from ...const import ADAPTIQ_VARIANT_V2, VARIANT_AUTO
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import adaptiq as app
 from ..base import BedController, ProfileExecution, require_controller
@@ -36,7 +37,13 @@ if TYPE_CHECKING:
     from bleak.backends.service import BleakGATTServiceCollection
 
     from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
     from ..lifecycle import ControllerSession
+
+
+async def build_controller(ctx: BuildContext) -> AdaptiqController:
+    profile = app.ADAPTIQ_V2 if ctx.variant == ADAPTIQ_VARIANT_V2 else app.ADAPTIQ
+    return AdaptiqController(ctx.coordinator, profile)
 
 
 @dataclass(slots=True)
@@ -50,11 +57,14 @@ class Link:
     feedback: state.Feedback = field(default_factory=state.Feedback)
 
 
-class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
-    profile = app.ADAPTIQ
+class _FlowStarted(Exception):
+    """Skip the startup sweep when the bed begins Flow during slot restore."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+
+class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
+    def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.AdaptiqProfile) -> None:
         super().__init__(coordinator)
+        self.profile = profile
         self._link: Link | None = None
         self._comfort: Comfort | None = None
 
@@ -113,6 +123,11 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
     @property
     def persisted_app_state(self) -> dict[str, object]:
         return self._comfort.stored() if self._comfort else {}
+
+    @property
+    def persisted_app_state_key(self) -> str:
+        # Both models keep the same five-cell profile per mattress.
+        return VARIANT_AUTO
 
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         self._comfort = Comfort.restore(dict(state)) if state else None
@@ -199,22 +214,30 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                             if char.uuid in wire.FEEDBACK:
                                 raise
                     if "read" in char.properties:
+                        version = link.reports.get(char.uuid, 0)
                         try:
                             data = await link.client.read_gatt_char(char)
                         except BleakError:
                             continue
                         if not self._current(link):
                             raise BedNotConnectedError
-                        self.forward_controller_state_updates(
-                            *link.feedback.decode(char.uuid, bytes(data))
-                        )
+                        # A notification can replace the value while the read is pending.
+                        if link.reports.get(char.uuid, 0) == version:
+                            self.forward_controller_state_updates(
+                                *link.feedback.decode(char.uuid, bytes(data))
+                            )
 
     async def async_after_connect(self, session: ControllerSession) -> None:
         # Only a confirmed selection enables automatic writes. Never hydrate
         # app assignments from zero-filled or unassigned mattress readbacks.
         if self._comfort and self._comfort.reapply:
-            request = self._comfort.slot_plan(sweep(self._comfort.selected.levels))
-            await self._send(request.writes, startup=True)
+            # Every nonzero signed mode suppresses pressure changes, even a mode
+            # that has no label. Missing feedback has the app's default of zero.
+            flow = self._live().feedback.mode
+            targets = sweep(self._comfort.selected.levels) if flow in (None, 0) else []
+            request = self._comfort.slot_plan(targets)
+            with suppress(_FlowStarted):
+                await self._send(request.writes, startup=True)
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
@@ -265,15 +288,22 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
     ) -> None:
         link = self._live()
         cancel = asyncio.Event() if startup else self._coordinator.cancel_command
+        available: list[tuple[wire.Write, BleakGATTCharacteristic]] = []
         for write in writes:
             char = link.writers.get(write.uuid)
             if char is None or "write" not in char.properties:
+                # V2 hides zone five, but its shared sweep still writes it
+                # whenever the link has a with-response destination.
+                if self.profile.visible_zones == 4 and write.uuid == wire.TARGET[-1]:
+                    continue
                 raise BedNotConnectedError("adaptiq_no_writer")
+            available.append((write, char))
         last_target: float | None = None
         loop = asyncio.get_running_loop()
-        for write in writes:
-            char = link.writers[write.uuid]
-            if write.uuid in wire.TARGET:
+        for write, char in available:
+            is_target = write.uuid in wire.TARGET
+            check_flow = startup and is_target and last_target is None
+            if is_target:
                 if last_target is not None:
                     await asyncio.sleep(
                         max(0, last_target + self.profile.interval_ms / 1000 - loop.time())
@@ -289,6 +319,13 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     or link.services.characteristics.get(char.handle) is not char
                 ):
                     raise BedNotConnectedError
+
+            def before_write(check_flow: bool = check_flow) -> None:
+                check()
+                # A notification can arrive during slot writes or while the
+                # first pressure frame waits for the GATT write lane.
+                if check_flow and link.feedback.mode not in (None, 0):
+                    raise _FlowStarted
 
             # A report that arrives during the write takes priority over the
             # requested value. Only cache a duration once the write succeeds.
@@ -311,7 +348,7 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     characteristic=char,
                     expected_client=link.client,
                     cancel_event=cancel,
-                    before_write=check,
+                    before_write=before_write,
                     on_submit=(
                         partial(self._before_clear, clears[write.uuid])
                         if clears and write.uuid in clears
@@ -335,6 +372,8 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                 raise invalid("adaptiq_disable_detection")
 
     def profile_plan(self, operation: str, **options: Any) -> Plan:
+        if (zone := options.get("zone")) is not None and zone > self.profile.visible_zones:
+            raise invalid("adaptiq_invalid_profile")
         if (
             options.get("body") is not None
             and operation not in ("preview_code", "select_profile")
@@ -406,7 +445,9 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     card=CARD_FIRMNESS,
                     cancel_running=False,
                 )
-                for i, key in enumerate(state.TARGET.values(), 1)
+                for i, key in enumerate(
+                    tuple(state.TARGET.values())[: self.profile.visible_zones], 1
+                )
             ),
             ControllerNumberSpec(
                 state.INTENSITY,
@@ -466,7 +507,7 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     card=CARD_FIRMNESS,
                     entity_category=None,
                 )
-                for key in state.CURRENT.values()
+                for key in tuple(state.CURRENT.values())[: self.profile.visible_zones]
             ),
             *(ControllerStateSensorSpec(key, key, key, "mdi:bed") for key in state.SLOTS.values()),
             ControllerStateSensorSpec(state.FIRMWARE, state.FIRMWARE, state.FIRMWARE, "mdi:chip"),

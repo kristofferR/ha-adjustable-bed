@@ -1,4 +1,4 @@
-"""Both clock runs of the fresh and explicitly restored Adaptiq mattress."""
+"""Both clock runs of V1 and V2, including an active Flow during restore."""
 
 from collections import defaultdict
 
@@ -10,7 +10,7 @@ from scripts.wire_beds.adaptiq import Mattress
 
 
 @pytest.mark.parametrize("instant", (0, 1))
-@pytest.mark.parametrize("sid", ("adaptiq", "adaptiq:restore"))
+@pytest.mark.parametrize("sid", ("adaptiq", "adaptiq:restore", "adaptiq:v2", "adaptiq:v2:restore-active"))
 def test_adaptiq_two_way(sid: str, instant: int) -> None:
     snapshot = wire_store.load(family="adaptiq")
     case = snapshot["scenarios"][sid]
@@ -27,14 +27,17 @@ def test_adaptiq_two_way(sid: str, instant: int) -> None:
         else:
             assert op.kind is True
             writes[op.command].append((op.at_ms, op.characteristic, op.payload.hex()))
-    assert len(subscribed) == 22
-    assert len([r for r in device if r[2] == "value"]) == 24
-    start = [*wire.SLOTS.values(), *wire.TARGET] if sid == "adaptiq:restore" else []
+    restore_active = sid == "adaptiq:v2:restore-active"
+    assert len(subscribed) == (20 if restore_active else 22)
+    assert len([r for r in device if r[2] == "value"]) == (22 if restore_active else 24)
+    start = list(wire.SLOTS.values()) if ":restore" in sid else []
+    if sid == "adaptiq:restore":
+        start.extend(wire.TARGET)
     assert [r[1] for r in writes["connect"]] == start
     assert bool(writes["switch:adaptiq_detection=on"]) == bool(start)
     assert writes["profile:enable"][0][1:] == (wire.DETECTION, "01")
     for name, frame, count in (
-        ("button:adaptiq_firm", "0000803f", 5),
+        ("button:adaptiq_firm", "0000803f", 4 if restore_active else 5),
         ("lease:expire", "00000000", 2),
         ("lease:stop", "00000000", 3),
     ):
@@ -54,7 +57,7 @@ def test_adaptiq_two_way(sid: str, instant: int) -> None:
     for key, value in (
         ("relaxation", "gentle_sway"),
         ("remaining", 7),
-        ("current_5", 1.0),
+        ("current_4" if restore_active else "current_5", 1.0),
         ("adjusting", True),
         ("firmware", "1.1.0"),
         ("detection", True),
@@ -65,6 +68,17 @@ def test_adaptiq_two_way(sid: str, instant: int) -> None:
         for i, flag in enumerate(wire.FLAGS[mask]):
             assert (f"adaptiq_{flag}", i in bits) in updates
     assert "SIM-1" not in str(published)
+    if ":v2" in sid:
+        assert not any(name.startswith("number:adaptiq_zone_5") for name in case["commands"])
+        absolute = writes["profile:absolute-edit"]
+        sweep_count = 4 if restore_active else 5
+        assert absolute[sweep_count + 2][1:] == (wire.TARGET[2], "cdcc4c3f")
+        assert absolute[-1][1:] == (wire.TARGET[3], "9a99193f")
+    if restore_active:
+        assert ("adaptiq_relaxation", "relax") in updates
+        mode_events = [(row[2], row[4]) for row in device if row[3] == wire.MODE]
+        assert mode_events[:2] == [("value", "00"), ("notify", "03")]
+        assert not any(op.characteristic in (wire.CURRENT[4], wire.TARGET[4]) for op in ops)
 
 
 def test_receiver_rejects_wrong_characteristic_and_width():

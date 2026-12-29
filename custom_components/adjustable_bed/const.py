@@ -2939,10 +2939,13 @@ LEGGETT_VARIANT_MLRM: Final = "mlrm"
 # own default is Keeson's.
 OKIN_RECEIVER_PULSE_DEFAULTS: Final = (7, 150)
 
+ADAPTIQ_VARIANT_V2: Final = "v2"
+
 # Detection signals that name the variant of the bed type they detected.
 VARIANT_SIGNALS: Final = {
     **{f"name:smartoffice_{variant}": (BED_TYPE_SMARTOFFICE, variant)
        for variant in ("dot_desk", "desk_bt", "topsky", "topsky_73p", "dot_tv")},
+    "service:adaptiq_v2": (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2),
     "name:ergomotion": (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
     "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),

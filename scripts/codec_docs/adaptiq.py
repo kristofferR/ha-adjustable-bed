@@ -8,21 +8,26 @@ GUIDE = "docs/beds/adaptiq.md"
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {app.ADAPTIQ.key: ("adaptiq",)}
+    return {profile.key: ("adaptiq",) for profile in app.PROFILES.values()}
 
 
 def profiles() -> str:
     return _block(
         _table(
-            ("Profile", "Bed type", "Advertised service", "Zone spacing"),
-            [
+            ("Profile", "Bed type", "Advertised service", "Visible zones", "Zone spacing"),
+            (
                 (
-                    app.ADAPTIQ.key,
+                    profile.key,
                     "`adaptiq`",
-                    f"`{app.ADVERTISED_SERVICE}`",
-                    f"{app.ADAPTIQ.interval_ms} ms",
+                    f"`{service}`",
+                    str(profile.visible_zones),
+                    f"{profile.interval_ms} ms",
                 )
-            ],
+                for profile, service in (
+                    (app.ADAPTIQ, app.ADVERTISED_SERVICE),
+                    (app.ADAPTIQ_V2, app.ADVERTISED_SERVICE_V2),
+                )
+            ),
         ),
         _table(
             ("Adjustment", "Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"),

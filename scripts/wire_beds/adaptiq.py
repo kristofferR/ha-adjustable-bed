@@ -1,4 +1,4 @@
-"""Adaptiq Sleep 1.2.0 (6362). Synthetic initial values and immediate pneumatic settling."""
+"""Adaptiq Sleep 1.2.0 and 1.4.0. Synthetic values and immediate pneumatic settling."""
 
 from __future__ import annotations
 
@@ -21,8 +21,9 @@ _ACTIVE, _DETECT = _uuid(11, 0), _uuid(4, 6)
 
 
 class Mattress:
-    def __init__(self, fresh: bool) -> None:
+    def __init__(self, fresh: bool, *, flow_after_slots: int = 0) -> None:
         self.fresh = fresh
+        self.flow_after_slots = flow_after_slots
         self.values = {
             **{_uuid(i, 0): bytes.fromhex("0000003f") for i in range(1, 11)},
             **{slot: bytes(20) for slot in _SLOTS},
@@ -66,6 +67,9 @@ class Mattress:
                 and all(data[i : i + 4] in _LEVELS for i in range(0, 20, 4))
             ):
                 publish(uuid, data)
+                if uuid == _uuid(3, 6) and self.flow_after_slots:
+                    publish(_MODE, self.flow_after_slots.to_bytes(1, signed=True))
+                    self.flow_after_slots = 0
             elif uuid == _PLAY and len(data) == 1 and data[0] <= 4:
                 publish(_MODE, data)
                 publish(_PROGRESS, bytes.fromhex("0000003f") if data[0] else bytes(4))
@@ -98,10 +102,22 @@ class Mattress:
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "adaptiq" or route.variant not in (None, "auto"):
+    if route.bed_type != "adaptiq" or route.variant not in (None, "auto", "v2"):
         return None
+    v2 = route.variant == "v2"
+    options = route.receiver_options
+    extra = {}
+    if v2:
+        extra["profile:absolute-edit"] = steps(
+            method("profile_action", "apply", body="a_type", weight_kg=110, posture="belly"),
+            method("profile_action", "edit_zone", zone=3, level=0.8),
+            method("profile_action", "store_edit", zone=4, level=0.6),
+        )
     return Recipe(
-        Mattress(route.sid == "adaptiq"),
+        Mattress(
+            route.sid in ("adaptiq", "adaptiq:v2"),
+            flow_after_slots=int(options.get("flow_after_slots", 0)),
+        ),
         extra={
             "profile:configure": steps(
                 method("profile_action", "assign", body="square", weight_kg=80, posture="back"),
@@ -112,7 +128,9 @@ def build(route: Route) -> Recipe | None:
             "profile:preview": method("profile_action", "preview_code", comfort_code="0234560"),
             "profile:import": method("profile_action", "import_code", comfort_code="0234560"),
             "profile:reset": method("profile_action", "reset_zones"),
-            "profile:onboarding": method("profile_action", "onboarding_edit", zone=5, level=0.9),
+            "profile:onboarding": method(
+                "profile_action", "onboarding_edit", zone=4 if v2 else 5, level=0.9
+            ),
             "profile:edits": steps(
                 method("profile_action", "edit_zone", zone=1, level=0.6),
                 method("profile_action", "store_edit", zone=2, level=0.8),
@@ -134,6 +152,7 @@ def build(route: Route) -> Recipe | None:
             "profile:remove": method("profile_action", "remove", posture="side"),
             "intensity:medium": set_value("number", "adaptiq_intensity", 0.5),
             "repeat:active": set_value("select", "adaptiq_relaxation", "gentle_sway"),
+            **extra,
         },
         finite=FiniteProbe(press("adaptiq_soft"), 150, 250, cancel_only=True),
     )
