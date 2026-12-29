@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBQ,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXX_LINK,
@@ -177,6 +178,7 @@ from .profiles.dunlopillo import CHOICES as DUNLOPILLO_CHOICES
 from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
+from .profiles.ergomotion_sync import route_choices as sync_route_choices
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
@@ -303,6 +305,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_ERGOBQ: {ERGOBQ_VARIANT_1_9: "ErgoBQ BED 1.9"},
+    BED_TYPE_ERGOMOTION_SYNC: sync_route_choices(None),
     "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
     BED_TYPE_DAUPHIN: dict(DAUPHIN_ROUTES),

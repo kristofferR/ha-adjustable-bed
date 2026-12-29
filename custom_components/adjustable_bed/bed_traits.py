@@ -88,6 +88,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
@@ -563,6 +564,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_AXIS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         connection_timeout=5, single_address_native_both=False,
+    ),
+    BED_TYPE_ERGOMOTION_SYNC: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5,
+        session_bound_stop=True, scoped_hold_release=True, single_address_native_both=False,
+        allow_position_estimates=False,
     ),
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     BED_TYPE_SEALY_SMART_LIFE: replace(

@@ -247,6 +247,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOBQ,
     BED_TYPE_ERGOGUEST,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FANGCHUIBO,
     BED_TYPE_FLEXX_LINK,
@@ -660,6 +661,7 @@ from .profile_migration import (
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
+from .profiles import ergomotion_sync as sync_app
 from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
@@ -779,7 +781,7 @@ _EXPLICIT_APP_HINTS = frozenset(
      "customatic_demo", "jobs", "berun", "dynasty_base_a", "junasleep",
      "somos", "softide", "askona", "kingkoil", "suta_king_koil", "ghostbed",
      "flexispot", "sleep_assist_pro", "easyctrl", "ergo_wellness", "amada",
-     "smart_base", BED_TYPE_EASY_REST, BED_TYPE_AEROFLEX, BED_TYPE_AXIS,
+     "smart_base", BED_TYPE_EASY_REST, BED_TYPE_AEROFLEX, BED_TYPE_AXIS, BED_TYPE_ERGOMOTION_SYNC,
      BED_TYPE_CHEERS_SMART_BED, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES}
 )
 
@@ -1518,7 +1520,7 @@ def _default_setup_route(bed_type: str) -> str:
 
     A row that asks its app's product starts on none, so nothing is guessed.
     """
-    if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH):
+    if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH, BED_TYPE_ERGOMOTION_SYNC):
         return VARIANT_AUTO
     if bed_type in VARIANT_REQUIRED_BED_TYPES and bed_type not in PRODUCT_QUESTION_BED_TYPES:
         apps = [variant for app_bed_type, variant in APP_VARIANT_CHOICES if app_bed_type == bed_type]
@@ -1796,6 +1798,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
         BED_TYPE_PURPLE_POWERBASE,
         BED_TYPE_AXIS,
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_ORE,
         BED_TYPE_HILDING_ANDERS,
@@ -3158,6 +3161,9 @@ class CapabilityReport:
     motion_receiver_error: str | None = None
     axis_receiver_error: str | None = None
     axis_verified_receiver: tuple[str, str | None] | None = None
+    # Address, layout and name from the BLE link whose writer was checked.
+    sync_verified_receiver: tuple[str, str | None, str | None] | None = None
+    sync_remote_mismatch: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
     # prediction is never a promise (issue #456).
@@ -3546,6 +3552,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._select_family_route(bed_type, hint)
             return await self._async_reconfigure_continue(exact=True)
         self._select_family_route(bed_type, variant)
+        if bed_type == BED_TYPE_ERGOMOTION_SYNC:
+            assert self._manual_data is not None and self._migration is not None
+            profile = setup_profile_for(self._manual_data)
+            assert profile is not None and profile.seed is not None
+            self._manual_data = profile.seed(self.hass, self._manual_data, self._discovery_info)
+            if variant is None and sync_app.is_released_dock_mancini(
+                self._migration.data, self._manual_data.get(CONF_BLE_DEVICE_NAME)
+            ):
+                self._manual_data[CONF_PROTOCOL_VARIANT] = "mancini"
+            return await self._async_reconfigure_continue(exact=True)
         if bed_type == "instant_comfort" or (variant is None and len(_setup_routes(bed_type)) >= 2):
             return await self.async_step_reconfigure_route()
         return await self._async_reconfigure_continue(exact=variant is not None)
@@ -3746,7 +3762,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_MORPHEUS, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_STAREEP,
             BED_TYPE_TSI_RFP, BED_TYPE_ZINUS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_DEWERT_SMART_REMOTE,
             BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, *_ROLE_CHECK_TYPES,
-            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
+            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_ERGOMOTION_SYNC, BED_TYPE_HARLEQUIN,
+            BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             BED_TYPE_FLEXX_LINK, "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
@@ -4171,6 +4188,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE
             and not self._sealy_smart_life_verified(self._pending_entry)
         ) or (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC
+            and not self._sync_probe_verified(self._pending_entry)
+        ) or (
             self._pending_entry.get(CONF_BED_TYPE) == "roewa"
             and isinstance(report, CapabilityReport)
             and report.roewa_profile_valid is False
@@ -4345,6 +4365,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._stage_langjue_right_layout(right, saved_right)
         if left.get(CONF_BED_TYPE) in relax_remote.MODELS:
             self._stage_relax_remote_right_model(right, saved_right)
+        if left.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC:
+            profile = setup_profile_for(right)
+            assert profile is not None and profile.seed is not None
+            right = profile.seed(self.hass, right, None)
         return right
 
     def _stage_relax_remote_right_model(
@@ -4461,6 +4485,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return "each_receiver", names
         if bed_type in relax_remote.MODELS and CONF_PROTOCOL_VARIANT not in right:
             return "each_receiver", names
+        if bed_type == BED_TYPE_ERGOMOTION_SYNC:
+            saved = self._pair_saved[SIDE_RIGHT]
+            right_variant = right.get(CONF_PROTOCOL_VARIANT)
+            right_name = right.get(CONF_BLE_DEVICE_NAME)
+            if (
+                right_variant not in sync_app.route_choices(right_name)
+                and resolve_profile_id(right) != resolve_profile_id(saved)
+                and not (right_variant == "mancini" and sync_app.is_released_dock_mancini(saved, right_name))
+            ):
+                return "each_receiver", names
         setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
         addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}
         if self._switch_back_right is None and any(
@@ -8571,6 +8605,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and report.axis_verified_receiver == selection
         )
 
+    def _sync_probe_verified(self, data: Mapping[str, Any]) -> bool:
+        """Require an exact writer check for the pending Sync receiver and layout."""
+        operation = self._operation
+        result = operation.result if operation is not None else None
+        report = result.payload if result is not None else None
+        return (
+            data is self._pending_entry
+            and result is not None
+            and result.succeeded
+            and isinstance(report, CapabilityReport)
+            and report.sync_verified_receiver is not None
+            and report.sync_verified_receiver[:2] == (data.get(CONF_ADDRESS), data.get(CONF_PROTOCOL_VARIANT))
+        )
+
     async def _async_create_selected_app_entry(
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
@@ -8719,6 +8767,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and self._axis_requires_verification(data)
             and not self._axis_probe_verified(data)
         ):
+            self._operation = None
+            return await self._finish_with_verify(data, title)
+        if bed_type == BED_TYPE_ERGOMOTION_SYNC and not self._sync_probe_verified(data):
             self._operation = None
             return await self._finish_with_verify(data, title)
         if bed_type in (*SONIC_RECEIVER_TYPES, BED_TYPE_HARLEQUIN) and data is not self._pending_entry:
@@ -9005,7 +9056,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_DEWERT_SMART_REMOTE, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, *JIECANG_MOTION_APPS,
                 BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
+                BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_ERGOMOTION_SYNC, BED_TYPE_HARLEQUIN,
+                BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_AEROFLEX, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
@@ -9070,7 +9122,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if (
             is_svenson or is_five_star
             or bed_type in (
-                BED_TYPE_AEROFLEX, BED_TYPE_AEROFLEX_BED, BED_TYPE_AXIS, BED_TYPE_MLILY_CLASSIC, BED_TYPE_ORTHO_TITAN_10,
+                BED_TYPE_AEROFLEX, BED_TYPE_AEROFLEX_BED, BED_TYPE_AXIS, BED_TYPE_ERGOMOTION_SYNC,
+                BED_TYPE_MLILY_CLASSIC, BED_TYPE_ORTHO_TITAN_10,
             )
         ) and entry_data is not self._pending_entry:
             self._operation = None
@@ -9281,6 +9334,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         and the disconnect across tasks would deadlock rather than re-enter.
         """
         assert self._pending_entry is not None
+        pending = self._pending_entry
         starcode_transport = (
             _starcode_initial_transport(
                 self._pending_entry,
@@ -9452,6 +9506,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AXIS
                 and report.axis_verified_receiver is None
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC
+                and (report.sync_verified_receiver is None or report.disconnect_failed)
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in SONIC_RECEIVER_TYPES
@@ -9643,6 +9701,28 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.AUTHENTICATION_FAILED
         else:
             outcome = OperationOutcome.SUCCESS
+            if (verified := report.sync_verified_receiver) is not None:
+                address, variant, name = verified
+                if (
+                    pending is self._pending_entry
+                    and (address, variant) == (pending.get(CONF_ADDRESS), pending.get(CONF_PROTOCOL_VARIANT))
+                    and name is not None and sync_app.receiver_prefix(name) is not None
+                ):
+                    saved = self._migration.data if self._migration is not None else {}
+                    legacy_dock = sync_app.is_released_dock_mancini(saved, name)
+                    retained_remote = (
+                        saved.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC
+                        and saved.get(CONF_PROTOCOL_VARIANT) == variant
+                    ) or (legacy_dock and variant == "mancini")
+                    initialize_name = (
+                        self._migration is None
+                        or sync_app.receiver_prefix(pending.get(CONF_BLE_DEVICE_NAME)) is None
+                    )
+                    if initialize_name and variant not in sync_app.route_choices(name) and not retained_remote:
+                        report.sync_remote_mismatch = name
+                        outcome = OperationOutcome.CONNECTION_FAILED
+                    elif initialize_name or legacy_dock:
+                        pending[CONF_BLE_DEVICE_NAME] = name
         return OperationResult(
             outcome=outcome,
             detail=report.error,
@@ -9730,6 +9810,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     async def _migration_probe_failure(self, report: CapabilityReport | None) -> str:
         """Explain why a guided change's connection check did not pass."""
         assert self._pending_entry is not None
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOMOTION_SYNC and report is not None:
+            return report.error or await self._format_capabilities(report)
         if report is not None and report.smartrest_backend_error is not None:
             return await self._smartrest_backend_failure(report.smartrest_backend_error)
         if report is not None and (key := report.hilding_anders_receiver_error) is not None:
@@ -9990,6 +10072,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_EASY_REST,
                 BED_TYPE_EMONS,
+                BED_TYPE_ERGOMOTION_SYNC,
                 BED_TYPE_FLEXX_LINK,
                 *LOWRIDER_CODEC_BED_TYPES,
                 BED_TYPE_MPE_V2,
@@ -10798,6 +10881,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             self.hass, client, address, protocol_variant or "", softide_335_name,
                         )
                         report.softide_335_receiver_valid = True
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_ERGOMOTION_SYNC:
+                        await async_import_modules(self.hass, "beds.ergomotion_sync")
+                        from .beds.ergomotion_sync import resolve_link, resolve_receiver_name
+
+                        name = resolve_receiver_name(self.hass, client, address, device.name)
+                        resolve_link(client, sync_app.transport_for_name(name))
+                        report.sync_verified_receiver = (address, protocol_variant, name)
                         report.writable_count = 1
                         return report
                     if axis_module is not None:
@@ -11813,6 +11905,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 report.disconnect_failed = True
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if bed_type == BED_TYPE_ERGOMOTION_SYNC:
+                report.connected = False
             if is_okin_key_remote:
                 report.flex_remote_receiver_valid = (
                     False if isinstance(err, BedNotConnectedError)
@@ -11927,6 +12021,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_AXIS,
                         BED_TYPE_BANVILLE,
                         BED_TYPE_CHEERS_SMART_BED,
+                        BED_TYPE_ERGOMOTION_SYNC,
                         *LOWRIDER_CODEC_BED_TYPES,
                         BED_TYPE_LUFFABENZPRO3,
                         BED_TYPE_OKIN_COWAY,
@@ -12428,6 +12523,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
             )
 
+        if (name := report.sync_remote_mismatch) is not None:
+            self._verify_form_shown = False
+            self._manual_data = {**self._pending_entry, CONF_BLE_DEVICE_NAME: name}
+            self._manual_data.pop(CONF_PROTOCOL_VARIANT, None)
+            self._recheck_answers = True
+            profile = setup_profile_for(self._manual_data)
+            assert profile is not None
+            return self._show_profile_questions(
+                profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "ergomotion_sync_select_remote"}
+            )
+
         if report.alya_transport_valid is False:
             self._verify_form_shown = False
             self._manual_data = dict(self._pending_entry)
@@ -12651,8 +12757,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         aeroflex_bed_unverified = bed_type == BED_TYPE_AEROFLEX_BED and (
             result is None or not result.succeeded
         )
+        sync_unverified = (
+            bed_type == BED_TYPE_ERGOMOTION_SYNC
+            and not self._sync_probe_verified(self._pending_entry)
+        )
         transport_mismatch = (
-            (
+            sync_unverified
+            or (
                 cheers.is_five_star(bed_type, self._pending_entry.get(CONF_PROTOCOL_VARIANT))
                 and (result is None or not result.succeeded or report.cheers_smart_bed_writer_valid is not True)
             )
@@ -12852,6 +12963,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         capabilities = ""
         if release_error:
             capabilities = release_error
+        elif sync_unverified and report.error:
+            capabilities = report.error
         elif axis_error is not None:
             capabilities = await _async_translation(
                 self.hass, "exceptions", f"{axis_error}.message", report.error or "",

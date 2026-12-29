@@ -1338,6 +1338,10 @@
       "local_name": "EZR[MN]*"
     },
     {
+      "local_name": "Ergo_dock*",
+      "connectable": true
+    },
+    {
       "local_name": "F0RM*"
     },
     {

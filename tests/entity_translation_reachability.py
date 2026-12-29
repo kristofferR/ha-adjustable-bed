@@ -101,6 +101,7 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_BANVILLE,
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_LP_COMFORT,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
@@ -204,6 +205,17 @@ async def factory_controllers() -> list[BedController]:
                     CONF_PRODUCT_TYPE: layout,
                 }
                 controllers.append(await create_controller(coordinator, bed_type, None, client=None))
+            continue
+        if bed_type == BED_TYPE_ERGOMOTION_SYNC:
+            from custom_components.adjustable_bed.profiles.ergomotion_sync import REMOTES
+
+            for variant, layout in REMOTES.items():
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data = {
+                    CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant,
+                    CONF_BLE_DEVICE_NAME: layout.prefix,
+                }
+                controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
             continue
         if bed_type in (BED_TYPE_BANVILLE, BED_TYPE_HARLEQUIN):
             # Manual receiver selection has no default. The saved routes declare
