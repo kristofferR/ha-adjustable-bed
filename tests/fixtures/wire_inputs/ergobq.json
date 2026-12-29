@@ -4,6 +4,10 @@
   },
   "scenarios": {
     "ergobq": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfc", "ergobq_stamp": "12"}, "receiver_options": {"expected_stamp": "12"}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
-    "ergobq:four_motor": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfd", "ergobq_serial": "000000000400"}, "layout_id": "ergobq", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "environment": {"reconnect_on_disconnect": true}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "ergobq:four_motor": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfd", "ergobq_serial": "000000000400"}, "layout_id": "ergobq", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "environment": {"reconnect_on_disconnect": true}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ergobq:v1_9_four_motor": {"bed_type": "ergobq", "protocol_variant": "v1_9", "entry_data": {"product_type": "txbazdssmqcnndfc"}, "layout_id": "ergobq", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ergobq:v1_9_headrest": {"bed_type": "ergobq", "protocol_variant": "v1_9", "entry_data": {"product_type": "txbazdssmqcnndfd", "ergobq_serial": "000000000400"}, "layout_id": "ergobq", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ergobq:v1_9_waist": {"bed_type": "ergobq", "protocol_variant": "v1_9", "entry_data": {"product_type": "txbazdssmqcnndfe"}, "layout_id": "ergobq", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ergobq:v1_9_head_legs": {"bed_type": "ergobq", "protocol_variant": "v1_9", "entry_data": {"product_type": "txbazdssmqcnndff"}, "layout_id": "ergobq", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

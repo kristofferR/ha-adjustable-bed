@@ -19,6 +19,7 @@ from ..codec import richmat as codec
 from ..codec.richmat import COMPAT_STOP, STOP, Framing, Transport, TransportKey
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from .axisdrive import APP as AXISDRIVE_APP
+from .bedtech import BT9000
 from .dreamlab import APP as DREAMLAB_APP
 from .richmat_page_apps import APPS as PAGE_APPS
 from .richmat_resource_apps import APPS as RESOURCE_APPS
@@ -240,8 +241,7 @@ BEDTECH: Final = RichmatProfile(
     # Field reports: BT6500 variants stop only on ``^``.
     stop=COMPAT_STOP,
 )
-# BedTech 7.1.3 (14): only ordinary UI actions that pass their model guards.
-# E_UI/E_CATALOG in BedTech 7.1.3; literals in bedtech_vectors.json.
+# BedTech app: the five-byte carrier used by all models except BT9000.
 _BEDTECH_MOTORS: Final[Mapping[Button, int]] = {
     "head_up": 0x24,
     "head_down": 0x25,
@@ -256,16 +256,23 @@ _BEDTECH_PRESETS: Final[Mapping[Button, int]] = {
 _BEDTECH_MASSAGE: Final[Mapping[Button, int]] = {
     "massage_head": 0x4C,
     "massage_foot": 0x4E,
+    "massage_head_down": 0x4D,
+    "massage_foot_down": 0x4F,
+    "massage_toggle": 0x5D,
     "massage_mode": 0x48,
+    "massage_timer_10": 0x5F,
+    "massage_timer_20": 0x63,
     "light_toggle": 0x3C,
 }
 BEDTECH_APP_CODES: Final[Mapping[str, Mapping[Button, int]]] = {
-    "bt2000": {},
-    "bt2500": {**_BEDTECH_PRESETS, "massage_toggle": 0x5D, "massage_off": 0x5E},
-    "bt3000": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE, "massage_timer_20": 0x63},
+    "bt2000": _BEDTECH_PRESETS,
+    "bt2500": {
+        **_BEDTECH_PRESETS, "massage_head": 0x4C, "massage_head_down": 0x4D,
+        "massage_toggle": 0x5D, "massage_off": 0x5E,
+    },
+    "bt3000": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE, "tv": 0x58},
     "bt3000fh": {
-        "flat": 0x31,
-        "zero_g": 0x45,
+        **_BEDTECH_PRESETS,
         "tv": 0x58,
         **_BEDTECH_MASSAGE,
         "massage_off": 0x5E,
@@ -281,8 +288,8 @@ BEDTECH_APP_CODES: Final[Mapping[str, Mapping[Button, int]]] = {
     },
     "btx4": {"flat": 0x31, "zero_g": 0x45},
     "btx4fh": {"flat": 0x31, "zero_g": 0x45},
-    "btx5": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE, "massage_timer_20": 0x63},
-    "btx5fh": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE, "massage_timer_20": 0x63},
+    "btx5": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE},
+    "btx5fh": {**_BEDTECH_PRESETS, **_BEDTECH_MASSAGE},
 }
 BEDTECH_APP_PROFILES: Final = {
     model: RichmatProfile(
@@ -300,6 +307,7 @@ BEDTECH_APP_PROFILES: Final = {
 BEDTECH_VARIANTS: Final = {
     "auto": "Older BedTech controls, without a model",
     **{model: f"BedTech app: {model.upper()}" for model in BEDTECH_APP_PROFILES},
+    BT9000: "BedTech app: BT9000",
 }
 
 LEGGETT_WILINKE: Final = RichmatProfile(

@@ -22,6 +22,16 @@ class CustomActions:
 
 
 @dataclass(frozen=True, slots=True)
+class CustomActionBytes:
+    """The 1.9 feedback record establishes boundaries and missing defaults."""
+
+    flags: bytes = b"\x00\xff\x00\x00"
+    head: bytes = bytes(4)
+    legs: bytes = bytes(4)
+    light: bytes = _APP_LIGHT_DEFAULT.encode()
+
+
+@dataclass(frozen=True, slots=True)
 class DiyAction:
     mode: int
     program: bytes | None
@@ -34,19 +44,30 @@ class Schedule:
     repeat: int
     hour: int
     minute: int
-    actions: CustomActions | DiyAction
+    actions: CustomActions | CustomActionBytes | DiyAction
 
 
 @dataclass(frozen=True, slots=True)
 class ScheduleReport:
     schedules: tuple[Schedule, ...] = ()
     deleted_task: int | None = None
+    clear_all: bool = False
 
 
-def _custom(record: bytes) -> Schedule:
+def _custom(record: bytes, *, current: bool) -> Schedule:
     if len(record) < 10:
-        return Schedule(1, False, 0, 0, 0, CustomActions())
+        return Schedule(1, False, 0, 0, 0, CustomActionBytes() if current else CustomActions())
     task, status, repeat, hour, minute = record[:5]
+    if current:
+        return Schedule(
+            task, status == 2, repeat, hour, minute,
+            CustomActionBytes(
+                record[6:10],
+                record[10:14] if len(record) >= 14 else bytes(4),
+                record[14:18] if len(record) >= 18 else bytes(4),
+                record[18:24] if len(record) >= _CUSTOM_LENGTH else _APP_LIGHT_DEFAULT.encode(),
+            ),
+        )
     position, scene, massage, sync = record[6:10]
 
     def zone(offset: int) -> Massage:
@@ -94,10 +115,13 @@ def _candidate(data: bytes, pos: int) -> bool:
     )
 
 
-def parse_schedule(data: bytes) -> ScheduleReport:
+def parse_schedule(data: bytes | int, *, current: bool = False) -> ScheduleReport:
     """Use the app's compact, structured, then scanned DIY boundary priority."""
+    if isinstance(data, int):
+        return ScheduleReport(deleted_task=data)
     size = len(data)
     ends = [0] * size
+    modes: set[int] = set()
     complete = [False] * size + [True]
     next_candidate = [size] * (size + 1)
     # Suffix checks may themselves contain DIY items. Compute them right to
@@ -113,10 +137,14 @@ def parse_schedule(data: bytes) -> ScheduleReport:
         elif family == 1 and body < size:
             if 11 <= data[body] <= 30 and complete[body + 1]:
                 end = body + 1
+                modes.add(pos)
             elif (length := diy_length(data[body:])) is not None:
                 end = body + length
             else:
                 end = next_candidate[body + 1]
+                if current and end == size:
+                    end = body + 1
+                    modes.add(pos)
         ends[pos] = end
         complete[pos] = end > 0 and complete[end]
         next_candidate[pos] = (
@@ -129,12 +157,12 @@ def parse_schedule(data: bytes) -> ScheduleReport:
         task, status, repeat, hour, minute, family = data[pos : pos + _HEADER]
         if status == 0:
             # A reachable delete replaces any prefix, even if it is clear-all.
-            return ScheduleReport(deleted_task=task)
+            return ScheduleReport(deleted_task=task, clear_all=task == 255)
         if family == 0:
-            schedules.append(_custom(data[pos:end]))
+            schedules.append(_custom(data[pos:end], current=current))
         else:
             body = data[pos + _HEADER : end]
-            compact = len(body) == 1 and 11 <= body[0] <= 30
+            compact = pos in modes if current else len(body) == 1 and 11 <= body[0] <= 30
             schedules.append(
                 Schedule(
                     task,

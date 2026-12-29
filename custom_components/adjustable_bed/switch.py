@@ -456,8 +456,12 @@ class AdjustableBedSwitch(AdjustableBedEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Keep Octo setting switches unavailable while its PIN gate is locked."""
+        """Apply current controller permissions before exposing a setting."""
         controller = self._coordinator.capability_controller
+        if self._requires_live_automatic_light and (
+            controller is None or not controller.supports_automatic_light
+        ):
+            return False
         octo = octo_controller(controller)
         if octo is None:
             return super().available
@@ -488,6 +492,10 @@ class AdjustableBedSwitch(AdjustableBedEntity, SwitchEntity):
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         controller = coordinator.capability_controller
+        self._requires_live_automatic_light = (
+            description.state_key is AUTOMATIC_LIGHT
+            and controller is not None and controller.automatic_light_requires_live_state is True
+        )
         if description.state_key is None:
             self._attr_is_on = False
         else:
@@ -521,6 +529,12 @@ class AdjustableBedSwitch(AdjustableBedEntity, SwitchEntity):
     async def async_added_to_hass(self) -> None:
         """Register for controller-state updates when available."""
         await super().async_added_to_hass()
+        if self._requires_live_automatic_light:
+            self.async_on_remove(
+                self._coordinator.register_connection_state_callback(
+                    self._handle_setting_connection_update
+                )
+            )
         if (
             self.entity_description.key != "under_bed_lights"
             and self.entity_description.state_key is None
@@ -529,6 +543,10 @@ class AdjustableBedSwitch(AdjustableBedEntity, SwitchEntity):
         self._state_unregister_callback = self._coordinator.register_controller_state_callback(
             self._handle_controller_state_update
         )
+
+    @callback
+    def _handle_setting_connection_update(self, _connected: bool) -> None:
+        self.async_write_ha_state()
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
@@ -665,6 +683,8 @@ class AdjustableBedSwitch(AdjustableBedEntity, SwitchEntity):
         A STOP or a replacing command cancels it quietly: the switch keeps its
         previous state when nothing was sent, and is unknown when only part was.
         """
+        if self._requires_live_automatic_light and not self.available:
+            raise invalid("option_unavailable")
         state_generation = self._state_update_generation
 
         async def run(controller: BedController) -> None:

@@ -136,6 +136,12 @@
       "service_uuid": "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
     },
     {
+      "service_uuid": "6e403588-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    {
+      "service_uuid": "6e403589-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    {
       "service_uuid": "8653000a-43e6-47b7-9cb0-5fc21d4ae340",
       "connectable": true
     },
@@ -1330,6 +1336,10 @@
     },
     {
       "local_name": "EZR[MN]*"
+    },
+    {
+      "local_name": "Ergo_dock*",
+      "connectable": true
     },
     {
       "local_name": "F0RM*"

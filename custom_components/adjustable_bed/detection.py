@@ -126,7 +126,9 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOBQ,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
@@ -410,6 +412,7 @@ from .const import (
     DEWERTOKIN_SERVICE_UUID,
     DORSAL_ROOMI_S655_PLUS,
     DORSAL_ROUTES,
+    ERGOBQ_VARIANT_1_9,
     ERGOMOTION_NAME_PATTERNS,
     ERGOMOTION_SYNC_CHOICES,
     ESHINE_OKIN_PROFILES,
@@ -580,6 +583,7 @@ from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.auto_pilot_2 import PREFIXES as AUTO_PILOT_2_NAMES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
+from .profiles.bedtech import BT9000
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.bryte import advertised as bryte_identity
@@ -977,6 +981,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_WELLNESS_RETREAT: "Wellness Retreat",
     BED_TYPE_SMART_LIFE_BASE: "Smart Life Base",
     BED_TYPE_AXIS: "Axis Adjustable Base",
+    BED_TYPE_ERGOMOTION_SYNC: "Ergomotion Sync 1.1",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China app",
     "onlysnore": "Snore Monitor app",
@@ -1061,7 +1066,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "thrivesleep": "Thrive Sleep app",
     "super_colchones": "Super Colchones app",
     "sonicsleep": "SonicSleep / 소닉슬립 app",
-    "ergobq": "ErgoBQ BED app",
+    BED_TYPE_ERGOBQ: "ErgoBQ BED app (1.8.1)",
     "hush_remote": "Hush Base remote finder",
     "hush_sleep_mm": "Hush Base sleep sensor (name starts with RM-)",
     "hush_sleep_sxb": "Hush Base sleep sensor (name starts with HJ-)",
@@ -1419,6 +1424,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
     **{(BED_TYPE_KEESON, key): label for key, label in ERGOMOTION_SYNC_CHOICES.items()},
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
     **{
@@ -1509,6 +1515,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_STAR_ELEVATE, STAR_ELEVATE_VARIANT_M1X12): "Adjustable Comfort M1X12 app, Elevate lift",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_THE_BRICK): "The Brick app (Remacro)",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_JEROMES): "Jerome's app (Remacro)",
+    (BED_TYPE_BEDTECH, BT9000): "BedTech app: BT9000",
     (BED_TYPE_SIMMONS_PLUS, SIMMONS_PLUS_VARIANT_HK): "SIMMONS HK app",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z230): "Customatic Z-Series app (Z-230)",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z280): "Customatic Z-Series app (Z-280)",
@@ -1607,6 +1614,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
@@ -2508,6 +2516,13 @@ def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
     return None
 
 
+def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
+    """Keep the model-specific app picker when the shared service has a known Remacro ID."""
+    from .beds.remacro.protocol import advertised_model_id, apps_listing
+
+    return bool(apps_listing(advertised_model_id(service_info.manufacturer_data)))
+
+
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
@@ -2613,7 +2628,7 @@ def _detect_with_first_pass(
         signals = ["service_data:ergobq_bed"]
         if first.name("ergobq"):
             signals.append("name:ergobq_scan_token")
-        return DetectionResult("ergobq", 0.99, signals)
+        return DetectionResult(BED_TYPE_ERGOBQ, 0.99, signals)
     from .codec.taly import SERVICE as TALY_SERVICE
     from .profiles.taly import identify as taly_profile
 
@@ -2860,6 +2875,15 @@ def _detect_with_first_pass(
         # Sleep Assist Pro P5 uses the same prefixes and GATT roles.
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SEALY_SMART_LIFE]
         result.signals.append("app_hint:sealy_smart_life")
+    if first.name(BED_TYPE_ERGOMOTION_SYNC) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        signal = "app_hint:ergomotion_sync"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_ERGOMOTION_SYNC, 0.3, [*result.signals, signal])
+        elif result.bed_type != BED_TYPE_ERGOMOTION_SYNC:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_ERGOMOTION_SYNC]
+            result.signals.append(signal)
     if first.name(BED_TYPE_AXIS) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
@@ -2923,6 +2947,24 @@ def _detect_with_first_pass(
         elif result.bed_type != "easyctrl":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "easyctrl"]))
             result.signals.append("manufacturer:easyctrl_app_candidate")
+    if first.service(BED_TYPE_BEDTECH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        from .codec import cheerssleep as ee
+
+        if {ee.SERVICE, ee.WRITE, ee.NOTIFY}.intersection(
+            uuid.lower() for uuid in service_info.service_uuids or ()
+        ):
+            signal = "app_hint:bedtech_bt9000"
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_BEDTECH, 0.3, [*result.signals, signal])
+            elif result.bed_type != BED_TYPE_BEDTECH and new_device and not (
+                result.bed_type == BED_TYPE_REMACRO and _listed_remacro_model(service_info)
+            ):
+                result.ambiguous_types = list(dict.fromkeys([
+                    *(result.ambiguous_types or ()), BED_TYPE_BEDTECH,
+                ]))
+                result.signals.append(signal)
     # Dawn House scans case-sensitive substrings, without a service filter.
     if any(name in (service_info.name or "") for name in ("KSWF07S", "KSWF19S")):
         if result.bed_type is None:

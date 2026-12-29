@@ -611,6 +611,11 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "600E", const.CONF_PROTOCOL_VARIANT: "box1"})
     if bed_type in (const.BED_TYPE_ISLEEP, const.BED_TYPE_RIZE, const.BED_TYPE_KOMFYD, const.BED_TYPE_COMFYDS):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PRODUCT_TYPE: 129, const.CONF_KAIDI_ROOM_ID: 10000})
+    if bed_type == const.BED_TYPE_ERGOMOTION_SYNC:
+        variant = variant or "rio_5"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "KSBT03C"
+
     if bed_type == const.BED_TYPE_SLEEPTRACKER:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "unknown"
     if bed_type == const.BED_TYPE_SLEEPYS_ELITE_APP:

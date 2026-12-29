@@ -191,6 +191,7 @@ CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
 CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
+    "dreamask_v2": "ERGOBALANCE 2.0",
     "dreamotion": "Dream Motion (version 1)",
     "dreamhd": "Dream Motion HD",
     "comfort_motion": "Comfort Motion",
@@ -521,6 +522,7 @@ BED_TYPE_GERBRSI: Final = "gerbrsi"
 BED_TYPE_ENWO: Final = "enwo"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
+BED_TYPE_ERGOMOTION_SYNC: Final = "ergomotion_sync"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
@@ -911,6 +913,7 @@ BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
 BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 HMAC
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
@@ -1078,6 +1081,7 @@ BED_TYPE_THRIVESLEEP: Final = "thrivesleep"
 BED_TYPE_SUPER_COLCHONES: Final = "super_colchones"
 BED_TYPE_SONICSLEEP: Final = "sonicsleep"
 BED_TYPE_ERGOBQ: Final = "ergobq"
+ERGOBQ_VARIANT_1_9: Final = "v1_9"
 BED_TYPE_LUNIOSMART: Final = "luniosmart"
 BED_TYPE_SILKSNOW: Final = "silksnow"
 BED_TYPE_HUSH_BASE: Final = "hush_base"
@@ -1152,7 +1156,7 @@ LIMOSS_REMOTE_CONFIG_KEYS: Final = frozenset(
         *CONF_REVERSE_MOTORS,
     }
 )
-BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech 5-byte ASCII protocol
+BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech app, including BT9000
 BED_TYPE_JENSEN: Final = "jensen"  # Jensen JMC400/LinON Entry (6-byte commands)
 BED_TYPE_SLEEP_NUMBER: Final = "sleep_number"  # Sleep Number Climate 360 / Fuzion bamkey BLE
 BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BLE
@@ -1345,6 +1349,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_AXIS,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
@@ -2927,6 +2932,7 @@ VARIANT_SIGNALS: Final = {
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
     "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),
     "name:stagehands_wally": (BED_TYPE_STAGEHANDS, "wally"),
+    "service_data:ergobq_bed": (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9),
 }
 
 # Bed types schema 5.14 saves as the bed type and variant that built the same
@@ -3894,6 +3900,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_JUNASLEEP: (10, 300),
     BED_TYPE_DYNASTY_BASE_A: (10, 100),
     BED_TYPE_SOMOS: (10, 300),
+    BED_TYPE_ERGOMOTION_SYNC: (1, 300),
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
     BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.

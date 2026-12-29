@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
@@ -498,7 +499,6 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_OKIN_MOTIONBED: _ControllerSpec("okin_motionbed", "OkinMotionBedController"),
     BED_TYPE_OKIMATTMOTION: _ControllerSpec("okimattmotion", "OkimattMotionController"),
     "luniosmart": _ControllerSpec("luniosmart.controller", "LunioSmartController"),
-    "ergobq": _ControllerSpec("ergobq.controller", "ErgoBQController"),
     "sonicsleep": _ControllerSpec("sonicsleep.controller", "SonicSleepController"),
     BED_TYPE_RESIDENT: _ControllerSpec("resident.controller", "ResidentController"),
     BED_TYPE_SYMPHONY_SLEEP: _ControllerSpec("keeson.symphony_sleep", "SymphonySleepController"),
@@ -623,6 +623,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # Bed types whose controller needs the variant, entry data, the advertisement
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
+    "ergobq": _BuilderSpec("ergobq.controller"),
     BED_TYPE_ELECTROBED: _BuilderSpec("electrobed"),
     **dict.fromkeys(MOTECK_TBA3_BED_TYPES, _BuilderSpec("moteck_tba3")),
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
@@ -682,6 +683,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_WELLNESS_RETREAT: _BuilderSpec("sleep_assistant.wellness_retreat"),
     BED_TYPE_SMART_LIFE_BASE: _BuilderSpec("sleep_assistant.smart_life_base"),
     BED_TYPE_AXIS: _BuilderSpec("keeson.axis"),
+    BED_TYPE_ERGOMOTION_SYNC: _BuilderSpec("ergomotion_sync"),
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),

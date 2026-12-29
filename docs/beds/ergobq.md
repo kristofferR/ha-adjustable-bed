@@ -13,20 +13,21 @@ The shared Nordic UART service alone does not identify an ErgoBQ bed.
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
+| ✅ | [ErgoBQ](https://play.google.com/store/apps/details?id=com.bestqi.ergobqandroid) 1.9.0 (28) | `com.bestqi.ergobqandroid` | [ErgoBQ BED 1.9](#ergobq-bed-19-profile) |
 | ✅ | [ErgoBQ](https://play.google.com/store/apps/details?id=com.bestqi.ergobqandroid) 1.8.1 (27) | `com.bestqi.ergobqandroid` | [ErgoBQ BED](#ergobq-bed-profile) |
 
 ## Features
 
 | Feature | Supported |
 |---------|-----------|
-| Motor Control | Head, legs, and serial-selected headrest and waist |
+| Motor Control | Head and legs, with headrest and waist where available |
 | Position Feedback | Reported native target values, without inferred degrees or percentages |
 | Memory Presets | Two memories; recall, save and scene-default restore |
 | Massage | Head and legs, intensity, mode, timer and parameter-dependent synchronization |
 | Lights | Underbed on/off, brightness, RGB and auto-off timer |
 | Schedules | Read and write custom or DIY schedules, including enable, disable and delete |
 | DIY | Run saved modes, supply an existing app program, terminate and report remaining time |
-| Split Controls | A/B/AB route and directional force sync on one receiver; no HA paired conversion |
+| Split Controls | A/B/AB and directional sync on one receiver. Combining two receivers in Home Assistant requires matching motor layouts |
 | Diagnostics | Named fault flags, bed identity and sync partner state |
 
 The third motor is the app's **Headrest**. Scene `sleep_aid` is its **Anti-snore**
@@ -40,12 +41,18 @@ interpret unitless targets as degrees or percentages.
 
 | Profile | Bed type | Product IDs | Layout | Execution |
 |---|---|---|---|---|
-| ErgoBQ BED | ergobq | txbazdssmqcnndfc, txbazdssmqcnndfd | Serial byte 4 = 4: four motors; other values or blank: two | latched |
+| ErgoBQ BED 1.8.1 | ergobq | txbazdssmqcnndfc, txbazdssmqcnndfd | Serial byte 4 = 4: four motors; other values or blank: two | latched |
+| ErgoBQ BED 1.9 | ergobq | txbazdssmqcnndfc | Head, legs, headrest, waist | latched |
+| ErgoBQ BED 1.9 | ergobq | txbazdssmqcnndfd | Head, legs, headrest | latched |
+| ErgoBQ BED 1.9 | ergobq | txbazdssmqcnndfe | Head, legs, waist | latched |
+| ErgoBQ BED 1.9 | ergobq | txbazdssmqcnndff | Head, legs | latched |
 <!-- /generated -->
 
 ### Aliases
 
-The two product IDs select the same BED wire codec and schema.
+Both app versions use the same BED wire codec. Existing setups keep
+their 1.8.1 layout. Use **Reconfigure** and select **ErgoBQ BED app (1.9)** to
+choose a layout by product.
 
 ## Wire codec
 
@@ -163,10 +170,21 @@ segments. DP41 schedule reports update the **Reported schedules** diagnostic
 sensor. Its attributes list the reported tasks, times, weekdays and enabled
 states. A deletion removes its task and a clear-all empties the list. A reply
 for a pending schedule write updates that task. Other reports replace the list.
-Schedule writes use complete caller-provided records. A save or toggle that
-still awaits a report after one second requests full state on the same link.
-Each task has one refresh timer. A delete request skips scheduling a timer,
-and the deletion report cancels any refresh still pending for that task.
+Schedule writes use complete caller-provided records. The 1.8.1 profile
+requests full state after a save or toggle that still awaits a report after one
+second. The 1.9 profile requests full state on the same connection one second
+after a successful delete when the task still awaits confirmation. An earlier
+save report can update one task while the delete stays pending. A full-state
+reply with schedules replaces the list, even with a save still pending. A
+full reply without schedules removes the pending deletion from the list.
+If the bed stays silent, the profile uses the last schedule report on this
+connection or removes the task locally when there is none. A deletion report
+cancels the pending refresh. A save submitted after the delete can still be
+confirmed even if the deletion report arrives first. For five seconds after confirmation, a
+single-task reply for the deleted task is accepted only when it matches a
+new save. Other late single-task replies stay suppressed through that window,
+even after the task has been recreated. A complete list can restore the task
+immediately.
 
 ### STOP and release behavior
 
@@ -175,8 +193,10 @@ ends or is cancelled. A submitted write settles before cleanup. Release is
 bound to the original connection and uses a fresh cancellation event; it is
 never replayed on a replacement link. Standalone target numbers are one-shot
 absolute requests, like an app tap. Presets and settings add no extra STOP.
-HA's short cover action holds for one second; an explicit held action uses its
-requested duration and the scheduler's safety ceiling.
+The 1.8.1 profile uses a one-second hold for a short cover action. In 1.9,
+short cover actions move one native unit from the reported or most recently
+commanded position. Held actions use their requested duration and the
+scheduler's safety ceiling.
 
 No physical STOP-latency or disconnect-failsafe guarantee is established.
 
@@ -268,12 +288,68 @@ See [Actions and automations](../SERVICES.md#ergobq-bed-actions) for parameters.
 
 #### Evidence
 
-Based on ErgoBQ 1.8.1 (27). Hardware behavior, target calibration, credential
-availability and real-world release latency remain unverified. Background and
-reconnect behavior and unlink ordering still need analysis.
+Based on ErgoBQ 1.8.1 (27). Hardware behavior, target calibration and
+real-world release latency remain unverified.
+
+### ErgoBQ BED 1.9 profile
+
+**App:** [ErgoBQ](https://play.google.com/store/apps/details?id=com.bestqi.ergobqandroid) 1.9.0 (28), `com.bestqi.ergobqandroid`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **ErgoBQ BED app (1.9)** and select the product that matches the bed.
+Discovery suggests the product when it is in the Bluetooth advertisement. The
+product determines which motors appear. The channel stamp and connection
+behavior are the same as in the 1.8.1 profile.
+
+When reconfiguring a combined bed, select the product and supply the channel
+stamp for each receiver. Home Assistant compares their layouts after both
+receivers have been configured.
+
+#### Controls
+
+In Home Assistant's native cover controls, raise or lower moves one native
+unit from a position on a confirmed receiver side. The first tap can wait up
+to half a second for a position report. After choosing A, B or AB on a
+receiver, position reports must identify that side. A complete reply to
+**Refresh bed state** can establish a different active side. The next tap
+requests current state if a side change stayed unconfirmed or movement left
+no valid position. If STOP interrupts a side change, any needed refresh takes
+place after STOP completes. A tap is rejected when it cannot establish an
+in-range position. New position feedback takes precedence over a pending
+retry of the older target.
+Use **Refresh bed state** if the position is still missing. Use a target
+number for an absolute position, or a held action for continuous movement.
+Scene, memory, massage, light, side and DIY controls use the same actions as
+1.8.1.
+
+#### Timing
+
+A held move sends one target. Releasing or cancelling it sends STOP on the
+same connection. Unexpected disconnect recovery starts after one second when
+the configured connection mode allows it.
+
+#### Notifications
+
+**Reported schedules** lists the task number, time, weekdays and enabled
+status. Enable the diagnostic sensor to see these reports. **Refresh hardware
+metadata** reads the product, hardware and firmware labels without changing
+the selected layout.
+
+#### Services
+
+Set `confirmed: true` when deleting a schedule with `ergobq_schedule`.
+Use the same action fields as in the 1.8.1 profile for all other writes.
+
+#### Evidence
+
+Based on ErgoBQ 1.9.0 (28). Hardware behavior, target calibration and
+real-world release latency remain unverified.
 
 ## Notes
 
 ### Analysis provenance
 
-Based on ErgoBQ 1.8.1 (27), `com.bestqi.ergobqandroid`.
+Based on ErgoBQ 1.8.1 (27) and 1.9.0 (28), `com.bestqi.ergobqandroid`.

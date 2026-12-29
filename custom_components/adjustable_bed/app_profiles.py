@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
+    BED_TYPE_ERGOMOTION_SYNC,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FITBED,
@@ -438,6 +439,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_WELLNESS_RETREAT: SideProfile("Wellness Retreat"),
     BED_TYPE_SMART_LIFE_BASE: SideProfile("Smart Life Base"),
     BED_TYPE_AXIS: SideProfile("Axis Adjustable Base"),
+    BED_TYPE_ERGOMOTION_SYNC: SideProfile(
+        "Ergomotion Sync",
+        frozenset({CONF_BLE_DEVICE_NAME, CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}),
+        variant_owned=True,
+    ),
     BED_TYPE_SLEEP_ASSIST_PRO: SideProfile("Sleep Assist Pro"),
     BED_TYPE_SEALY_SMART_LIFE: SideProfile("Sealy Smart Life China"),
     "onlysnore": SideProfile("Snore Monitor"),
@@ -584,7 +590,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
     "adaptiq": SideProfile("Adaptiq Sleep"),
-    "ergobq": SideProfile("ErgoBQ BED"),
+    "ergobq": SideProfile("ErgoBQ BED", frozenset({CONF_MOTOR_COUNT})),
     "sonicsleep": SideProfile("SonicSleep", frozenset({"product_type"})),
     "casper_sleep_mm": SideProfile("Casper Base MM sensor"),
     "casper_sleep_sxb": SideProfile("Casper Base SXB sensor"),
@@ -709,7 +715,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     # The family step picks the app, so no question asks its key.
     BED_TYPE_JIECANG_APP: SideProfile(
         "Jiecang / Comfort Motion app",
-        frozenset({CONF_JIECANG_APP_PROFILE, CONF_HAS_MASSAGE}),
+        frozenset({CONF_JIECANG_APP_PROFILE}),
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P Adjustable Base app (older)"),

@@ -731,6 +731,20 @@ class BedController(GattWriter):
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         """Validate controller-specific timed limits before any target moves."""
 
+    @property
+    def timed_move_owns_release(self) -> bool:
+        """Whether the motor command releases on its own original link."""
+        return False
+
+    def command_capabilities_require_live(self, action: str) -> bool:
+        """Whether this action depends on capabilities checked on its writing link."""
+        return False
+
+    @property
+    def command_capability_session(self) -> object | None:
+        """Identity of the live session used to validate a command."""
+        return None
+
     def timed_move_repeat_count(self, duration_ms: int, pulse_delay_ms: int) -> int:
         """Plan repeats including the immediate first write."""
         return max(2, (duration_ms + pulse_delay_ms - 1) // pulse_delay_ms + 1)
@@ -1807,6 +1821,11 @@ class BedController(GattWriter):
     @property
     def supports_automatic_light(self) -> bool:
         """Return whether motion-triggered under-bed lighting can be selected."""
+        return False
+
+    @property
+    def automatic_light_requires_live_state(self) -> bool:
+        """Whether an automatic-light switch needs feedback from the current link."""
         return False
 
     @property

@@ -630,21 +630,14 @@ def fafacasa_cases() -> Iterator[Case]:
 
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
-    from tests.bedtech_vectors import ROUTES, VECTORS
+    from tests.bedtech_vectors import APP_FRAMES
 
-    frames = {row["command"]: bytes.fromhex(row["hex"]) for row in VECTORS if row["hex"] != "NO_WRITE"}
-    for model in sorted({row["model"] for row in ROUTES}):
+    for model, frames in sorted(APP_FRAMES.items()):
         yield Case(
             "bedtech",
             model,
-            scenario(f"bedtech:{model.lower()}"),
-            {
-                f"{row['ui_action']}[{command!r}]": frames[command]
-                for row in ROUTES
-                if row["model"] == model and row["disposition"] == "REACHABLE"
-                for command in row["commands"]
-                if command in frames
-            },
+            scenario(f"bedtech:{model}"),
+            frames,
             family_actions=_bedtech_app_commands,
         )
 
@@ -1242,6 +1235,33 @@ def purple_powerbase_cases() -> Iterator[Case]:
                 scenario(sid, id=f"{sid}:{name}", protocol_variant=name), rows,
                 layout=layouts()[sid],
             )
+
+
+def ergomotion_sync_cases() -> Iterator[Case]:
+    vectors = json.loads((FIXTURES / "ergomotion_sync_vectors.json").read_text())
+    snore_on = next(
+        bytes.fromhex(row["input"]) for row in vectors["notifications"]
+        if row["id"] == "snore-valid-after-invalid"
+    )
+    for remote, route in vectors["profiles"].items():
+        suffix = ":cached_dock" if remote == "P2-A" else ""
+        route_id = "ergomotion_sync" if remote == "P1-A" else f"ergomotion_sync:{route['variant']}{suffix}"
+        dock = route["name"] == "Ergo_dock"
+        drives = dict(vectors["frames"][remote])
+        if remote == "P3-S2":
+            drives.pop("dock_query")
+        if dock:
+            drives.update(vectors["frames"]["P2-settings"])
+        yield Case(
+            "ergomotion_sync",
+            remote,
+            scenario(
+                route_id,
+                startup=["async_discover_capabilities", "start_notify", "async_refresh_diagnostics"],
+            ),
+            {name: bytes.fromhex(value) for name, value in drives.items()},
+            before=(snore_on,) if dock else (),
+        )
 
 
 def keeson_cases() -> Iterator[Case]:
@@ -3120,6 +3140,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     serta_motion_signature_cases,
     purple_powerbase_cases,
     keeson_cases,
+    ergomotion_sync_cases,
     okin_coway_cases,
 )
 

@@ -47,6 +47,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
 | [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
+| [BedTech BT9000](beds/bt9000.md) | Adjustable frame, RGB lighting and bed speaker | |
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
 | [Bryte](beds/bryte.md) | Bryte Balance and BRYTE Bed & Sleep Service mattress firmness, heating and cooling, waves and wake settings | |

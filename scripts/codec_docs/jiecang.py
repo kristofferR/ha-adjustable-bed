@@ -455,14 +455,17 @@ def render_jiecang_lights() -> str:
                 (
                     "Automatic light toggle",
                     _hex(jiecang_codec.AUTOMATIC_LIGHT_TOGGLE),
-                    "Sent only when the reported state differs. Written once, except by "
+                    "The switch sends it when the reported state differs. ERGOBALANCE 2.0 "
+                    "shows a toggle button before its first report. Written once, except by "
                     f"{_name(hd.key)}, which sends it as a tap with a "
                     f"{_frame(tap.release or b'')} {tap.release_after_ms} ms later",
                 ),
                 (
                     "RGB state",
                     "`F1 F1 52 07 BB GG RR brightness time_hi time_lo on checksum 7E`",
-                    "Blue, green, red 0-255; brightness 0-100; big-endian timeout seconds; on `00`/`01`",
+                    "Blue, green, red 0-255. The picker sends brightness 0-100. ERGOBALANCE 2.0 "
+                    "can preserve the reported brightness byte and timeout when switching power. "
+                    "Timeout is big-endian, power is `00`/`01`.",
                 ),
             ),
         ),

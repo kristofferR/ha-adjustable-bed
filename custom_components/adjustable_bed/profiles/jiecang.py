@@ -1,7 +1,7 @@
 """Profiles over the Jiecang codec.
 
 ``LEGACY`` serves the ``jiecang`` bed type. The ``jiecang_app`` bed type selects
-one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8,
+one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8 and 2.0.0,
 Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each from its accepted APK Protocol
 Audit report. The other profiles here belong to apps with their own bed type.
 """
@@ -595,6 +595,35 @@ DREAMASK: Final = JiecangProfile(
     name_rule=_DREAM_NAME,
 )
 
+DREAMASK_V2: Final = replace(DREAMASK, key="dreamask_v2", transports=("g1", "g3", "g2"))
+# The app's saved color, brightness, timer and power preferences before any reply.
+DREAMASK_V2_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 0, 0, False)
+
+
+def dreamask_layout(parts: int, previous: Layout | None) -> Layout:
+    """Derive the actuator layout from the nine hardware flags.
+
+    A split layout retains bilateral shared commands only when the previous
+    layout of this same bed used them. The motor command shape stays standard.
+    """
+    if parts & 0x0F == 0x0F:
+        return "split_after_bilateral" if previous in BILATERAL_LAYOUTS else "split_series"
+    match parts.bit_count():
+        case 0 | 1 | 2:
+            return "standard_2"
+        case 3:
+            for mask, layout in _DREAMASK_THIRD_PART:
+                if parts & mask:
+                    return layout
+            return "standard_3_split_upper"
+        case _:
+            return "standard_4_bilateral" if parts & 0x0C else "standard_4_legacy"
+
+
+_DREAMASK_THIRD_PART: Final[tuple[tuple[int, Layout], ...]] = (
+    (0x40, "standard_3_neck"), (0x80, "standard_3_lumbar"), (0x100, "standard_3_hi_low"),
+)
+
 
 @dataclass(frozen=True, slots=True)
 class BeyosaProfile:
@@ -699,6 +728,7 @@ DREAMHD: Final = JiecangProfile(
 APP_PROFILES: Final[dict[str, JiecangProfile]] = {
     "comfort_motion": COMFORT_MOTION,
     "dreamask": DREAMASK,
+    "dreamask_v2": DREAMASK_V2,
     "dreamotion": DREAMOTION,
     "dreamhd": DREAMHD,
 }
@@ -711,7 +741,7 @@ def automatic_light_on(profile: JiecangProfile, value: int) -> bool:
 
 def light_toggle_command(profile: JiecangProfile) -> bytes:
     """ERGOBALANCE and Dream Motion toggle with the bilateral payload; other routes with none."""
-    return codec.light_toggle(BILATERAL if profile in (DREAMASK, DREAMOTION) else b"")
+    return codec.light_toggle(BILATERAL if profile in (DREAMASK, DREAMASK_V2, DREAMOTION) else b"")
 
 
 def is_bilateral(layout: Layout) -> bool:
@@ -771,9 +801,9 @@ def wake_schedule(
     """Return a Dream app's absolute alarm execution offsets, preserving duplicates.
 
     Alarm massage always uses standard payloads, including on bilateral layouts.
-    Yoga may be stored in the alarm, but the apps have no Yoga wake executor.
+    ERGOBALANCE 2.0 adds a separate Yoga burst to both receiver branches.
     """
-    if wake == "yoga":
+    if wake == "yoga" and profile is not DREAMASK_V2:
         raise ValueError("The apps do not execute Yoga wake alarms")
     for level in (back_level, leg_level):
         if not 0 <= level <= 3:
@@ -803,6 +833,9 @@ def wake_schedule(
         command = memory_command(profile, int(wake[-1]))
     else:
         command = preset_command(layout, wake)
+    if wake == "yoga":
+        result.extend(((800, command), (1600, codec.LONG_RELEASE)) * 3)
+        return tuple(sorted(result, key=lambda item: item[0]))
     result.extend((offset, command) for offset in (800, 830, 860, 890, 920))
     if not dreamhd and profile is not AVANTI_MOTION:
         if wake == "memory_2" and not split:

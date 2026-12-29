@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from ...codec import ergobq as codec
 from ...codec import ergobq_schedule as schedule_codec
 from ...command_scheduler import current_command_context
+from ...const import ERGOBQ_VARIANT_1_9
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import ergobq as app
@@ -30,9 +31,12 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
     from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
+_POSITION_ROUTES: Final = ("controlA", "controlB", "controlAb")
+_SUPERSEDED_SCHEDULE_ECHO_SECONDS: Final = 5.0
 POSITIONS: Final = {dp: StateKey[int | None](f"ergobq_position_{dp}") for dp in app.AXES}
 CHILD_LOCK: Final = StateKey[bool | None]("ergobq_child_lock")
 MASSAGE_SYNC: Final = StateKey[bool | None]("ergobq_massage_sync")
@@ -84,22 +88,42 @@ class Link:
     generation: int
 
 
+@dataclass(slots=True)
+class ScheduleEchoGuard:
+    until: float
+    save: schedule_codec.Schedule | None = None
+
+
 class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, current: bool = False) -> None:
         super().__init__(coordinator)
         self.profile = app.PROFILE
-        self.axes = tuple(app.AXES)[: app.motor_count(coordinator.entry.data.get(app.SERIAL, ""))]
+        self.uses_product_layout = current
+        self.axes = app.axes_for(coordinator.entry.data, current=current)
+        self._tap_positions: dict[int, int] = {}
+        self._reported_positions: dict[int, int] = {}
+        self._position_report = asyncio.Event()
+        self._position_epoch = 0
+        self._position_route: int | None = None
+        self._pending_position_route: int | None = None
+        self._selected_position_route = False
+        self._position_refresh_needed: set[int] = set()
+        self._moving_axes: set[int] = set()
         self._link: Link | None = None
         self._authorized = False
         self._receiver = codec.Receiver()
         self._waiters: list[tuple[int, asyncio.Future[codec.Frame]]] = []
         self._write_notification: asyncio.Future[None] | None = None
+        self._full_state_reply: tuple[asyncio.Future[bool], asyncio.Event] | None = None
         self._massages: dict[str, codec.Massage] = {}
         self._massage_sync: bool | None = None
         self._sync_revision = 0
         self._private_write = ContextVar("ergobq_private_write", default=False)
         self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
+        self._schedule_report_seen = False
         self._pending_schedules: Counter[int] = Counter()
+        self._pending_schedule_deletes: dict[int, ScheduleEchoGuard] = {}
+        self._superseded_schedule_echoes: dict[int, ScheduleEchoGuard] = {}
         self._schedule_timers: dict[int, asyncio.TimerHandle] = {}
         self._partner: bytes | None = None
         self._diy: tuple[int, tuple[codec.Segment, ...]] | None = None
@@ -340,26 +364,60 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         record = next((dp.value for dp in entries if dp.id == 41 and dp.kind is codec.Kind.RAW
                      and len(dp.value) >= 2), None)
         if record is None:
-            await self.write_command(packet)
+            route = next((dp.value[0] for dp in entries if dp.id == 9 and dp.kind is codec.Kind.ENUM
+                          and dp.value), None)
+            if self.uses_product_layout and route is not None:
+                await self._publish_position_route(packet, route)
+            elif self.uses_product_layout and any(dp.id in (6, 61) for dp in entries):
+                await self._send(
+                    self._live(), packet, self._coordinator.cancel_command,
+                    on_submit=lambda: self._start_motion(self.axes),
+                )
+            else:
+                await self.write_command(packet)
             return
 
         task, status = record[:2]
         link = self._live()
+        delete = self.uses_product_layout and status == 0
+        previous_delete = self._pending_schedule_deletes.get(task)
+        guard: ScheduleEchoGuard | None = None
         registered = False
 
         def submitted() -> None:
-            nonlocal registered
+            nonlocal guard, registered
             if not registered:
-                self._pending_schedules[task] += 1
+                if delete:
+                    # A save may be submitted before the receiver confirms this delete.
+                    self._pending_schedule_deletes[task] = ScheduleEchoGuard(0)
+                else:
+                    guard = self._pending_schedule_deletes.get(task) or self._superseded_schedule_echoes.get(task)
+                    if guard is not None:
+                        saved = schedule_codec.parse_schedule(record, current=True).schedules
+                        guard.save = saved[0] if saved else None
+                    self._pending_schedules[task] += 1
                 registered = True
 
         try:
             await self._send(link, packet, self._coordinator.cancel_command, on_submit=submitted)
         except BaseException:
             if registered and self._link is link:
-                self._finish_schedule_write(task)
+                if delete:
+                    if previous_delete is None:
+                        self._pending_schedule_deletes.pop(task, None)
+                    elif task in self._pending_schedule_deletes:
+                        self._pending_schedule_deletes[task] = previous_delete
+                else:
+                    self._finish_schedule_write(task)
+                    if guard is not None:
+                        guard.save = None
             raise
-        if status != 0 and self._current(link) and task in self._pending_schedules:
+        if not self._current(link):
+            return
+        if delete:
+            if task in self._pending_schedule_deletes:
+                self._schedule_refresh(link, task, delete=True)
+        elif not self.uses_product_layout and status != 0 and task in self._pending_schedules:
             self._schedule_refresh(link, task)
 
     def _finish_schedule_write(self, task: int) -> None:
@@ -367,7 +425,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             self._pending_schedules[task] -= 1
         else:
             self._pending_schedules.pop(task, None)
-            self._cancel_schedule_timer(task)
+            if not self.uses_product_layout:
+                self._cancel_schedule_timer(task)
 
     def _cancel_schedule_timer(self, task: int) -> None:
         if (timer := self._schedule_timers.pop(task, None)) is not None:
@@ -375,34 +434,41 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     def _clear_pending_schedules(self) -> None:
         self._pending_schedules.clear()
+        self._pending_schedule_deletes.clear()
         for timer in self._schedule_timers.values():
             timer.cancel()
         self._schedule_timers.clear()
 
-    def _schedule_refresh(self, link: Link, task: int) -> None:
+    def _schedule_refresh(self, link: Link, task: int, *, delete: bool = False) -> None:
         self._cancel_schedule_timer(task)
 
         def due() -> None:
             self._coordinator.entry.async_create_background_task(
-                self._coordinator.hass, self._refresh_pending_schedule(link, task, timer),
+                self._coordinator.hass, self._refresh_pending_schedule(link, task, timer, delete=delete),
                 name="ErgoBQ schedule refresh", eager_start=False,
             )
 
         timer = asyncio.get_running_loop().call_later(self.profile.schedule_refresh_delay, due)
         self._schedule_timers[task] = timer
 
-    async def _refresh_pending_schedule(self, link: Link, task: int, timer: asyncio.TimerHandle) -> None:
+    async def _refresh_pending_schedule(
+        self, link: Link, task: int, timer: asyncio.TimerHandle, *, delete: bool
+    ) -> None:
         def pending() -> bool:
             return (
                 self._current(link) and self._authorized
-                and self._schedule_timers.get(task) is timer and task in self._pending_schedules
+                and self._schedule_timers.get(task) is timer
+                and task in (self._pending_schedule_deletes if delete else self._pending_schedules)
             )
 
         async def query(_controller: BedController) -> None:
             if pending():
-                await self._send(
-                    link, codec.frame(2), self._coordinator.cancel_command, setup=True,
-                )
+                has_schedules = await self._refresh_status(link, self._coordinator.cancel_command, setup=True)
+                if delete and pending():
+                    if has_schedules:
+                        self._pending_schedule_deletes.pop(task, None)
+                    else:
+                        self._update_schedules(schedule_codec.ScheduleReport(deleted_task=task))
 
         try:
             if pending():
@@ -423,6 +489,35 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     async def _await_future[T](self, future: asyncio.Future[T]) -> T:
         return await future
+
+    async def refresh_state(self) -> None:
+        await self._refresh_status(self._live(), self._coordinator.cancel_command)
+
+    async def _refresh_status(
+        self, link: Link, cancel: asyncio.Event, *, setup: bool = False,
+    ) -> bool:
+        """Refresh the bed and report whether schedule data was available."""
+        packet = codec.frame(2)
+        if not self.uses_product_layout:
+            await self._send(link, packet, cancel, setup=setup)
+            return False
+        reply: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        request = (reply, cancel)
+
+        def submitted() -> None:
+            self._full_state_reply = request
+
+        try:
+            await self._send(link, packet, cancel, setup=setup, on_submit=submitted)
+            try:
+                return await self._wait(reply, self.profile.response_timeout, cancel)
+            except TimeoutError:
+                # Only use the earlier DP41 cache if no full reply arrived.
+                return self._schedule_report_seen
+        finally:
+            if self._full_state_reply is request:
+                self._full_state_reply = None
+            reply.cancel()
 
     async def request(
         self,
@@ -464,7 +559,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         return True
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        if self._coordinator.entry.data.get("product_type") not in app.PRODUCTS:
+        products = app.CURRENT_PRODUCTS if self.uses_product_layout else app.LEGACY_PRODUCTS
+        if self._coordinator.entry.data.get("product_type") not in products:
             raise ValueError("Select an explicit ErgoBQ BED product identity first")
         await session.async_start_notify()
 
@@ -572,7 +668,13 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._massages.clear()
         self._massage_sync = None
         self._schedules = None
+        self._schedule_report_seen = False
+        self._position_route = None
+        self._pending_position_route = None
+        self._selected_position_route = False
+        self._invalidate_motor_positions()
         self._clear_pending_schedules()
+        self._superseded_schedule_echoes.clear()
         self._partner = None
         self._diy = None
         for _, waiter in self._waiters:
@@ -581,6 +683,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if self._write_notification is not None:
             self._write_notification.cancel()
             self._write_notification = None
+        if self._full_state_reply is not None:
+            self._full_state_reply[0].cancel()
+            self._full_state_reply = None
         keys = (
             *POSITIONS.values(),
             CHILD_LOCK,
@@ -616,11 +721,111 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if link is not None and self.client is link.client and link.client.is_connected:
             await link.client.stop_notify(link.notify)
 
-    def _status(self, values: dict[int, codec.Value]) -> None:
-        for dp, key in POSITIONS.items():
+    def _invalidate_motor_positions(self) -> None:
+        self._reported_positions.clear()
+        self._tap_positions.clear()
+        self._position_refresh_needed.clear()
+        self._moving_axes.clear()
+        self._position_epoch += 1
+        self._position_report.set()
+
+    def _forget_motion_positions(self, axes: tuple[int, ...]) -> None:
+        for motor in axes:
+            self._reported_positions.pop(motor, None)
+            self._tap_positions.pop(motor, None)
+        self._position_refresh_needed.update(axes)
+
+    def _start_motion(self, axes: tuple[int, ...]) -> None:
+        self._forget_motion_positions(axes)
+        self._moving_axes.update(axes)
+
+    async def _publish_position_route(self, packet: bytes, route: int) -> None:
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        submitted = False
+
+        def select_route() -> None:
+            nonlocal submitted
+            if not submitted:
+                submitted = True
+                self._pending_position_route = route
+                self._selected_position_route = True
+                self._position_route = None
+                self._invalidate_motor_positions()
+                self.forward_controller_state_updates(*(POSITIONS[dp](None) for dp in self.axes))
+
+        try:
+            await self._send(link, packet, cancel, on_submit=select_route)
+        except (OSError, BleakError, HomeAssistantError, asyncio.CancelledError) as err:
+            if submitted and self._current(link) and self._pending_position_route == route:
+                # A failed callback can follow a delivered write. Only a fresh
+                # state query may establish which side the receiver selected.
+                self._pending_position_route = self._position_route = None
+                self._invalidate_motor_positions()
+                self.forward_controller_state_updates(SIDE(None), *(POSITIONS[dp](None) for dp in self.axes))
+                if not isinstance(err, asyncio.CancelledError) and not cancel.is_set():
+                    try:
+                        await self._refresh_status(link, cancel, setup=True)
+                    except (OSError, BleakError, HomeAssistantError) as refresh_err:
+                        _LOGGER.debug("ErgoBQ route recovery ended: %s", refresh_err)
+            raise
+
+    def _update_motor_positions(self, values: dict[int, codec.Value], *, full_state: bool) -> bool:
+        if self.uses_product_layout:
+            if not self._authorized:
+                return False
+            route = codec.enum_index(values.get(9), _POSITION_ROUTES)
+            if self._selected_position_route:
+                expected = self._pending_position_route
+                if expected is None:
+                    expected = self._position_route
+                if route is None or (route != expected and not full_state):
+                    return False
+                self._pending_position_route = None
+            elif route is None and (self._position_route is None or 9 in values):
+                return False
+            if route is not None and route != self._position_route:
+                if self._position_route is not None:
+                    self._invalidate_motor_positions()
+                    self.forward_controller_state_updates(*(POSITIONS[dp](None) for dp in self.axes))
+                self._position_route = route
+        for dp in self.axes if self.uses_product_layout else POSITIONS:
             value = values.get(dp)
             if type(value) is int:
-                self.forward_controller_state_update(key, value)
+                if self.uses_product_layout:
+                    if not 0 <= value <= app.AXES[dp][1]:
+                        self._forget_motion_positions((dp,))
+                        self.forward_controller_state_update(POSITIONS[dp], None)
+                        self._position_report.set()
+                        continue
+                    if dp in self._position_refresh_needed and 9 not in values:
+                        continue
+                self._reported_positions[dp] = value
+                self._tap_positions.pop(dp, None)
+                self._position_refresh_needed.discard(dp)
+                self.forward_controller_state_update(POSITIONS[dp], value)
+                self._position_report.set()
+        return True
+
+    def _is_full_state_report(self, values: dict[int, codec.Value]) -> bool:
+        # CMD05 has no request ID. Require a route, all selected motors and
+        # an independent bed setting so a position or schedule edit reply
+        # cannot claim a pending CMD02.
+        packed_light = values.get(54)
+        return (
+            codec.enum_index(values.get(9), _POSITION_ROUTES) is not None
+            and all(type(values.get(dp)) is int for dp in self.axes)
+            and (
+                any(type(values.get(dp)) is bool for dp in (18, 30, 50))
+                or isinstance(packed_light, bytes) and len(packed_light) >= 6
+            )
+        )
+
+    def _status(self, values: dict[int, codec.Value]) -> None:
+        request = self._full_state_reply
+        reply = request[0] if request is not None and not request[1].is_set() else None
+        full_state = reply is not None and not reply.done() and self._is_full_state_report(values)
+        route_accepted = self._update_motor_positions(values, full_state=full_state)
         for dp, key in ((18, MASSAGE_SYNC), (30, CHILD_LOCK), (50, UNDER_BED_LIGHTS_ON)):
             value = values.get(dp)
             if type(value) is bool:
@@ -644,11 +849,14 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                         LIGHT_TIMER_OPTION, option if option in app.LIGHT_TIMER_OPTIONS else None
                     )
         for dp, key, names, options in (
-            (9, SIDE, ("controlA", "controlB", "controlAb"), ("a", "b", "ab")),
+            (9, SIDE, _POSITION_ROUTES, ("a", "b", "ab")),
             (32, IDENTITY, ("unset", "a", "b"), ("unset", "a", "b")),
         ):
             value = values.get(dp)
-            if (index := codec.enum_index(value, names)) is not None:
+            index = codec.enum_index(value, names)
+            if dp == 9 and not route_accepted:
+                continue
+            if index is not None:
                 self.forward_controller_state_update(key, options[index])
             elif type(value) is int:
                 self.forward_controller_state_update(key, options[0])
@@ -700,29 +908,60 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 PARTNER_BROADCAST(self._partner == bytes([255] * 6)),
             )
         program = values.get(60)
-        if isinstance(program, bytes):
+        if isinstance(program, bytes) and not self.uses_product_layout:
             self._diy = codec.parse_diy(program)
         diy = values.get(61)
         if isinstance(diy, bytes) and len(diy) >= 4:
             self.forward_controller_state_update(DIY_REMAINING, int.from_bytes(diy[2:4], "big"))
         schedule = values.get(41)
-        if isinstance(schedule, bytes) and self._authorized:
-            self._update_schedules(schedule_codec.parse_schedule(schedule))
+        if self._authorized and (
+            isinstance(schedule, bytes) or self.uses_product_layout and type(schedule) is int
+        ):
+            self._schedule_report_seen = True
+            self._update_schedules(
+                schedule_codec.parse_schedule(schedule, current=self.uses_product_layout),
+                full_state=full_state,
+            )
+        if full_state and reply is not None and not reply.done():
+            reply.set_result(41 in values)
 
-    def _update_schedules(self, report: schedule_codec.ScheduleReport) -> None:
+    def _update_schedules(self, report: schedule_codec.ScheduleReport, *, full_state: bool = False) -> None:
         current = self._schedules or ()
-        if (deleted := report.deleted_task) is not None:
-            current = () if deleted == 255 else tuple(item for item in current if item.task != deleted)
-        elif len(report.schedules) == 1 and report.schedules[0].task in self._pending_schedules:
+        if not full_state and len(report.schedules) == 1:
+            item = report.schedules[0]
+            if (guard := self._superseded_schedule_echoes.get(item.task)) is not None:
+                if asyncio.get_running_loop().time() >= guard.until:
+                    self._superseded_schedule_echoes.pop(item.task)
+                elif item == guard.save:
+                    guard.save = None
+                else:
+                    return
+        deleted = report.deleted_task
+        if report.clear_all:
+            superseded = (
+                {item.task for item in current} | self._pending_schedules.keys()
+                | self._pending_schedule_deletes.keys()
+            )
+            self._guard_schedule_echoes(superseded)
+            current = ()
+        elif deleted is not None:
+            current = tuple(item for item in current if item.task != deleted)
+        elif not full_state and len(report.schedules) == 1 and (
+            report.schedules[0].task in self._pending_schedules
+            or report.schedules[0].task in self._pending_schedule_deletes
+        ):
             updated = report.schedules[0]
             current = (*(item for item in current if item.task != updated.task), updated)
         else:
-            current = report.schedules[:5]
-        if deleted == 255:
+            current = report.schedules if self.uses_product_layout else report.schedules[:5]
+        if report.clear_all:
             self._clear_pending_schedules()
         elif deleted is not None:
-            self._pending_schedules.pop(deleted, None)
-            self._cancel_schedule_timer(deleted)
+            self._confirm_schedule_delete(deleted)
+        elif full_state:
+            reported = {item.task for item in report.schedules}
+            for task in self._pending_schedule_deletes.keys() - reported:
+                self._confirm_schedule_delete(task)
         else:
             for item in report.schedules:
                 self._finish_schedule_write(item.task)
@@ -738,6 +977,26 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         ]
         self.forward_controller_state_updates(SCHEDULE_COUNT(len(summary)), SCHEDULES(summary))
 
+    def _confirm_schedule_delete(self, task: int) -> None:
+        guard = self._pending_schedule_deletes.pop(task, None)
+        self._cancel_schedule_timer(task)
+        if guard is not None and guard.save is not None:
+            self._pending_schedules[task] = 1
+            guard.until = asyncio.get_running_loop().time() + _SUPERSEDED_SCHEDULE_ECHO_SECONDS
+            self._superseded_schedule_echoes[task] = guard
+        else:
+            self._pending_schedules.pop(task, None)
+            self._guard_schedule_echoes({task})
+
+    def _guard_schedule_echoes(self, tasks: set[int]) -> None:
+        if self.uses_product_layout and tasks:
+            # DP41 carries no edit ID. Briefly ignore singleton echoes after
+            # confirmation. A matching new save can apply within this window.
+            until = asyncio.get_running_loop().time() + _SUPERSEDED_SCHEDULE_ECHO_SECONDS
+            self._superseded_schedule_echoes.update(
+                {task: ScheduleEchoGuard(until) for task in tasks if 1 <= task <= 5}
+            )
+
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
         if self._schedules is None:
@@ -747,19 +1006,29 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             record = asdict(item)
             if isinstance(item.actions, schedule_codec.DiyAction) and item.actions.program is not None:
                 record["actions"]["program"] = item.actions.program.hex()
+            elif isinstance(item.actions, schedule_codec.CustomActionBytes):
+                record["actions"] = {key: value.hex() for key, value in record["actions"].items()}
             rows.append(record)
         return {"schedules": rows}
 
     async def target(self, motor: int, value: int) -> None:
         if motor not in self.axes:
-            raise ValueError("Motor is not present in this serial's layout")
-        await self.publish((codec.number(motor, codec.integer(value, 0, app.AXES[motor][1])),))
+            raise ValueError("Motor is not present in this layout")
+        packet = codec.publish((codec.number(motor, codec.integer(value, 0, app.AXES[motor][1])),))
+        if self.uses_product_layout:
+            await self._send(
+                self._live(), packet, self._coordinator.cancel_command,
+                on_submit=lambda: self._start_motion((motor,)),
+            )
+        else:
+            await self.write_command(packet)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
             raise ValueError("Unknown ErgoBQ motor control")
         codec.integer(duration_ms, 1, 60000)
-        motor, direction = control.split("_")
+        axis, direction = control.split("_")
+        motor = int(axis)
         link = self._live()
         event = self._coordinator.cancel_command
         started = False
@@ -767,20 +1036,97 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         def sent() -> None:
             nonlocal started
             started = True
+            if self.uses_product_layout:
+                self._start_motion((motor,))
 
         async def release() -> None:
             if started and self._current(link):
-                await self._send(link, codec.publish((codec.boolean(5, True),)), asyncio.Event())
+                await self._stop_motion(link)
 
         async with self.releasing(release):
-            value = app.AXES[int(motor)][1] if direction == "up" else 0
+            value = app.AXES[motor][1] if direction == "up" else 0
             await self._send(
-                link, codec.publish((codec.number(int(motor), value),)), event, on_submit=sent
+                link, codec.publish((codec.number(motor, value),)), event, on_submit=sent
             )
             await cancellable(asyncio.sleep(duration_ms / 1000), event)
 
     async def _move(self, motor: int, up: bool) -> None:
-        await self.hold_control(f"{motor}_{'up' if up else 'down'}", 1000)
+        if not self.uses_product_layout:
+            await self.hold_control(f"{motor}_{'up' if up else 'down'}", 1000)
+            return
+        link = self._live()
+        if motor not in self.axes:
+            raise ValueError("Motor is not present in this layout")
+        cancel = self._coordinator.cancel_command
+        needs_refresh = motor in self._position_refresh_needed or (
+            self._selected_position_route
+            and self._position_route is None
+            and self._pending_position_route is None
+        )
+        if needs_refresh:
+            await self._refresh_status(link, cancel, setup=True)
+        epoch = self._position_epoch
+
+        def check_position_source() -> None:
+            self._check_link(link)
+            if self._position_epoch != epoch:
+                raise invalid("ergobq_position_required")
+
+        async def wait_for_position() -> int:
+            while True:
+                check_position_source()
+                position = cached_position()
+                if position is not None:
+                    return position
+                self._position_report.clear()
+                await self._position_report.wait()
+
+        def cached_position() -> int | None:
+            return self._tap_positions.get(motor, self._reported_positions.get(motor))
+
+        try:
+            if (position := cached_position()) is None and not needs_refresh:
+                async with asyncio.timeout(self.profile.position_timeout):
+                    position = await cancellable(wait_for_position(), cancel)
+        except TimeoutError as err:
+            if not self._selected_position_route and motor not in self._position_refresh_needed:
+                raise invalid("ergobq_position_required") from err
+            # A completed side write may have no reply, or confirm only DP9.
+            await self._refresh_status(link, cancel, setup=True)
+            epoch = self._position_epoch
+            position = cached_position()
+        if position is None:
+            raise invalid("ergobq_position_required")
+        value = min(app.AXES[motor][1], max(0, position + (1 if up else -1)))
+        attempted = False
+
+        def submitted() -> None:
+            nonlocal attempted
+            check_position_source()
+            if attempted:
+                if self._tap_positions.get(motor) != value:
+                    # Feedback superseded this packet while the write settled.
+                    raise invalid("ergobq_position_required")
+                return
+            if cached_position() != position:
+                raise invalid("ergobq_position_required")
+            attempted = True
+            self._reported_positions.pop(motor, None)
+            self._moving_axes.add(motor)
+            self._tap_positions[motor] = value
+
+        try:
+            await self._send(
+                link, codec.publish((codec.number(motor, value),)), cancel,
+                on_submit=submitted,
+            )
+        except BaseException:
+            if (
+                attempted and self._current(link) and self._position_epoch == epoch
+                and self._tap_positions.get(motor) == value
+            ):
+                self._forget_motion_positions((motor,))
+            raise
 
     async def move_head_up(self) -> None:
         await self._move(1, True)
@@ -801,7 +1147,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
-        await self._send(self._live(), codec.publish((codec.boolean(5, True),)), asyncio.Event())
+        await self._stop_motion(self._live())
+
+    async def _stop_motion(self, link: Link) -> None:
+        axes = tuple(self._moving_axes)
+        await self._send(
+            link, codec.publish((codec.boolean(5, True),)), asyncio.Event(),
+            on_submit=lambda: self._forget_motion_positions(axes),
+        )
+        self._moving_axes.difference_update(axes)
 
     move_head_stop = stop_all
     move_back_stop = stop_all
@@ -932,3 +1286,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if self._private_write.get() or command[:4] == b"\x55\xaa\x00\x03":
             return {"hex": "**REDACTED**", "length": len(command), "ascii_preview": None}
         return super()._format_command_trace_payload(command)
+
+
+async def build_controller(ctx: BuildContext) -> ErgoBQController:
+    return ErgoBQController(ctx.coordinator, current=ctx.variant == ERGOBQ_VARIANT_1_9)
