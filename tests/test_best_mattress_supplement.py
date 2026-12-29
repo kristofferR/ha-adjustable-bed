@@ -12,6 +12,8 @@ from custom_components.adjustable_bed.beds.best_mattress_power import protocol
 from custom_components.adjustable_bed.beds.best_mattress_power.accessories import (
     FOOT_GEAR,
     HEAD_GEAR,
+    SPEAKER_BLE,
+    SPEAKER_PLAY,
     SPEAKER_USB,
 )
 from custom_components.adjustable_bed.codec import richmat
@@ -687,6 +689,26 @@ async def test_speaker_toggle_play_and_pause_use_reported_playback(install_best)
     assert take() == ["6e0100d746"] * 3
 
 
+async def test_replacing_notification_retires_the_previous_speaker_report(hass, install_best):
+    runtime, call, take, report, rows = await install_best("D1RN")
+    speaker = next(row.entity_id for row in rows if row.domain == "media_player")
+    report("6e90b10500")
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker).state == "playing"
+    await runtime.controller.stop_notify()
+    await runtime.controller.start_notify()
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker).state == "unknown"
+    assert all(runtime.controller_state.get(key) is None for key in (SPEAKER_BLE, SPEAKER_PLAY, SPEAKER_USB))
+    take()
+    with pytest.raises(ServiceValidationError):
+        await call("media_player", "media_pause", entity_id=speaker)
+    assert take() == []
+    report("6e90b10000")
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker).state == "paused"
+
+
 async def test_play_request_does_not_toggle_a_speaker_that_started_while_queued(install_best):
     runtime, call, take, report, _ = await install_best("D1RN")
     take()
@@ -701,12 +723,17 @@ async def test_play_request_does_not_toggle_a_speaker_that_started_while_queued(
 
 
 async def test_groove_and_legacy_strip_use_different_writers(install_best):
-    _, call, take, _, _ = await install_best("J3RN")
+    runtime, call, take, report, _ = await install_best("J3RN")
     take()
     await call("select", "select_option", "_best_mattress_groove_mode", option="rhythm")
     await call("select", "select_option", "_best_mattress_color_mode", option="breathing")
     await call(DOMAIN, "best_mattress_strip", minutes=30)
     assert take() == ["6e200a040501000203a7", "6e200804060100a1", "6e200a04020100001ebd"]
+
+    await call(DOMAIN, "best_mattress_strip", minutes=300)
+    assert take() == ["6e200a04020100012ccc"]
+    report("6e200a040202000500a5")
+    assert runtime.controller.protocol_diagnostics["strip_timer_minutes"] == 300
 
     # The legacy form is intentionally a single ten-byte GATT write.
     color = (255, 140, 20)

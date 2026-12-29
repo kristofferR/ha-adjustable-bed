@@ -92,6 +92,7 @@ class Accessories:
         self.detection_seen = False
         self.blanket_seen = False
         self.blanket_mask: int | None = None
+        self._speaker_reported = False
         self.speaker_ble = False
         self.speaker_playing: bool | None = None
         self._playback_report: object | None = None
@@ -103,9 +104,14 @@ class Accessories:
 
     def clear_session(self) -> None:
         had_gears = self.gears != (None, None)
+        had_speaker = self._speaker_reported
         self.reset()
         if had_gears:
             self.controller.forward_controller_state_updates(HEAD_GEAR(None), FOOT_GEAR(None))
+        if had_speaker:
+            self.controller.forward_controller_state_updates(
+                SPEAKER_BLE(None), SPEAKER_USB(None), SPEAKER_PLAY(None)
+            )
 
     @property
     def has_strip(self) -> bool:
@@ -700,6 +706,7 @@ class Accessories:
         usb: bool | None = None,
         play: bool | None = None,
     ) -> None:
+        self._speaker_reported = True
         if ble is not None:
             self.speaker_ble = ble
             self.controller.forward_controller_state_updates(SPEAKER_BLE(ble))
@@ -755,6 +762,7 @@ class Accessories:
             case (3, 1) | (4, 4):
                 self.controller.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(value == 1))
             case 4, 2 if len(data) >= 3:
+                # The write takes total minutes. The reply splits hours and minutes.
                 self.diagnostics["strip_timer_minutes"] = 60 * value + data[2]
             case 4, 3:
                 self.diagnostics["strip_motion"] = value == 1
