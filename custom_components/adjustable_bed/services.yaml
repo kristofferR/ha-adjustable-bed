@@ -833,14 +833,17 @@ bedtech_app_command:
       required: true
       selector:
         select:
-          options: [head_up, head_down, foot_up, foot_down, pillow_up, pillow_down, lumbar_up, lumbar_down, preset_flat, preset_zero_g, preset_anti_snore, preset_tv, light_toggle, massage_on, massage_off, head_massage_up, foot_massage_up, massage_mode, massage_timer20, memory1, memory1_save, memory2, memory2_save, stop, connection_test]
+          options: [head_up, head_down, foot_up, foot_down, pillow_up, pillow_down, lumbar_up, lumbar_down, frame_front_up, frame_front_down, frame_rear_up, frame_rear_down, frame_both_up, frame_both_down, preset_flat, preset_zero_g, preset_anti_snore, preset_tv, light_toggle, massage_on, massage_off, head_massage_up, head_massage_down, foot_massage_up, foot_massage_down, massage_mode, massage_timer10, massage_timer20, memory1, memory1_save, memory2, memory2_save, stop, connection_test, audio_previous, audio_play_pause, audio_next]
           translation_key: bedtech_app_command_action
     sleeper:
-      default: 3
       selector:
         select:
           options: ['1', '2', '3', '4', '5']
           translation_key: bedtech_app_command_sleeper
+    confirm:
+      default: false
+      selector:
+        boolean:
     side:
       selector:
         select:

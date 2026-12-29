@@ -1,22 +1,37 @@
-"""BedTech legacy and explicit 7.1.3 models over the Richmat 6E codec."""
+"""BedTech compatibility route and explicit five-byte app models."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...codec import richmat as codec
-from ...const import BEDTECH_WRITE_CHAR_UUID, CONF_PROTOCOL_VARIANT, SIDE_LEFT, SIDE_RIGHT
+from ...command_scheduler import note_frame_skipped
+from ...const import (
+    BEDTECH_WRITE_CHAR_UUID,
+    CONF_PROTOCOL_VARIANT,
+    SIDE_BOTH,
+    SIDE_LEFT,
+    SIDE_RIGHT,
+)
+from ...errors import BedNotConnectedError, invalid
+from ...profiles.bedtech import BT9000, REFRESH_MS
 from ...profiles.richmat import BEDTECH, BEDTECH_APP_PROFILES, Button
 from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
+from ..base import BedController
 from ..builder import BuildContext
-from ..entity_specs import MotorControlSpec
+from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from ..richmat.controller import RichmatProfileController
-from .routing import APP_ACTIONS
+from ..running_position import BOTH_SIDES, _send_both
+from .routing import APP_ACTIONS, MEMORY_SAVE_KEYS, memory_save_buttons, test_movement
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
 
 
@@ -65,33 +80,109 @@ class BedTechController(RichmatProfileController):
 
     @property
     def _stopped_side(self) -> int | None:
-        # An action for one sleeper can move one head, also on an entry without sides.
-        both = self.command_side is None and self.supports_single_address_pairing
-        return 2 if both else super()._stopped_side
+        if self.supports_single_address_pairing and self.command_side in (None, SIDE_BOTH):
+            return BOTH_SIDES
+        return super()._stopped_side
+
+    async def _write_stop_key(self, code: int) -> None:
+        if self._stopped_side == BOTH_SIDES and code in (0x24, 0x25):
+            cancel = asyncio.Event()
+            await _send_both(
+                partial(self.write_command, codec.command(code), cancel_event=cancel),
+                partial(self.write_command, codec.command(code, 1), cancel_event=cancel),
+            )
+            return
+        await super()._write_stop_key(code)
+
+    async def _end_position(self, release: Callable[[], Awaitable[object]]) -> None:
+        if not self.app_model or not self._position_may_run:
+            await super()._end_position(release)
+            return
+        client = self.client
+
+        async def release_on_origin() -> None:
+            if client is None or self.client is not client or not client.is_connected:
+                raise BedNotConnectedError
+            await release()
+
+        await super()._end_position(release_on_origin)
 
     def _frame_side(self, frame: bytes) -> int:
-        # Only the head keys, and BT3000FH's presets, address one head. The rest go out as
-        # the left side's for both.
-        one_head = {0x24, 0x25} | ({0x31, 0x45, 0x46, 0x58} if self.model == "bt3000fh" else set())
-        return super()._frame_side(frame) if len(frame) == 5 and frame[3] in one_head else 2
+        if self.supports_single_address_pairing and len(frame) == 5 and frame[3] in (0x24, 0x25):
+            return super()._frame_side(frame)
+        return BOTH_SIDES
 
     def _build_command(self, command_byte: int) -> bytes:
-        if not self.supports_single_address_pairing:
-            return super()._build_command(command_byte)
-        side = self.command_side
-        if command_byte in (0x24, 0x25):
-            if side == SIDE_RIGHT:
-                return codec.command(command_byte, 1)
-            if side != SIDE_LEFT:
-                if command_byte == 0x25 and self.model != "bt3000fh":
-                    raise NotImplementedError("This app model has no synchronized head-down action")
-                return codec.command(0x29 if command_byte == 0x24 else 0x2A)
-        if side == SIDE_RIGHT and command_byte in (0x31, 0x45, 0x46, 0x58, 0x3C):
-            if self.model != "bt3000fh":
-                raise NotImplementedError("This app model has no secondary preset or light action")
+        if (
+            self.supports_single_address_pairing
+            and self.command_side == SIDE_RIGHT
+            and command_byte in (0x24, 0x25, 0x4C, 0x4D)
+        ):
             return codec.command(command_byte, 1)
-        # Foot, memory and massage stay in bank 0, even for the second sleeper.
         return super()._build_command(command_byte)
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = REFRESH_MS,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        held: bool = False,
+        expected_client: BleakClient | None = None,
+    ) -> None:
+        if not self.app_model:
+            await super().write_command(command, repeat_count, repeat_delay_ms, cancel_event)
+            return
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid, command, repeat_count, repeat_delay_ms, cancel_event,
+            response=not held, wall_clock_pacing=True,
+            expected_client=expected_client or self._tap_client or self.client,
+        )
+
+    async def _move_with_stop(self, command_byte: int) -> None:
+        if not self.app_model:
+            await super()._move_with_stop(command_byte)
+            return
+        count = self.leased_hold_refreshes(REFRESH_MS) or self._coordinator.motor_pulse_count
+        if self._both_heads(command_byte) and command_byte in (0x24, 0x25):
+            await self._refresh_both_heads(command_byte, count)
+        else:
+            await self.write_command(
+                self._build_command(command_byte), count, REFRESH_MS, held=True,
+            )
+
+    def _both_heads(self, code: int) -> bool:
+        return (
+            self.supports_single_address_pairing
+            and self.command_side == SIDE_BOTH
+            and code in (0x24, 0x25, 0x4C, 0x4D)
+        )
+
+    async def _refresh_both_heads(self, code: int, count: int) -> None:
+        clock = asyncio.get_running_loop()
+        cancel = self._coordinator.cancel_command
+        client = self.client
+        for index in range(count):
+            start = clock.time()
+            for bank in (0, 1):
+                if cancel.is_set():
+                    note_frame_skipped()
+                    return
+                await self.write_command(codec.command(code, bank), held=True, expected_client=client)
+            if index + 1 < count:
+                try:
+                    await asyncio.wait_for(cancel.wait(), max(0, start + REFRESH_MS / 1000 - clock.time()))
+                except TimeoutError:
+                    continue
+                return
+
+    async def _send(self, button: Button) -> None:
+        code = self._code(button)
+        client = self.client
+        await self.write_command(self._build_command(code))
+        if self._both_heads(code):
+            await self.write_command(codec.command(code, 1), expected_client=client)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -134,13 +225,7 @@ class BedTechController(RichmatProfileController):
         return motors
 
     def _supports_button(self, name: Button) -> bool:
-        if name not in (self.profile.codes or {}):
-            return False
-        try:
-            self._build_command(self._code(name))
-        except NotImplementedError:
-            return False
-        return True
+        return name in (self.profile.codes or {})
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -193,6 +278,32 @@ class BedTechController(RichmatProfileController):
         return "massage_foot" in (self.profile.codes or {})
 
     @property
+    def supports_head_massage_intensity_step_control(self) -> bool:
+        return self._supports_button("massage_head_down")
+
+    @property
+    def supports_foot_massage_intensity_step_control(self) -> bool:
+        return self._supports_button("massage_foot_down")
+
+    async def massage_head_up(self) -> None:
+        if self.supports_head_massage_intensity_up_control:
+            await self._send("massage_head")
+        else:
+            await super().massage_head_up()
+
+    async def massage_head_down(self) -> None:
+        await self._send("massage_head_down")
+
+    async def massage_foot_up(self) -> None:
+        if self.supports_foot_massage_intensity_up_control:
+            await self._send("massage_foot")
+        else:
+            await super().massage_foot_up()
+
+    async def massage_foot_down(self) -> None:
+        await self._send("massage_foot_down")
+
+    @property
     def supports_massage_mode_step_control(self) -> bool:
         return "massage_mode" in (self.profile.codes or {})
 
@@ -202,8 +313,7 @@ class BedTechController(RichmatProfileController):
 
     @property
     def massage_timer_options(self) -> list[int]:
-        # The app's only timer key is 20 minutes.
-        return [20] if self.supports_massage_timer else []
+        return [10, 20] if self.supports_massage_timer else []
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
@@ -213,11 +323,30 @@ class BedTechController(RichmatProfileController):
         if minutes == 0 and self.supports_massage_off_control:
             await self.massage_off()
             return
-        if minutes != 20 or not self._supports_button("massage_timer_20"):
-            raise ValueError("This BedTech model only exposes the 20-minute timer")
-        # The bed reports no timer, so the select shows the last one sent.
-        with self.sent_state(MASSAGE_TIMER_MINUTES(20)):
-            await self._send("massage_timer_20")
+        if minutes not in self.massage_timer_options:
+            raise ValueError("This BedTech model does not offer that massage timer")
+        with self.sent_state(MASSAGE_TIMER_MINUTES(minutes)):
+            await self._send("massage_timer_10" if minutes == 10 else "massage_timer_20")
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.app_model
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return MEMORY_SAVE_KEYS if self.app_model else super().replaced_standard_button_keys
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return memory_save_buttons() if self.app_model else super().controller_button_specs
+
+    async def program_memory(self, memory_num: int) -> None:
+        if self.app_model:
+            raise invalid("button_confirmation_required")
+        await super().program_memory(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        await super().program_memory(memory_num)
 
     async def massage_off(self) -> None:
         with self.sent_state(MASSAGE_TIMER_MINUTES(0)):
@@ -246,24 +375,18 @@ class BedTechController(RichmatProfileController):
         """One ordinary app action, bounded by HA's normal movement pulse count."""
         self.validate_app_action(action)
         if action == "connectionTest":
-            # The app's explicit setup test holds the first head for two seconds.
-            # HA owns connection handoff and cancellation, rather than a JS timer.
             with self.side_scope(SIDE_LEFT):
-                deadline = asyncio.timeout(2)
-                async with self.releasing(self._send_stop):
-                    try:
-                        async with deadline:
-                            await self.write_command(
-                                self._build_command(self._code("head_up")),
-                                repeat_count=21,
-                                repeat_delay_ms=100,
-                            )
-                    except TimeoutError:
-                        if not deadline.expired():
-                            raise
+                await test_movement(self._write_gatt_with_retry(
+                    self.control_characteristic_uuid,
+                    self._build_command(self._code("head_up")),
+                    repeat_count=21,
+                    repeat_delay_ms=REFRESH_MS,
+                    expected_client=self.client,
+                    response=False,
+                ))
             return
-        if action == "massageTimer20":
-            await self.set_massage_timer(20)
+        if action in ("massageTimer10", "massageTimer20"):
+            await self.set_massage_timer(int(action[-2:]))
             return
         if action == "stop":
             await self.stop_all()
@@ -271,17 +394,22 @@ class BedTechController(RichmatProfileController):
         if action.startswith("memory"):
             slot = int(action[6])
             if action.endswith("Save"):
-                await self.program_memory(slot)
+                await self.program_memory_confirmed(slot)
             else:
                 await self.preset_memory(slot)
             return
         button = APP_ACTIONS[action]
         code = self._code(button)
-        if button.endswith(("_up", "_down")):
+        if button.endswith(("_up", "_down")) and not button.startswith("massage_"):
             await self._move_with_stop(code)
         else:
             await self._send(button)
 
 
-async def build_controller(ctx: BuildContext) -> BedTechController:
+async def build_controller(ctx: BuildContext) -> BedController:
+    if ctx.variant == BT9000:
+        await ctx.preload("bedtech.bt9000")
+        from .bt9000 import BT9000Controller
+
+        return BT9000Controller(ctx.coordinator)
     return BedTechController(ctx.coordinator, ctx.variant or "auto")

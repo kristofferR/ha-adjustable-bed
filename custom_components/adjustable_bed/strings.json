@@ -7758,6 +7758,15 @@
       },
       "storage_lift": {
         "name": "Storage lift"
+      },
+      "bt9000_frame_front": {
+        "name": "Front of frame"
+      },
+      "bt9000_frame_rear": {
+        "name": "Rear of frame"
+      },
+      "bt9000_frame": {
+        "name": "Whole frame"
       }
     },
     "sensor": {
@@ -14875,6 +14884,12 @@
       },
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
+      },
+      "bt9000_bass": {
+        "name": "Bass level"
+      },
+      "bt9000_sonic_massage": {
+        "name": "Sonic massage level"
       }
     },
     "select": {
@@ -19442,11 +19457,15 @@
         },
         "sleeper": {
           "name": "Sleeper",
-          "description": "Which part of the bed the button acts on: the first or second sleeper, both, or one sleeper's head with the shared foot. Default both sleepers."
+          "description": "Choose a sleeper or both sleepers. With no selection, a combined BT9000 uses its left receiver and other models use both."
         },
         "side": {
           "name": "Side",
           "description": "Optional side of a combined bed. It must agree with the sleeper."
+        },
+        "confirm": {
+          "name": "Confirm memory overwrite",
+          "description": "Allow the action to replace the saved position in the selected memory slot."
         }
       }
     },
@@ -25995,6 +26014,9 @@
     "lp_comfort_timed_move_expired": {
       "message": "No movement was sent before the deadline. Try a longer duration."
     },
+    "bedtech_transport_mismatch": {
+      "message": "The receiver does not expose the Bluetooth controls for the selected BedTech model. Choose the model that matches your bed."
+    },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
@@ -29586,7 +29608,19 @@
         "memory2": "Memory 2",
         "memory2_save": "Save memory 2",
         "stop": "Stop",
-        "connection_test": "Connection test"
+        "connection_test": "Connection test",
+        "audio_previous": "Previous track",
+        "audio_play_pause": "Play or pause music",
+        "audio_next": "Next track",
+        "frame_front_up": "Front of frame up",
+        "frame_front_down": "Front of frame down",
+        "frame_rear_up": "Rear of frame up",
+        "frame_rear_down": "Rear of frame down",
+        "frame_both_up": "Whole frame up",
+        "frame_both_down": "Whole frame down",
+        "head_massage_down": "Head massage down",
+        "foot_massage_down": "Foot massage down",
+        "massage_timer10": "Massage timer, 10 minutes"
       }
     },
     "bedtech_app_command_sleeper": {

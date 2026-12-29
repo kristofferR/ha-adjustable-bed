@@ -514,6 +514,14 @@ phone itself plays, and the app's phone, desk and seating features are outside
 this Bluetooth bed
 integration. Massage that the bed itself reports is supported.
 
+### BedTech BT9000
+
+The BedTech app's BT9000 uses the shared EE key, setting and music-query
+formats. It sends side byte 0, selects split sides by receiver address, and
+ends a hold by stopping the refresh. Its audio and light status uses its own
+field interpretation. For setup, commands and feedback, see
+[BedTech BT9000](bt9000.md).
+
 ### EasyCtrl
 
 **App:** [EasyCtrl](https://play.google.com/store/apps/details?id=com.ykd.newuieasyc) V1.3 (19), `com.ykd.newuieasyc`

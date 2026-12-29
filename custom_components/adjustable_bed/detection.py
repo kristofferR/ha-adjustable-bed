@@ -580,6 +580,7 @@ from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.auto_pilot_2 import PREFIXES as AUTO_PILOT_2_NAMES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
+from .profiles.bedtech import BT9000
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.bryte import advertised as bryte_identity
@@ -1509,6 +1510,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_STAR_ELEVATE, STAR_ELEVATE_VARIANT_M1X12): "Adjustable Comfort M1X12 app, Elevate lift",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_THE_BRICK): "The Brick app (Remacro)",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_JEROMES): "Jerome's app (Remacro)",
+    (BED_TYPE_BEDTECH, BT9000): "BedTech app: BT9000",
     (BED_TYPE_SIMMONS_PLUS, SIMMONS_PLUS_VARIANT_HK): "SIMMONS HK app",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z230): "Customatic Z-Series app (Z-230)",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z280): "Customatic Z-Series app (Z-280)",
@@ -2910,6 +2912,22 @@ def _detect_with_first_pass(
     } and cheerssleep_advertisement(service_info.manufacturer_data or {}):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "cheerssleep"]))
         result.signals.append("manufacturer:cheerssleep_model_candidate")
+    if first.service(BED_TYPE_BEDTECH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        from .codec import cheerssleep as ee
+
+        if {ee.SERVICE, ee.WRITE, ee.NOTIFY}.intersection(
+            uuid.lower() for uuid in service_info.service_uuids or ()
+        ):
+            signal = "app_hint:bedtech_bt9000"
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_BEDTECH, 0.3, [*result.signals, signal])
+            elif result.bed_type != BED_TYPE_BEDTECH and new_device:
+                result.ambiguous_types = list(dict.fromkeys([
+                    *(result.ambiguous_types or ()), BED_TYPE_BEDTECH,
+                ]))
+                result.signals.append(signal)
     # Manufacturer key only suggests the app. Keep stronger receiver matches and
     # explicit exclusions, since this service is shared with other app catalogs.
     if first.service("easyctrl") and easyctrl_model(service_info.manufacturer_data or {}) is not None and not any(signal.startswith("excluded:") for signal in result.signals):

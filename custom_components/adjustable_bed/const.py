@@ -1152,7 +1152,7 @@ LIMOSS_REMOTE_CONFIG_KEYS: Final = frozenset(
         *CONF_REVERSE_MOTORS,
     }
 )
-BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech 5-byte ASCII protocol
+BED_TYPE_BEDTECH: Final = "bedtech"  # BedTech app, including BT9000
 BED_TYPE_JENSEN: Final = "jensen"  # Jensen JMC400/LinON Entry (6-byte commands)
 BED_TYPE_SLEEP_NUMBER: Final = "sleep_number"  # Sleep Number Climate 360 / Fuzion bamkey BLE
 BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BLE

@@ -153,7 +153,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | OHKAWA 1.0.0 | `com.richmat.ohkawa` | [Richmat download-page apps](#richmat-download-page-apps) |
 | ✅ | [Genesis Control](https://apps.apple.com/app/id1179274654) 4.2 for iPhone | `com.RMTest` | [Richmat download-page apps](#richmat-download-page-apps) |
 | ✅ | 花花卡莎 (Fafacasa) 1.0 | `com.richmat.fafacasa` | [Fafacasa](#fafacasa) |
-| ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
+| ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 8.1.0 (20) | `com.bedtech` | [BedTech](#bedtech), [BT9000](bt9000.md) |
 | ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
 | ✅ | Easy Rest 1.1.1 (3) | `com.richmat.easyrest` | [Richmat Easy Rest](#richmat-easy-rest) |
 | ✅ | [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) | `com.richmat.sleepfunction` | [SleepFunction Bed Control](#sleepfunction-bed-control) |
@@ -2198,19 +2198,20 @@ report completion of Set or Cancel.
 
 ### BedTech
 
-**App:** [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14), `com.bedtech`
+**App:** [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 8.1.0 (20), `com.bedtech`
 
 **Status:** Partly tested (the legacy controls are tested; the app models need testing)
 
 #### Setup
 
-Choose **BedTech app**, then the exact model. Detection cannot select a model.
+Choose **BedTech app**, then the exact model. The [BT9000](bt9000.md) has its
+own model choice under BedTech and uses the shared EE Bluetooth service.
 Existing entries keep **Older BedTech controls, without a model**, including their field-reported
 `^` release and old pillow mapping. Select an explicit model to use the app's
 controls and release behavior. No automatic migration changes a working bed.
 
-All models write with response on W1 (FEE9). The app accepts any nonempty
-Bluetooth name with that service, without a model-name or manufacturer filter.
+The nine models below use W1 (FEE9). The service matches independently of
+the advertised name.
 Home Assistant normalizes UUIDs and accepts the service at any advertisement
 index. Shared FEE9/QRRM alone remains ambiguous with Richmat, so confirm the app.
 The existing hardware-specific identification remains: manufacturer ID `0x4C57`
@@ -2230,15 +2231,15 @@ The app's bed-size choices do not negotiate a protocol or change the bytes.
 
 | Model | Motors | Presets | Massage | Light | Single-address sides |
 |---|---|---|---|---|---|
-| BT2000 | back, legs | none | none | none | no |
-| BT2500 | back, legs | Flat, Zero-G, Anti-Snore | Massage toggle, Massage off | none | no |
-| BT3000 | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Massage mode step, Massage timer 20 min | toggle | no |
-| BT3000FH | back, legs | Flat, Zero-G, TV | Head massage step, Foot massage step, Massage mode step, Massage off | toggle | yes, shared foot |
-| BT6500 | back, legs, pillow, lumbar | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Massage mode step, Massage off | toggle | no |
+| BT2000 | back, legs | Flat, Zero-G, Anti-Snore | none | none | no |
+| BT2500 | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Head massage down, Massage toggle, Massage off | none | no |
+| BT3000 | back, legs | Flat, Zero-G, Anti-Snore, TV | Head massage step, Foot massage step, Head massage down, Foot massage down, Massage toggle, Massage mode step, Massage timer 10 min, Massage timer 20 min | toggle | no |
+| BT3000FH | back, legs | Flat, Zero-G, Anti-Snore, TV | Head massage step, Foot massage step, Head massage down, Foot massage down, Massage toggle, Massage mode step, Massage timer 10 min, Massage timer 20 min, Massage off | toggle | yes, shared foot |
+| BT6500 | back, legs, pillow, lumbar | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Head massage down, Foot massage down, Massage toggle, Massage mode step, Massage timer 10 min, Massage timer 20 min, Massage off | toggle | no |
 | BTX4 | back, legs | Flat, Zero-G | none | none | no |
 | BTX4FH | back, legs | Flat, Zero-G | none | none | yes, shared foot |
-| BTX5 | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Massage mode step, Massage timer 20 min | toggle | no |
-| BTX5FH | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Massage mode step, Massage timer 20 min | toggle | yes, shared foot |
+| BTX5 | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Head massage down, Foot massage down, Massage toggle, Massage mode step, Massage timer 10 min, Massage timer 20 min | toggle | no |
+| BTX5FH | back, legs | Flat, Zero-G, Anti-Snore | Head massage step, Foot massage step, Head massage down, Foot massage down, Massage toggle, Massage mode step, Massage timer 10 min, Massage timer 20 min | toggle | yes, shared foot |
 <!-- /generated -->
 
 Every model has two memory slots, recalled and saved with one write.
@@ -2252,102 +2253,75 @@ before writing, so no light entity is created for that model.
 
 | Action | Code | Frame (bank 0) | Timing |
 |---|---|---|---|
-| Head up | `24` | `6E 01 00 24 93` | 100 ms until release |
-| Head down | `25` | `6E 01 00 25 94` | 100 ms until release |
-| Feet up | `26` | `6E 01 00 26 95` | 100 ms until release |
-| Feet down | `27` | `6E 01 00 27 96` | 100 ms until release |
-| Flat | `31` | `6E 01 00 31 A0` | once |
-| Zero-G | `45` | `6E 01 00 45 B4` | once |
-| Anti-Snore | `46` | `6E 01 00 46 B5` | once |
-| Massage toggle | `5D` | `6E 01 00 5D CC` | once |
-| Massage off | `5E` | `6E 01 00 5E CD` | once |
-| Head massage step | `4C` | `6E 01 00 4C BB` | once |
-| Foot massage step | `4E` | `6E 01 00 4E BD` | once |
-| Massage mode step | `48` | `6E 01 00 48 B7` | once |
-| Light toggle | `3C` | `6E 01 00 3C AB` | once |
-| Massage timer 20 min | `63` | `6E 01 00 63 D2` | once |
-| TV | `58` | `6E 01 00 58 C7` | once |
-| Pillow up | `3F` | `6E 01 00 3F AE` | 100 ms until release |
-| Pillow down | `40` | `6E 01 00 40 AF` | 100 ms until release |
-| Lumbar up | `41` | `6E 01 00 41 B0` | 100 ms until release |
-| Lumbar down | `42` | `6E 01 00 42 B1` | 100 ms until release |
-| Memory 1 recall | `2E` | `6E 01 00 2E 9D` | once |
-| Memory 1 save | `2B` | `6E 01 00 2B 9A` | once |
-| Memory 2 recall | `2F` | `6E 01 00 2F 9E` | once |
-| Memory 2 save | `2C` | `6E 01 00 2C 9B` | once |
+| Head up | `24` | `6E 01 00 24 93` | 100 ms, without response |
+| Head down | `25` | `6E 01 00 25 94` | 100 ms, without response |
+| Feet up | `26` | `6E 01 00 26 95` | 100 ms, without response |
+| Feet down | `27` | `6E 01 00 27 96` | 100 ms, without response |
+| Flat | `31` | `6E 01 00 31 A0` | once, with response |
+| Zero-G | `45` | `6E 01 00 45 B4` | once, with response |
+| Anti-Snore | `46` | `6E 01 00 46 B5` | once, with response |
+| Head massage step | `4C` | `6E 01 00 4C BB` | once, with response |
+| Head massage down | `4D` | `6E 01 00 4D BC` | once, with response |
+| Massage toggle | `5D` | `6E 01 00 5D CC` | once, with response |
+| Massage off | `5E` | `6E 01 00 5E CD` | once, with response |
+| Foot massage step | `4E` | `6E 01 00 4E BD` | once, with response |
+| Foot massage down | `4F` | `6E 01 00 4F BE` | once, with response |
+| Massage mode step | `48` | `6E 01 00 48 B7` | once, with response |
+| Massage timer 10 min | `5F` | `6E 01 00 5F CE` | once, with response |
+| Massage timer 20 min | `63` | `6E 01 00 63 D2` | once, with response |
+| Light toggle | `3C` | `6E 01 00 3C AB` | once, with response |
+| TV | `58` | `6E 01 00 58 C7` | once, with response |
+| Pillow up | `3F` | `6E 01 00 3F AE` | 100 ms, without response |
+| Pillow down | `40` | `6E 01 00 40 AF` | 100 ms, without response |
+| Lumbar up | `41` | `6E 01 00 41 B0` | 100 ms, without response |
+| Lumbar down | `42` | `6E 01 00 42 B1` | 100 ms, without response |
+| Memory 1 recall | `2E` | `6E 01 00 2E 9D` | once, with response |
+| Memory 1 save | `2B` | `6E 01 00 2B 9A` | once, with response |
+| Memory 2 recall | `2F` | `6E 01 00 2F 9E` | once, with response |
+| Memory 2 save | `2C` | `6E 01 00 2C 9B` | once, with response |
 <!-- /generated -->
 
-FH head controls use bank 0 for Left and bank 1 for Right. Both heads use the
-app's fixed combined commands. Only BT3000FH provides synchronized head-down;
-BTX4FH and BTX5FH reject it without a write, so lower each head individually.
-Only BT3000FH provides secondary Flat, Zero-G, TV and light toggle. The other
-FH models reject those secondary actions. FH memory and massage remain in
-bank 0, even when Right is selected. They never use the unused `memory2` table.
-Foot movement remains shared. Every FH command replaces the single physical
-refresh timer, and STOP from either head ends activity on both banks. These
-are model gates, not inferred hardware features.
-
-The legacy route still offers its old Lounge, light off and pillow controls,
-whose codes come from hardware reports. Explicit
-7.1.3 models do not expose those unused catalog actions. In particular `)`/`*`
-mean **both heads** in this app, and BT6500 pillow uses `?`/`@`, lumbar `A`/`B`.
-The old integration labels stay confined to Legacy. Unused head/foot massage-down,
-direct mode/wave commands and 10/30-minute timers do not acquire entities.
+FH head movement and head massage use bank 0 for Left and bank 1 for Right.
+A synchronized head command sends both keys on the same link. The foot is
+shared, and the base receives each preset, memory, light and shared massage
+command once. Stop can interrupt a running preset on both head banks.
+BT6500 pillow uses `?` and `@`, and lumbar uses `A` and `B`.
+The legacy route retains its separate Lounge, light-off and pillow controls.
 
 #### Timing
 
-Explicit app models refresh movement every **100 ms**, with no release packet.
-Every new app-model command replaces the previous stream on that physical
-receiver, including a light or massage action. A normal HA press uses the
-configured finite pulse count. A renewable hold
-continues at the same cadence until release or its 30-second ceiling. STOP,
-cancellation, disconnect and unload end the refresh through the HA scheduler.
-The `^` packet is massage off on models whose UI offers it, not movement STOP.
-A pressed **Stop** ends a running position with a motor key, see
-[How Stop ends a position](#how-stop-ends-a-position).
-No retry replays a rejected app command. Writes are serialized and await GATT
-completion; a slow link does not build the Android app's pending-write backlog.
+The explicit five-byte models refresh movement **every 100 ms without
+response**. Releasing or stopping a hold ends the refresh. Presets, memory,
+massage and light buttons send once with response. The legacy route keeps its
+finite pulses and compatibility STOP. Home Assistant serializes movement
+on each physical receiver. Its Stop control can also interrupt a running preset
+using the [existing preset-stop sequence](#how-stop-ends-a-position).
 
-Legacy keeps its finite pulses and `^` compatibility STOP from BT6500 reports.
-The one-shot preset, memory, massage and light actions do not repeat.
-The app's setup test raises the head for two seconds, stops refresh, and schedules
-disconnect 500 ms later. HA setup only checks the connection. Explicit
-`bedtech_app_command` with `action: connectionTest` raises the first head for
-two seconds and uses HA's configured connection handoff, so a delayed Android
-disconnect callback cannot interrupt a newer operation.
+`bedtech_app_command` with `action: connection_test` raises the first head
+without response in a two-second window. Normal setup checks the connection.
+Use confirmed memory saves to replace a stored position.
 
 #### Notifications
 
-No app initialization frame, notification subscription, position parser, read
-query, pairing/PIN handshake, MTU negotiation or bed acknowledgement is present.
-GATT write completion is not bed state. The **Massage timer** select's 20-minute choice sends one
-command; Off is offered only on models with a massage-off command. Neither reports the bed's state.
-There are no inferred position sensors or sliders.
+These models report no light, massage or motor state. The massage timer select
+shows the last 10- or 20-minute timer sent, with Off where the model has a
+massage-off key. BT9000 reports [light and audio status](bt9000.md#position-feedback--notifications).
 
 #### Services
 
 `bedtech_app_command` exposes the app's sleeper selector. Target the paired parent
 for a two-receiver bed. Selectors 1/2 select one receiver, 3 both, 4/5 select one
 head while sending foot actions and STOP to both receivers. This includes foot
-massage. FH selectors 4/5 select the first/second head on one link; 3 selects both
-heads. Other FH actions retain their documented bank and model guards.
+massage. On FH, 4 and 5 select the first and second head and 3 uses both.
+Shared actions go out once.
 A conflicting child target and sleeper selector is rejected before any write.
 Movement remains a finite pulse operation; standard `timed_move` provides holds.
 See [the action reference](../SERVICES.md#bedtech-app).
 
 #### Evidence
 
-Based on `com.bedtech`
-7.1.3 (14): nine model routes and 148 test vectors. The Richmat codec
-reproduces every frame byte for byte, including bank 1. All 585 app
-model/action/side routes are retained as focused test vectors. Hardware remains
-unverified for the explicit profiles, including cessation of movement after
-refresh ends, bank mapping, memory saves and the timer 20 button.
-
-The earlier BedTech 7.1.3 Hermes checks (2026-07-10, issue #410) showed
-write-with-response; the contrary light/Lounge experiment in issue #243 did
-not describe the official app's write mode. The legacy field-report behavior
-remains available independently of the explicit app profiles.
+Based on BedTech 8.1.0 (20), `com.bedtech`. The legacy controls have hardware
+reports. The nine explicit five-byte models have protocol tests.
 
 ### L&P MlRM
 
