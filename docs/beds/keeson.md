@@ -2826,12 +2826,12 @@ pick it in **Configure**.
 | Tilt Down | Head tilt down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
 | Anti-snore | Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
 | MX Memory 1 | Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
-| Zero_G | Zero gravity | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
-| Flat | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
-| Light | TV | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
-| Massage head | Massage head up | `massage_head` | `0x800` | `04 02 00 00 08 00` | `single` | MX |
-| Massage foot | Massage foot up | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `single` | MX |
-| Massage timer | Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `single` | MX |
+| Zero_G | Zero gravity | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single`, status at +500 ms, +800 ms | MX |
+| Flat | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single`, status at +500 ms, +800 ms | MX |
+| Light | TV | `light` | `0x4000` | `04 02 00 00 40 00` | `single`, status at +500 ms, +800 ms | MX |
+| Massage head | Massage head up | `massage_head` | `0x800` | `04 02 00 00 08 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
+| Massage foot | Massage foot up | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
+| Massage timer | Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `single`, status at +500 ms, +600 ms, +800 ms, +900 ms, +1200 ms | MX |
 <!-- /generated -->
 
 - MX uses the six-byte P2 builder with no checksum and no zero-key release.
@@ -2841,8 +2841,8 @@ pick it in **Configure**.
   is unverified.
 - MX's key `light` is the **TV** preset. Only the app's code calls it a light; the
   remote draws a TV, and the key moves the bed.
-- Single MX keys query at +500 and +800 ms. The three massage keys also query at
-  +600, +900 and +1200 ms.
+- For each single press on MX, the Behavior column above lists the status
+  queries. The three massage keys request extra updates.
 - **Reset** asks for confirmation and sends the remote's reset key as a bounded
   press. On a pair with two Bluetooth receivers, the combined **Reset** button
   asks once and sends the press to both. The key's physical effect is unverified.

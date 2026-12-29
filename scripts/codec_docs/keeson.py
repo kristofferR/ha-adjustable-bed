@@ -1123,13 +1123,17 @@ def render_keeson_app_controls(app: str) -> str:
         }
         shown |= {key: f"{cover} cover" for key, cover in covers.items()} | {"flat": "Flat"}
         for action in profile.actions:
+            behavior = f"`{action.mode}`"
+            if profile.p2_keys is not None and action.mode == "single":
+                offsets = action.status_queries_ms or keeson_profiles.MX_SINGLE_QUERIES_MS
+                behavior += ", status at " + ", ".join(f"+{ms} ms" for ms in offsets)
             row = (
                 action.name,
                 shown[action.key],
                 f"`{action.key}`",
                 f"`{action.mask:#x}`",
                 _hex(controller._frame(action.mask)),
-                f"`{action.mode}`",
+                behavior,
             )
             rows.setdefault(row, []).append(layout)
     header = ("App label", "HA name", "Key", "Mask", "Frame", "Behavior")

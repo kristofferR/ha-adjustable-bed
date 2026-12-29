@@ -947,6 +947,7 @@ _EMMAS_ROLES: Final = AppRoles(
 
 # MX massage posts +500/+800 ms queries, then a +300/+600/+900 ms group after
 # a 300 ms pause. Store both groups on one timeline.
+MX_SINGLE_QUERIES_MS: Final = (500, 800)
 _MX_MASSAGE_QUERIES_MS: Final = (500, 600, 800, 900, 1200)
 
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {

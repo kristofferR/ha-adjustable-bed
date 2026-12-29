@@ -37,7 +37,7 @@ from ...command_scheduler import (
 )
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.keeson import RECALL_LIMIT_MS, AppAction, AppProfile
+from ...profiles.keeson import MX_SINGLE_QUERIES_MS, RECALL_LIMIT_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
@@ -734,7 +734,7 @@ class AppController(ProfileExecution[AppProfile], RunningPosition):
                         return
                     await self.write_command(codec.STATUS_QUERY)
             elif self._mx:
-                await self._queries((500, 800))
+                await self._queries(MX_SINGLE_QUERIES_MS)
             if self._is_position(action):
                 # One frame starts a move the bed finishes alone. Staying on the
                 # link keeps its position notifications coming until it stops.
