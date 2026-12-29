@@ -545,8 +545,10 @@ async def test_busy_mattress_refuses_changes(hass, mock_bleak_client, monkeypatc
 
 
 async def test_private_records_stay_in_the_response(
-    hass, mock_bleak_client, monkeypatch, caplog
+    hass, mock_bleak_client, monkeypatch, caplog, freezer
 ):
+    # The public startup clock frame must not coincide with the private 06:40 alarm.
+    freezer.move_to("2026-12-05T12:15:00+00:00")
     caplog.set_level(logging.DEBUG)
     home = await attach(hass, mock_bleak_client, monkeypatch)
     await home.poll()
