@@ -1,7 +1,8 @@
-"""Independent Sleep Assist Pro 1.2.0 receivers for P1, P2, P4 and P5."""
+"""Independent Sleep Assist Pro 1.2.0 receivers and P3 sleep settings."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 from scripts.wire_calls import method, steps
@@ -16,6 +17,50 @@ _MOTOR = {
 }
 _QUERY = "AA00030002XXXX"
 _STOP = "AA050300040000"
+
+
+class P3SleepSettings:
+    def __init__(self, report_configuration: bool) -> None:
+        self.report_configuration = report_configuration
+        self.recording_mode = 2 if report_configuration else 0
+        self.position = [36, 24, 20, 10]
+        self.configuration_pending = False
+
+    def subscribe(self, rx: str, notify: Notify) -> None:
+        if self.report_configuration:
+            notify(rx, bytes.fromhex("8d14021a004433221188776655bbaa9988ffeeddcc00"))
+
+    def before(self, rx: str, notify: Notify) -> None:
+        if self.configuration_pending:
+            self.configuration_pending = False
+            # A later passive report, independent of the gain submission.
+            notify(rx, bytes.fromhex("8d14021b1b1433221188776655bbaa9988ffeeddcc00"))
+
+    def motion(self, key: int) -> None:
+        if key in _MOTOR:
+            axis, step = _MOTOR[key]
+            self.position[axis] = max(0, min(100, self.position[axis] + step * 3))
+        elif key == 0x08000000:
+            self.position = [0, 0, 0, 0]
+
+    def write(self, data: bytes, rx: str, notify: Notify) -> bool:
+        if data == b"610473653D3F46":
+            notify(rx, bytes((0x90, 5, 0x61, 0x65, 0x3D, self.recording_mode, 0)))
+        elif data in (b"600473653D0086", b"600473653D0185"):
+            self.recording_mode = int(data[11:12])
+            if self.recording_mode == 0 and not self.report_configuration:
+                # Simulate the first unsolicited configuration while Off readback is pending.
+                asyncio.get_running_loop().call_later(
+                    0.05, notify, rx, bytes.fromhex("8d140200474433221188776655bbaa9988ffeeddcc00"),
+                )
+        elif self.report_configuration and data == b"75041B001B0050":
+            self.configuration_pending = True
+        elif self.report_configuration and data == b"741311223344556677888899AABBCCDDEEFFF8":
+            # A successful submission produces no acknowledgement in this simulation.
+            pass
+        else:
+            return False
+        return True
 
 
 class SleepAssistReceiver:

@@ -1,6 +1,7 @@
 """Render the Sleep Assist Pro selector, BLE roles and wire tables."""
 
 from custom_components.adjustable_bed.codec import sleep_assist_pro as codec
+from custom_components.adjustable_bed.codec import sleep_assistant
 from custom_components.adjustable_bed.profiles import sleep_assist_pro as app
 
 from ._common import _block, _hex, _table
@@ -99,9 +100,21 @@ def models() -> str:
     )
 
 
+def recording() -> str:
+    return _block(_table(
+        ("Action", "ASCII frame"),
+        (
+            ("Read recording mode", f"`{sleep_assistant.storage_query().decode()}`"),
+            ("Enable recording for all sleepers", f"`{sleep_assistant.storage(1).decode()}`"),
+            ("Turn recording off", f"`{sleep_assistant.storage(0).decode()}`"),
+        ),
+    ))
+
+
 BLOCKS = [
     (GUIDE, "sleep-assist-pro-models", models),
     (GUIDE, "sleep-assist-pro-transports", transports),
     (GUIDE, "sleep-assist-pro-controls", controls),
     (GUIDE, "sleep-assist-pro-frames", frames),
+    (GUIDE, "sleep-assist-pro-recording", recording),
 ]

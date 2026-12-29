@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from contextvars import Context
 from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final
@@ -24,7 +26,14 @@ from ...card import (
 )
 from ...codec import keeson, sleep_assistant
 from ...codec import sleep_assist_pro as codec
-from ...command_scheduler import CommandKind, CommandOutcome, current_command_context
+from ...command_scheduler import (
+    CommandKind,
+    CommandOutcome,
+    capture_caller_cancellation,
+    current_command_context,
+    note_frame_skipped,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import sleep_assist_pro as app
@@ -35,6 +44,7 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_RGB,
 )
 from ..base import BedController, ProfileExecution, require_controller
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..builder import BuildContext
 from ..cancellation import attempt_all, cancellable, settled
 from ..catalog_buttons import MASSAGE_KEY, PRESET_KEY
@@ -65,8 +75,12 @@ COUNTDOWN: Final = StateKey[int | None]("sleep_assist_pro_massage_countdown")
 RGB_LEVEL: Final = StateKey[str | None]("sleep_assist_pro_rgb_intensity")
 SLEEP_ROUTINE: Final = StateKey[bool | None]("sleep_assist_pro_sleep_routine")
 ANTI_SNORE: Final = StateKey[str | None]("sleep_assist_pro_anti_snore_sensitivity")
+RECORDING_ENABLED: Final = StateKey[bool | None]("sleep_assist_pro_recording")
+RECORDING_MODE: Final = StateKey[str | None]("recording_mode")
+_LOGGER = logging.getLogger(__name__)
 _RGB_LEVELS: Final = {"20": 0.2, "60": 0.6, "100": 1.0}
 _ALARM_REPORT_COUNT: Final = 6
+_SLEEP_CONFIGURATION_WAIT_SECONDS: Final = 2
 _ALARM_POSITIONS: Final = {"zero_g": "0", "flat": "2", "massage": "5"}
 _EXTENDED_ALARM_POSITIONS: Final = {"zero_g": 0x10, "flat": 0x80, "massage": 0x03, "backrest": 0x90}
 _MASSAGE_ZONE_LABELS: Final = {"massage_head_up": "Head massage", "massage_feet_up": "Foot massage"}
@@ -79,6 +93,18 @@ class _Link:
     receive: BleakGATTCharacteristic
     response: bool
     indicate: bool
+
+    def setting_fits(self, size: int) -> bool:
+        bluez = native_bluez_backend(self.client)
+        if bluez is not None and bluez._mtu_size is None:
+            # BlueZ reports the negotiated payload on the characteristic even
+            # for an acknowledged writer. The client otherwise falls back to MTU 23.
+            limit = self.write.max_write_without_response_size
+        else:
+            limit = self.client.mtu_size - 3
+        if not self.response:
+            limit = min(limit, self.write.max_write_without_response_size)
+        return size <= limit
 
 
 @dataclass(slots=True)
@@ -111,6 +137,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         self._subscription: object | None = None
         self._subscribed = False
         self._clock_reply: asyncio.Task[None] | None = None
+        self._recording_query: asyncio.Task[None] | None = None
+        self._recording_followup: asyncio.Task[None] | None = None
+        self._initial_recording_query = False
+        self._sleep_configuration: codec.SleepConfiguration | None = None
+        self._sleep_configuration_ready = asyncio.Event()
         self._lamp: bool | None = None
         self._lamp_reported = asyncio.Event()
         self._hardware_218 = False
@@ -200,8 +231,18 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                 frame = bytes(data)
                 # FF02 can also carry sleep and network traffic.
                 if self.profile.route != "p5":
-                    self.forward_raw_notification(link.receive.uuid, frame)
+                    self.forward_raw_notification(
+                        link.receive.uuid, frame,
+                        log_payload=self.profile.route != "p3"
+                        or not sleep_assistant.private_notification(frame),
+                    )
                 self._receive(frame)
+                if (
+                    self.profile.route == "p3"
+                    and len(frame) == 22 and frame[0] == 0x8D
+                    and self._subscribed
+                ):
+                    self._query_on_first_configuration(link, token)
                 if (
                     self.profile.route == "p3"
                     and len(frame) == 11 and frame[0] == 0x88
@@ -227,9 +268,12 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             self._live(link)
             if self._subscription is token:
                 self._subscribed = True
+                if self._sleep_configuration is not None:
+                    self._query_on_first_configuration(link, token)
         except BaseException:
             if self._subscription is token:
                 self._subscription = None
+                self._clear_sleep_configuration()
                 if self._realtime is not None:
                     self._realtime.disconnect()
             raise
@@ -240,6 +284,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         self._subscription = None
         self._subscribed = False
         self._clock_reply = None
+        self._clear_sleep_configuration()
         if self._realtime is not None:
             self._realtime.disconnect()
         self._close_alarm_read()
@@ -256,6 +301,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         self._subscription = None
         self._subscribed = False
         self._clock_reply = None
+        self._clear_sleep_configuration()
         if self._realtime is not None:
             self._realtime.disconnect()
         self._lamp = None
@@ -280,6 +326,20 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             SLEEP_ROUTINE(None),
             ANTI_SNORE(None),
         )
+
+    def _clear_sleep_configuration(self) -> None:
+        for query in (self._recording_query, self._recording_followup):
+            if query is not None:
+                query.cancel()
+        self._recording_query = None
+        self._recording_followup = None
+        self._initial_recording_query = False
+        self._sleep_configuration = None
+        # Wake the previous subscription's waiter before allocating its replacement.
+        self._sleep_configuration_ready.set()
+        self._sleep_configuration_ready = asyncio.Event()
+        if self.profile.route == "p3":
+            self.forward_controller_state_updates(RECORDING_ENABLED(None), RECORDING_MODE(None))
 
     async def async_resume_session(self) -> None:
         await self.start_notify()
@@ -382,6 +442,17 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             if (feedback := codec.base_feedback(data)) is not None:
                 self._publish_feedback(feedback)
         elif route == "p3":
+            if (mode := codec.recording_report(data)) is not None:
+                enabled = mode.enabled_for(self.profile.recording_side)
+                self.forward_controller_state_updates(
+                    RECORDING_MODE(mode.name.lower()),
+                    *((RECORDING_ENABLED(enabled),) if enabled is not None else ()),
+                )
+                return
+            if (configuration := codec.sleep_configuration(data)) is not None:
+                self._sleep_configuration = configuration
+                self._sleep_configuration_ready.set()
+                return
             for frame in sleep_assistant.split_notifications(data):
                 if 11 <= len(frame) < 25 and frame[0] == 0x8B:
                     frame_hex = frame.hex()
@@ -443,8 +514,10 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
             self.forward_controller_state_updates(LIGHT_LEVEL(feedback.brightness))
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
-        if self.profile.route in ("p4", "p5"):
-            # A device ID can cross a split-buffer boundary.
+        if self.profile.route in ("p4", "p5") or (
+            self.profile.route == "p3" and command.startswith((b"7504", b"7413"))
+        ):
+            # JSON can contain a device ID. Gain and bed-leave writes carry calibration.
             return {"hex": "**REDACTED**", "length": len(command)}
         return super()._format_command_trace_payload(command)
 
@@ -456,6 +529,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         *,
         track: bool = True,
         on_start: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
+        write_operation: Callable[[bytes], Awaitable[None]] | None = None,
     ) -> bool:
         async def chunks() -> bool:
             # Bound the original packet, including its continuation chunks, inside
@@ -486,6 +561,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
                         before_write=admit,
                         track_command_write=track,
                         on_write=acknowledge,
+                        on_submit=on_submit if offset == 0 else None,
+                        write_operation=write_operation,
                     )
                     if not written:
                         return False
@@ -528,6 +605,163 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
 
     async def refresh_bed_status(self) -> None:
         await self._query_status(self._live(), delay_ms=1300, track=True)
+
+    def _p3_subscription(self) -> tuple[_Link, object]:
+        if self.profile.route != "p3":
+            raise invalid("sleep_assist_pro_control_unavailable")
+        link = self._live()
+        self._require_subscription(link)
+        if (subscription := self._subscription) is None:
+            raise BedNotConnectedError
+        return link, subscription
+
+    def _check_subscription(self, link: _Link, token: object) -> None:
+        self._require_subscription(link)
+        if self._subscription is not token:
+            raise BedNotConnectedError
+
+    @staticmethod
+    async def _sleep_setting_delay(seconds: float, cancel: asyncio.Event) -> None:
+        try:
+            await cancellable(asyncio.sleep(seconds), cancel)
+        except asyncio.CancelledError:
+            note_frame_skipped()
+            raise
+
+    def _query_on_first_configuration(self, link: _Link, token: object) -> None:
+        # Some receivers send configuration again around a query.
+        if not self._initial_recording_query:
+            self._initial_recording_query = True
+            self._recording_query = self._queue_recording_query(link, token, delay=0)
+
+    def _queue_recording_query(
+        self, link: _Link, token: object, *, delay: float,
+    ) -> asyncio.Task[None]:
+        scheduler = self._coordinator.command_scheduler
+
+        def current() -> bool:
+            return (
+                self._subscription is token and self._subscribed and self._link is link
+                and self.client is link.client and link.client.is_connected
+            )
+
+        async def run() -> None:
+            stop_epoch = scheduler.stop_epoch
+            submitted = False
+
+            def ready() -> bool:
+                return current() and self._recording_can_write(stop_epoch)
+
+            def mark_submitted() -> None:
+                nonlocal submitted
+                submitted = True
+
+            async def query(controller: BedController) -> None:
+                if controller is self and ready():
+                    await self._send_recording_frame(
+                        link, token, sleep_assistant.storage_query(), self._coordinator.cancel_command,
+                        track=False, on_submit=mark_submitted,
+                    )
+
+            try:
+                await asyncio.sleep(delay)
+                while current():
+                    await scheduler.async_wait_for_stop_settlement()
+                    if not current():
+                        return
+                    stop_epoch = scheduler.stop_epoch
+                    try:
+                        await self._coordinator.async_execute_controller_query(
+                            query, run_if=ready, skip_disconnect=True, preserve_idle_deadline=True,
+                        )
+                    except asyncio.CancelledError:
+                        task = asyncio.current_task()
+                        if (
+                            submitted or not current() or self._recording_can_write(stop_epoch)
+                            or (task is not None and task.cancelling())
+                        ):
+                            raise
+                    if submitted or self._recording_can_write(stop_epoch):
+                        return
+            except (BleakError, OSError):
+                _LOGGER.debug("Sleep Assist Pro recording status query did not complete", exc_info=True)
+            finally:
+                if self._recording_query is asyncio.current_task():
+                    self._recording_query = None
+                if self._recording_followup is asyncio.current_task():
+                    self._recording_followup = None
+
+        return Context().run(
+            self._coordinator.hass.async_create_background_task,
+            run(), "Sleep Assist Pro recording status query",
+        )
+
+    def _recording_can_write(self, stop_epoch: int) -> bool:
+        scheduler = self._coordinator.command_scheduler
+        return (
+            scheduler.stop_epoch == stop_epoch
+            and not scheduler.has_pending_stop and not scheduler.has_admitted_stops
+        )
+
+    async def refresh_sleep_recording(self) -> None:
+        link, token = self._p3_subscription()
+        cancel = self._coordinator.cancel_command
+        await self._sleep_setting_delay(2, cancel)
+        await self._send_recording_frame(link, token, sleep_assistant.storage_query(), cancel, track=True)
+
+    async def set_sleep_recording(self, enabled: bool, *, confirmed: bool = False) -> None:
+        if not enabled and not confirmed:
+            raise invalid("confirmation_required", action="turn off sleep recording")
+        link, token = self._p3_subscription()
+        cancel = self._coordinator.cancel_command
+        await self._sleep_setting_delay(0.3, cancel)
+        sent = await self._send_recording_frame(
+            link, token, sleep_assistant.storage(int(enabled)), cancel, track=True,
+        )
+        if sent and not enabled:
+            self._check_subscription(link, token)
+            if self._recording_followup is not None:
+                self._recording_followup.cancel()
+            self._recording_followup = self._queue_recording_query(link, token, delay=10.1)
+
+    async def _send_recording_frame(
+        self, link: _Link, token: object, frame: bytes, cancel: asyncio.Event, *, track: bool,
+        on_submit: Callable[[], None] | None = None,
+    ) -> bool:
+        stop_epoch = self._coordinator.command_scheduler.stop_epoch
+        caller_cancelled = capture_caller_cancellation()
+        context = current_command_context()
+        command_cancelled = context.caller_is_cancelling if context is not None else None
+        backend = native_bluez_backend(link.client)
+
+        def admit() -> None:
+            if (
+                cancel.is_set() or caller_cancelled()
+                or (command_cancelled is not None and command_cancelled())
+                or not self._recording_can_write(stop_epoch)
+            ):
+                if track:
+                    note_frame_skipped()
+                raise asyncio.CancelledError
+            try:
+                self._check_subscription(link, token)
+            except BedNotConnectedError:
+                if track:
+                    note_frame_skipped()
+                raise
+
+        async def write_bluez(outbound: bytes) -> None:
+            assert backend is not None
+            await write_bluez_with_admission(
+                link.client, backend, link.write, outbound, response=link.response,
+                admit=admit, on_submit=on_submit, track_command_write=track,
+            )
+
+        return await self._send(
+            link, frame, cancel, track=track, on_start=admit,
+            on_submit=on_submit if backend is None else None,
+            write_operation=write_bluez if backend is not None else None,
+        )
 
     async def _query_status(
         self, link: _Link, *, delay_ms: int, track: bool = False, subscribed: bool = True,
@@ -721,6 +955,16 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = []
         if self.profile.route == "p3":
+            specs.append(ControllerButtonSpec(
+                "sleep_assist_pro_refresh_recording",
+                "Refresh sleep recording",
+                lambda ctrl: require_controller(ctrl, SleepAssistProController).refresh_sleep_recording(),
+                translation_key="sleep_assist_pro_refresh_recording",
+                cancel_movement=False,
+                inspection=True,
+                diagnostic=True,
+                card=CARD_HIDDEN,
+            ))
             specs.append(
                 ControllerButtonSpec(
                     "sleep_assist_pro_refresh_info",
@@ -849,9 +1093,13 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
         if self.profile.route != "p3":
             return ()
-        return (ControllerStateBinarySensorSpec(
-            SLEEP_ROUTINE, SLEEP_ROUTINE, SLEEP_ROUTINE, "mdi:sleep",
-        ),)
+        return (
+            ControllerStateBinarySensorSpec(SLEEP_ROUTINE, SLEEP_ROUTINE, SLEEP_ROUTINE, "mdi:sleep"),
+            ControllerStateBinarySensorSpec(
+                RECORDING_ENABLED, RECORDING_ENABLED, RECORDING_ENABLED,
+                "mdi:sleep", attribute_keys=(RECORDING_MODE,),
+            ),
+        )
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -928,6 +1176,109 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         if self.profile.route != "p3" or self._subscription is None:
             raise invalid("sleep_assist_pro_control_unavailable")
         await self._send(self._live(), frame, self._coordinator.cancel_command, on_start=on_start)
+
+    async def _read_sleep_configuration(self, link: _Link, token: object) -> codec.SleepConfiguration:
+        if self._sleep_configuration is None:
+            try:
+                async with asyncio.timeout(_SLEEP_CONFIGURATION_WAIT_SECONDS):
+                    await cancellable(
+                        self._sleep_configuration_ready.wait(), self._coordinator.cancel_command,
+                    )
+            except TimeoutError as err:
+                note_frame_skipped()
+                raise invalid("sleep_assist_pro_sleep_configuration_unavailable") from err
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+        self._check_subscription(link, token)
+        if (configuration := self._sleep_configuration) is None:
+            raise invalid("sleep_assist_pro_sleep_configuration_unavailable")
+        return configuration
+
+    async def apply_sleep_gain(self, gain: str, *, confirmed: bool = False) -> None:
+        if not confirmed:
+            raise invalid("confirmation_required", action="apply the bed's sleep sensing gain")
+        link, token = self._p3_subscription()
+        configuration = await self._read_sleep_configuration(link, token)
+        if (current := configuration.selected_gain) is None:
+            raise invalid("sleep_assist_pro_sleep_configuration_unavailable")
+        frame = codec.sleep_gain(gain)
+        if current != gain.lower():
+            # Profile waits 100 ms after notification setup before it sends.
+            cancel = self._coordinator.cancel_command
+            await self._sleep_setting_delay(0.1, cancel)
+            await self._write_sleep_configuration(link, token, configuration, frame)
+
+    async def apply_bed_leave(self, queen: str, king: str, *, confirmed: bool = False) -> None:
+        if not confirmed:
+            raise invalid("confirmation_required", action="apply the bed's bed-exit settings")
+        link, token = self._p3_subscription()
+        frame = codec.bed_leave(queen, king)
+        wanted = (queen.lower(), king.lower())
+        if "0" * 16 in wanted:
+            raise invalid("sleep_assist_pro_bed_exit_settings_empty")
+        configuration = await self._read_sleep_configuration(link, token)
+        current = (configuration.queen_leave, configuration.king_leave)
+        if "0" * 16 in current:
+            raise invalid("sleep_assist_pro_sleep_configuration_unavailable")
+        if wanted != current:
+            await self._write_sleep_configuration(link, token, configuration, frame)
+
+    async def _write_sleep_configuration(
+        self, link: _Link, token: object, configuration: codec.SleepConfiguration, frame: bytes
+    ) -> None:
+        def admit() -> None:
+            self._check_subscription(link, token)
+            if self._sleep_configuration != configuration:
+                note_frame_skipped()
+                raise invalid("sleep_assist_pro_sleep_configuration_unavailable")
+            if not link.setting_fits(len(frame)):
+                note_frame_skipped()
+                raise invalid("sleep_assist_pro_setting_write_capacity", length=len(frame))
+
+        def discard_report() -> None:
+            self._sleep_configuration = None
+            self._sleep_configuration_ready.clear()
+
+        async def write(outbound: bytes) -> None:
+            submitted = False
+
+            def on_submit() -> None:
+                nonlocal submitted
+                discard_report()
+                submitted = True
+
+            try:
+                if (backend := native_bluez_backend(link.client)) is not None:
+                    # Bleak's BlueZ WriteValue loop normally retries InProgress.
+                    await write_bluez_with_admission(
+                        link.client, backend, link.write, outbound, response=link.response,
+                        admit=lambda: self._check_subscription(link, token),
+                        on_submit=on_submit, retry_in_progress=False, track_command_write=False,
+                    )
+                else:
+                    on_submit()
+                    await link.client.write_gatt_char(link.write, outbound, response=link.response)
+                    note_write_not_counted()  # The enclosing writer records delivery.
+            except BaseException:
+                # A report delivered while this submission was pending may be stale.
+                if (
+                    submitted and self._link is link and self._subscription is token
+                    and self.client is link.client
+                ):
+                    discard_report()
+                raise
+
+        async def send() -> None:
+            # The complete setting is one characteristic write.
+            async with asyncio.timeout(app.GATT_OPERATION_TIMEOUT_SECONDS):
+                await self._write_gatt_with_retry(
+                    link.write.uuid, frame, cancel_event=self._coordinator.cancel_command,
+                    characteristic=link.write, expected_client=link.client, response=link.response,
+                    before_write=admit, write_operation=write,
+                )
+
+        await settled(send())
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

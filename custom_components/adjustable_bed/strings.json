@@ -786,6 +786,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_model": "Bed model",
           "sleep_assist_pro_sleep_layout": "Sleep readings",
+          "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -908,6 +909,7 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
+          "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -1573,6 +1575,7 @@
       "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and bed model. If you chose Other, select the controls shown in Sleep Assist Pro.",
       "sleep_assist_pro_realtime_unavailable": "Choose Off, or select a sleep layout for a bed whose Bluetooth ID starts with KSPSBED or KSSLBED.",
+      "sleep_assist_pro_recording_side_unavailable": "Choose One sleeper or side unknown, or set a side for a receiver with a 13-character KSBT Bluetooth ID.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -1803,6 +1806,7 @@
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_model": "Bed model",
           "sleep_assist_pro_sleep_layout": "Sleep readings",
+          "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -1946,6 +1950,7 @@
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
+          "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2192,6 +2197,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_model": "Bed model",
           "sleep_assist_pro_sleep_layout": "Sleep readings",
+          "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -2305,6 +2311,7 @@
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
+          "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2520,6 +2527,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_model": "Bed model",
           "sleep_assist_pro_sleep_layout": "Sleep readings",
+          "sleep_assist_pro_recording_side": "Sleep recording side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_series": "Bed series",
           "sleep_assistant_presets": "Presets",
@@ -2633,6 +2641,7 @@
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_model": "Choose your bed model, or choose Other to select the controls shown in Sleep Assist Pro.",
           "sleep_assist_pro_sleep_layout": "Choose the readings shown in the app for this bed. Use Off unless your Bluetooth ID starts with KSPSBED or KSSLBED and your bed has built-in sleep readings.",
+          "sleep_assist_pro_recording_side": "For a two-sleeper KSBT receiver with a 13-character Bluetooth ID, choose the side shown in the app. For one sleeper or an unknown side, keep the default.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_series": "The series chosen for this bed in the app. It sets the remote's presets, massage and light, and the bed's lift and lowering settings. Choose Other if your series is not listed, then choose its controls.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
@@ -2914,6 +2923,7 @@
       "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and bed model. If you chose Other, select the controls shown in Sleep Assist Pro.",
       "sleep_assist_pro_realtime_unavailable": "Choose Off, or select a sleep layout for a bed whose Bluetooth ID starts with KSPSBED or KSSLBED.",
+      "sleep_assist_pro_recording_side_unavailable": "Choose One sleeper or side unknown, or set a side for a receiver with a 13-character KSBT Bluetooth ID.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -3474,6 +3484,9 @@
       },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
+      },
+      "sleep_assist_pro_refresh_recording": {
+        "name": "Refresh sleep recording"
       },
       "customatic_demo_auto_sit": {
         "name": "Automatic sitting up"
@@ -13355,6 +13368,20 @@
       "sleep_assist_pro_sleep_routine": {
         "name": "Sleep routine active"
       },
+      "sleep_assist_pro_recording": {
+        "name": "Sleep recording",
+        "state_attributes": {
+          "recording_mode": {
+            "name": "Recording mode",
+            "state": {
+              "off": "Off",
+              "all": "All sleepers",
+              "left_only": "Left only",
+              "right_only": "Right only"
+            }
+          }
+        }
+      },
       "aminach_control_light_available": {
         "name": "Bed light available"
       },
@@ -18873,6 +18900,64 @@
         "king_parameters": {
           "name": "King bed parameters",
           "description": "The 16 hexadecimal digits from the King leave-bed calibration."
+        }
+      }
+    },
+    "sleep_assist_pro_set_sleep_recording": {
+      "name": "Set sleep recording",
+      "description": "Turn sleep recording on for all sleepers or turn it off on a Sleep Assist Pro KSBT receiver.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select one or more Sleep Assist Pro beds with a 13-character KSBT Bluetooth ID."
+        },
+        "enabled": {
+          "name": "Record sleep",
+          "description": "Turn on recording for all sleepers, or turn it off."
+        },
+        "confirmed": {
+          "name": "Confirm turning recording off",
+          "description": "Required when turning recording off."
+        }
+      }
+    },
+    "sleep_assist_pro_apply_sleep_gain": {
+      "name": "Apply sleep sensing gain",
+      "description": "Apply the specific gain supplied by Sleep Assist Pro for this bed and mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select the bed that these settings came from."
+        },
+        "gain": {
+          "name": "Sleep sensing gain",
+          "description": "Enter the two hexadecimal digits supplied by the app for this mattress."
+        },
+        "confirmed": {
+          "name": "Confirm gain",
+          "description": "Confirm that the app supplied this value for this bed. It applies to both gain fields."
+        }
+      }
+    },
+    "sleep_assist_pro_apply_bed_leave": {
+      "name": "Apply bed-exit settings",
+      "description": "Apply a complete pair of bed-exit settings saved by Sleep Assist Pro for this receiver.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select the bed that these settings came from."
+        },
+        "queen": {
+          "name": "Queen settings",
+          "description": "Enter the sixteen hexadecimal digits saved for the Queen field."
+        },
+        "king": {
+          "name": "King settings",
+          "description": "Enter the sixteen hexadecimal digits saved for the King field."
+        },
+        "confirmed": {
+          "name": "Confirm bed-exit settings",
+          "description": "Confirm that both settings came from this bed."
         }
       }
     },
@@ -27583,6 +27668,15 @@
     },
     "sleep_assist_pro_control_unavailable": {
       "message": "This control is unavailable for the selected Sleep Assist Pro bed."
+    },
+    "sleep_assist_pro_sleep_configuration_unavailable": {
+      "message": "The receiver needs to report its current sleep settings on this connection before applying the change."
+    },
+    "sleep_assist_pro_setting_write_capacity": {
+      "message": "The current Bluetooth connection cannot send this sleep setting in one {length}-byte write."
+    },
+    "sleep_assist_pro_bed_exit_settings_empty": {
+      "message": "Both bed-exit settings must contain the values saved by the app. An all-zero group is an empty calibration."
     },
     "sleep_assist_pro_color_unknown": {
       "message": "Choose a light color before changing RGB brightness on this connection."

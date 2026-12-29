@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
 from binascii import unhexlify
 from dataclasses import dataclass
+from enum import IntEnum
 from typing import Final, Literal
 
 from . import keeson, sleep_assistant
@@ -25,6 +27,68 @@ _JSON_MOVEMENT: Final = {1, 2, 4, 8, 16, 32, 64, 80, 128, 160}
 WRITE_CHUNK_SIZE: Final = 20
 _REALTIME_FRAGMENT_SECONDS: Final = 2
 MCU_CAPACITY_QUERY: Final = b"AA0100090022E0F7FF1F01DD55"
+
+
+class RecordingMode(IntEnum):
+    OFF = 0
+    ALL = 1
+    LEFT_ONLY = 2
+    RIGHT_ONLY = 3
+
+    def enabled_for(self, side: Literal["left", "right", "both"] | None) -> bool | None:
+        if self <= RecordingMode.ALL:
+            return self == RecordingMode.ALL
+        if side is None:
+            return None
+        return side == "both" or self == (
+            RecordingMode.LEFT_ONLY if side == "left" else RecordingMode.RIGHT_ONLY
+        )
+
+
+def recording_report(packet: bytes) -> RecordingMode | None:
+    if len(packet) == 7 and packet[0] == 0x90 and packet[5] <= RecordingMode.RIGHT_ONLY:
+        return RecordingMode(packet[5])
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class SleepConfiguration:
+    gain_selector: int
+    queen_gain: str
+    king_gain: str
+    queen_leave: str
+    king_leave: str
+
+    @property
+    def selected_gain(self) -> str | None:
+        if self.gain_selector == 2:
+            return self.queen_gain
+        if self.gain_selector == 1:
+            return self.king_gain
+        return None
+
+
+def sleep_configuration(packet: bytes) -> SleepConfiguration | None:
+    if len(packet) != 22 or packet[0] != 0x8D:
+        return None
+    return SleepConfiguration(
+        packet[2], f"{packet[3]:02x}", f"{packet[4]:02x}",
+        (packet[5:9][::-1] + packet[9:13][::-1]).hex(),
+        (packet[13:17][::-1] + packet[17:21][::-1]).hex(),
+    )
+
+
+def sleep_gain(value: str) -> bytes:
+    if re.fullmatch(r"[0-9a-fA-F]{2}", value) is None:
+        raise ValueError("Sleep sensing gain needs two hexadecimal digits")
+    # Both fields use the same byte even when the app selects one port.
+    return sleep_assistant.gain("", value)
+
+
+def bed_leave(queen: str, king: str) -> bytes:
+    if any(re.fullmatch(r"[0-9a-fA-F]{16}", group) is None for group in (queen, king)):
+        raise ValueError("Bed-leave settings need two complete eight-byte groups")
+    return sleep_assistant.out_of_bed(queen, king, opcode=0x74)
 
 
 def key(route: Route, word: int, device_id: str = "", *, epoch_seconds: int = 0) -> bytes:

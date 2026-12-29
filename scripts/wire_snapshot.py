@@ -2328,6 +2328,7 @@ class Coordinator:
         # A queued command ends a followed move unless the scenario requests an empty queue.
         self.command_scheduler = SimpleNamespace(
             token=object(), stop_epoch=0, has_pending=True, active=None, has_pending_stop=False,
+            has_admitted_stops=False,
             async_drain_admitted_stops=self._drain_admitted_stops,
             async_wait_for_stop_settlement=lambda: _run_inline(lambda: None),
         )

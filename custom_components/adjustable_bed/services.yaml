@@ -7271,6 +7271,59 @@ ergosportive_settings:
       selector:
         text:
 
+sleep_assist_pro_set_sleep_recording:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    enabled:
+      required: true
+      selector:
+        boolean: {}
+    confirmed:
+      default: false
+      selector:
+        boolean: {}
+
+sleep_assist_pro_apply_sleep_gain:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    gain:
+      required: true
+      selector:
+        text: {}
+    confirmed:
+      default: false
+      selector:
+        boolean: {}
+
+sleep_assist_pro_apply_bed_leave:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    queen:
+      required: true
+      selector:
+        text: {}
+    king:
+      required: true
+      selector:
+        text: {}
+    confirmed:
+      default: false
+      selector:
+        boolean: {}
+
 sleep_assist_pro_timed_flat:
   fields:
     device_id:

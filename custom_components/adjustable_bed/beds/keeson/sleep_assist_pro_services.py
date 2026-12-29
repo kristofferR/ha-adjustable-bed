@@ -29,8 +29,12 @@ if TYPE_CHECKING:
 async def _apply(
     call: ServiceCall,
     command: Callable[[SleepAssistProController], Awaitable[None]],
+    *,
+    single_target: bool = False,
 ) -> None:
     targets = _call_targets(call)
+    if single_target and len(targets) != 1:
+        raise invalid("single_command_target_required")
     admissions = [
         _capture_command_admission(parent, side, ("configuration",)) for parent, side in targets
     ]
@@ -84,15 +88,57 @@ async def motion_parameters(call: ServiceCall) -> None:
     )
 
 
+async def set_sleep_recording(call: ServiceCall) -> None:
+    enabled, confirmed = call.data["enabled"], call.data["confirmed"]
+    if not enabled and not confirmed:
+        raise invalid("confirmation_required", action="turn off sleep recording")
+    await _apply(call, lambda bed: bed.set_sleep_recording(enabled, confirmed=confirmed))
+
+
+async def apply_sleep_gain(call: ServiceCall) -> None:
+    gain, confirmed = call.data["gain"], call.data["confirmed"]
+    if not confirmed:
+        raise invalid("confirmation_required", action="apply the bed's sleep sensing gain")
+    await _apply(call, lambda bed: bed.apply_sleep_gain(gain, confirmed=confirmed), single_target=True)
+
+
+async def apply_bed_leave(call: ServiceCall) -> None:
+    queen, king, confirmed = (call.data[key] for key in ("queen", "king", "confirmed"))
+    if not confirmed:
+        raise invalid("confirmation_required", action="apply the bed's bed-exit settings")
+    await _apply(
+        call, lambda bed: bed.apply_bed_leave(queen, king, confirmed=confirmed), single_target=True,
+    )
+
+
 async def _setting(call: ServiceCall, frame: bytes) -> None:
     await _apply(call, lambda bed: bed.write_bed_setting(frame))
 
 
 def register_services(hass: HomeAssistant) -> None:
-    target = {vol.Required(CONF_DEVICE_ID): DEVICE_IDS, **SIDE_FIELD}
+    target = {vol.Required(CONF_DEVICE_ID): DEVICE_IDS}
     byte = vol.All(int, vol.Range(min=0, max=255))
     word = vol.All(int, vol.Range(min=0, max=65535))
     hour = vol.All(int, vol.Range(min=-1, max=23))
+    confirmation = {vol.Optional("confirmed", default=False): bool}
+    leave_group = vol.All(str, vol.Match(r"[0-9a-fA-F]{16}\Z"))
+    sleep_settings = (
+        ("set_sleep_recording", set_sleep_recording, {
+            vol.Required("enabled"): bool, **confirmation,
+        }),
+        ("apply_sleep_gain", apply_sleep_gain, {
+            vol.Required("gain"): vol.All(str, vol.Match(r"[0-9a-fA-F]{2}\Z")),
+            **confirmation,
+        }),
+        ("apply_bed_leave", apply_bed_leave, {
+            vol.Required("queen"): leave_group, vol.Required("king"): leave_group,
+            **confirmation,
+        }),
+    )
+    for name, handler, fields in sleep_settings:
+        hass.services.async_register(
+            DOMAIN, f"sleep_assist_pro_{name}", handler, schema=vol.Schema({**target, **fields})
+        )
     services = (
         ("timed_flat", timed_flat, {vol.Required("minutes"): vol.In(range(0, 121, 20))}),
         (
@@ -122,11 +168,12 @@ def register_services(hass: HomeAssistant) -> None:
                 vol.Required("lift_speed"): byte,
                 vol.Required("down_time"): word,
                 vol.Required("down_speed"): byte,
-                vol.Optional("confirmed", default=False): bool,
+                **confirmation,
             },
         ),
     )
     for name, handler, fields in services:
         hass.services.async_register(
-            DOMAIN, f"sleep_assist_pro_{name}", handler, schema=vol.Schema({**target, **fields})
+            DOMAIN, f"sleep_assist_pro_{name}", handler,
+            schema=vol.Schema({**target, **SIDE_FIELD, **fields}),
         )

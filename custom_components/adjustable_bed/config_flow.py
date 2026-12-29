@@ -5428,6 +5428,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 from .setup_questions import relax_motion_seed_input
                 seed_data = relax_motion_seed_input(data, user_input, self._discovery_info)
             self._manual_data = data = profile.seed(self.hass, seed_data, self._discovery_info)
+            if asking is None and data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_ASSIST_PRO:
+                profile = setup_profile_for(data) or profile
         context = FlowContext(self.hass, verifiable=self._verification_possible())
         if data.get(CONF_BED_TYPE) == "relax_motion" and user_input is not None:
             user_input = {**user_input, CONF_PRODUCT_TYPE: data.get(CONF_PRODUCT_TYPE)}
@@ -5461,9 +5463,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 **(setup_profile_for(candidate) or profile).settled(candidate),
             }
             next_profile = setup_profile_for(self._manual_data)
-            if (data.get(CONF_BED_TYPE) == "instant_comfort" and next_profile is not profile
-                    and next_profile is not None and next_profile.questions):
-                # Choose the route before constructing its concrete layout picker.
+            if next_profile is not profile and next_profile is not None and next_profile.questions and (
+                data.get(CONF_BED_TYPE) == "instant_comfort"
+                or (
+                    data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_ASSIST_PRO
+                    and len(next_profile.questions) > len(profile.questions)
+                )
+            ):
+                # The chosen route has questions the previous form could not ask.
                 return await self.async_step_profile_questions()
             if self._recheck_answers:
                 # Answers that corrected a failed connection check are checked again.

@@ -609,6 +609,68 @@ def test_sleep_assist_pro_reads_back_an_enabled_wake_in_the_first_record(
     ]
 
 
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_pro_p3_independent_recording_queries(snapshot: dict, instant: int) -> None:
+    sid = "sleep_assist_pro"
+    scenario = snapshot["scenarios"][sid]
+    wire_store.require_full(scenario, snapshot)
+    run = _run(snapshot, sid, instant)
+    writes = [op for op in run.operations if op.kind is True]
+    (off,) = (op for op in writes if op.command == "sleep:off_with_first_configuration")
+    assert (off.characteristic, off.payload) == (_UART_TX, b"600473653D0086")
+    (configuration,) = (row for row in run.device if row[4].startswith("8d"))
+    assert configuration[0] == off.at_ms + 57
+    assert configuration[3:5] == [_UART_RX, "8d140200474433221188776655bbaa9988ffeeddcc00"]
+    assert [(op.at_ms - off.at_ms, op.characteristic, op.payload) for op in writes if op.command == "background"] == [
+        (57, _UART_TX, b"610473653D3F46"),
+        (10107, _UART_TX, b"610473653D3F46"),
+    ]
+    assert [
+        (at - off.at_ms, value) for at, _, kind, key, value in run.published
+        if at > off.at_ms and kind == "state" and key == "recording_mode"
+    ][:2] == [(64, "off"), (10114, "off")]
+    equal_gain = "sleep:keep_matching_zero_gain"
+    assert scenario["commands"][equal_gain]["status"] == "no_writes"
+    assert not any(op.command == equal_gain for op in run.operations)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sleep_assist_pro_p3_sleep_settings_full_wire(snapshot: dict, instant: int) -> None:
+    sid = "sleep_assist_pro:p3:recording"
+    wire_store.require_full(snapshot["scenarios"][sid], snapshot)
+    run = _run(snapshot, sid, instant)
+
+    def sent(command):
+        ops = [op for op in run.operations if op.command == command and isinstance(op.kind, bool)]
+        assert ops and all(op.characteristic == _UART_TX and op.kind is True for op in ops)
+        return [op.payload for op in ops]
+
+    assert sent("button:sleep_assist_pro_refresh_recording") == [b"610473653D3F46"]
+    head_up = bytes.fromhex("aa03000a00040101000000f9f355")
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    assert sent("sleep:stop_before_recording_write") == [head_up, head_up, neutral]
+    assert sent("sleep:enable_recording") == [b"600473653D0185", b"610473653D3F46"]
+    assert sent("sleep:disable_recording") == [b"600473653D0086", b"610473653D3F46"]
+    assert sent("sleep:apply_gain") == [b"75041B001B0050"]
+    assert sent("sleep:apply_bed_leave") == [b"741311223344556677888899AABBCCDDEEFFF8"]
+    assert b"".join(sent("sync_clock")) == (b"7308141A01020503043017", b"7308141A071004021427FE")[instant]
+    for lease in ("lease:stop", "lease:expire"):
+        frames = sent(lease)
+        assert len(frames) > 1
+        assert frames[:-1] == [head_up] * (len(frames) - 1)
+        assert frames[-1] == neutral
+    assert {
+        bytes.fromhex(packet) for _, _, kind, uuid, packet, *_ in run.device
+        if kind == "notify" and uuid == _UART_RX and packet.startswith("90")
+    } == {
+        bytes.fromhex("900561653d0200"), bytes.fromhex("900561653d0100"),
+        bytes.fromhex("900561653d0000"),
+    }
+    assert [value for _, _, kind, key, value in run.published if kind == "state" and key == "recording_mode"] == [
+        None, "left_only", "left_only", "all", "off",
+    ]
+
+
 def test_model_refuses_wrong_att_role_and_single_byte_checksum_mutation() -> None:
     layout = {"services": {_BASE_SERVICE: [_FFE9], "0000ffe0-0000-1000-8000-00805f9b34fb": [_FFE4]}}
     recipe = build(Route("keeson", "restonic_a", "renamed case", layout, {}))

@@ -14,8 +14,16 @@ from ..execution import STREAM_HOLD, ExecutionCapabilities
 CONF_CONTROLS: Final = "sleep_assist_pro_controls"
 CONF_MODEL: Final = "sleep_assist_pro_model"
 CONF_SLEEP_LAYOUT: Final = "sleep_assist_pro_sleep_layout"
+CONF_RECORDING_SIDE: Final = "sleep_assist_pro_recording_side"
 type SleepLayout = Literal["off", "single", "split"]
 SLEEP_LAYOUTS: Final = {"off": "Off", "single": "One sleeper", "split": "Both sides separately"}
+type RecordingSide = Literal["left", "right", "both"]
+RECORDING_SIDES: Final = {
+    "none": "One sleeper or side unknown",
+    "left": "Left sleeper",
+    "right": "Right sleeper",
+    "both": "Both sleepers",
+}
 CUSTOM_MODEL: Final = "custom"
 MOTION_INTERVAL_MS: Final = 250
 P5_MOTION_INTERVAL_MS: Final = 500
@@ -177,6 +185,7 @@ class Profile:
     ergosportive: bool
     model: Model | None = None
     sleep_layout: SleepLayout = "off"
+    recording_side: RecordingSide | None = None
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -204,8 +213,15 @@ def selected(data: Mapping[str, object]) -> Profile:
     model_key = data.get(CONF_MODEL, CUSTOM_MODEL)
     if not isinstance(model_key, str) or model_key not in MODEL_CHOICES:
         raise ValueError(CONF_MODEL)
+    side = data.get(CONF_RECORDING_SIDE, "none")
+    if side == "none":
+        recording_side = None
+    elif side in ("left", "right", "both") and route == "p3":
+        recording_side = cast("RecordingSide", side)
+    else:
+        raise ValueError(CONF_RECORDING_SIDE)
     if (model := MODELS.get(model_key)) is not None:
-        return Profile(route, device_id, model.controls, model.light, False, model, layout)
+        return Profile(route, device_id, model.controls, model.light, False, model, layout, recording_side)
     values = data.get(CONF_CONTROLS, ())
     if not isinstance(values, (list, tuple)) or any(
         not isinstance(value, str) or value not in CONTROL_CHOICES for value in values
@@ -231,4 +247,7 @@ def selected(data: Mapping[str, object]) -> Profile:
         and (not light or not ergosportive)
     ):
         raise ValueError(CONF_CONTROLS)
-    return Profile(route, device_id, controls, light, ergosportive, sleep_layout=layout)
+    return Profile(
+        route, device_id, controls, light, ergosportive,
+        sleep_layout=layout, recording_side=recording_side,
+    )

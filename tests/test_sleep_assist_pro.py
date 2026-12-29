@@ -10,9 +10,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, PropertyMock, patch
 
 import pytest
+import voluptuous as vol
 from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
@@ -45,6 +46,46 @@ DEVICES: dict[sleep_assist_pro.Route, str] = {
     "p4": "KSWF012345678901",
     "p5": "kSslBed_test",
 }
+_P3_CONFIGURATION = bytes.fromhex("8d14021a004433221188776655bbaa9988ffeeddcc00")
+_P3_QUEEN = "1122334455667788"
+_P3_KING = "8899aabbccddeeff"
+_P3_BLUEZ_WRITER_PATH = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service0001/char0002"
+
+
+def _p3_recording(mode: int) -> bytearray:
+    return bytearray((0x90, 0x05, 0x61, 0x65, 0x3D, mode, 0))
+
+
+def _p3_mock_native_bluez(client, call) -> None:
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+
+    client.services.get_characteristic(app.NORDIC_0001.write_uuid).obj = (_P3_BLUEZ_WRITER_PATH,)
+    backend = Mock(spec=BleakClientBlueZDBus, is_connected=True, _mtu_size=None)
+    backend._bus = SimpleNamespace(call=AsyncMock(side_effect=call))
+    client._backend = backend
+
+    async def write(characteristic, payload, *, response):
+        await BleakClientBlueZDBus.write_gatt_char(backend, characteristic, payload, response)
+
+    client.write_gatt_char.side_effect = write
+
+
+def test_p3_sleep_configuration_matches_frozen_frames():
+    assert sleep_assistant.storage(0) == b"600473653D0086"
+    assert sleep_assistant.storage(1) == b"600473653D0185"
+    assert sleep_assistant.storage_query() == b"610473653D3F46"
+    assert sleep_assist_pro.sleep_gain("1a") == b"75041A001A0052"
+    assert sleep_assist_pro.bed_leave(_P3_QUEEN, _P3_KING) == b"741311223344556677888899AABBCCDDEEFFF8"
+    report = sleep_assist_pro.SleepConfiguration(2, "1a", "00", _P3_QUEEN, _P3_KING)
+    assert sleep_assist_pro.sleep_configuration(_P3_CONFIGURATION) == report
+    assert sleep_assist_pro.sleep_configuration(_P3_CONFIGURATION[:-1] + b"\xff") == report
+    assert sleep_assist_pro.sleep_configuration(_P3_CONFIGURATION[:-1]) is None
+    assert sleep_assist_pro.sleep_configuration(b"\x89" + _P3_CONFIGURATION[1:]) is None
+
+
+@pytest.mark.parametrize(("value", "outcome"), [("00", b"75040000000086"), ("fF", b"7504FF00FF0088")])
+def test_p3_sleep_gain_full_byte_range(value, outcome):
+    assert sleep_assist_pro.sleep_gain(value) == outcome
 
 
 @pytest.mark.parametrize(
@@ -308,6 +349,7 @@ def connected(profile, transports, *, receive_properties=None):
     client = SimpleNamespace(
         services=mocked,
         is_connected=True,
+        mtu_size=185,
         start_notify=AsyncMock(),
         stop_notify=AsyncMock(),
         write_gatt_char=AsyncMock(),
@@ -935,7 +977,10 @@ async def test_rgb_requires_live_lamp_report_before_any_color_write():
     assert client.write_gatt_char.call_args.args[1] == sleep_assistant.rgb(1, 1, 0, 1, 1)
 
 
-async def _setup_native_pro(hass, client, route, controls, *, light=False, name="", saved=None):
+async def _setup_native_pro(
+    hass, client, route, controls, *, light=False, name="", saved=None,
+    write_properties=("write",),
+):
     from homeassistant.const import CONF_ADDRESS, CONF_NAME
     from pytest_homeassistant.common import MockConfigEntry
 
@@ -956,7 +1001,7 @@ async def _setup_native_pro(hass, client, route, controls, *, light=False, name=
         {
             "services": {transport.service_uuid: [transport.write_uuid, transport.notify_uuid]},
             "properties": {
-                transport.write_uuid: ["write"],
+                transport.write_uuid: list(write_properties),
                 transport.notify_uuid: ["indicate" if profile.indication else "notify"],
             },
         }
@@ -1007,6 +1052,1071 @@ async def test_older_sleep_assist_profile_cannot_enable_p5_readings(hass):
         app.CONF_SLEEP_LAYOUT: "split",
     })
     assert result["errors"] == {app.CONF_SLEEP_LAYOUT: "sleep_assist_pro_realtime_unavailable"}
+
+
+@pytest.mark.parametrize(
+    ("side", "left_only", "right_only"),
+    [("none", "off", "off"), ("left", "on", "off"), ("right", "off", "on"), ("both", "on", "on")],
+)
+async def test_p3_recording_setup_and_receiver_state(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    side, left_only, right_only,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._finish_with_verify = AsyncMock(return_value={"type": "create_entry"})
+    flow_result = await start_new_bed(
+        flow, "typed", const.BED_TYPE_SLEEP_ASSIST_PRO, "AA:BB:CC:DD:EE:FF",
+    )
+    assert app.CONF_RECORDING_SIDE not in shown_markers(flow_result)
+    fields = {
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p3"],
+        app.CONF_CONTROLS: ["head"],
+    }
+    p3 = await flow.async_step_profile_questions(fields)
+    assert suggested(p3, app.CONF_RECORDING_SIDE) == "none"
+    result = await flow.async_step_profile_questions({app.CONF_RECORDING_SIDE: side})
+    assert (await finish_new_bed(flow, result))["type"] == "create_entry"
+    saved = flow._finish_with_verify.call_args.args[0]
+    assert saved[app.CONF_RECORDING_SIDE] == side
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", [], saved=saved)
+    registry = er.async_get(hass)
+    recording = registry.async_get_entity_id(
+        "binary_sensor", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_recording",
+    )
+    registry.async_update_entity(recording, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    char, receive = client.start_notify.await_args.args
+    assert hass.states.get(recording).state == "unknown"
+    assert char.uuid == app.NORDIC_0001.notify_uuid
+
+    for raw, state, label in [
+        (0, "off", "off"), (2, left_only, "left_only"), (3, right_only, "right_only"),
+        (1, "on", "all"), (0, "off", "off"),
+    ]:
+        receive(char, _p3_recording(raw))
+        observed = hass.states.get(recording)
+        assert observed.state == state
+        assert observed.attributes["recording_mode"] == label
+    for invalid in (_p3_recording(1)[:-1], _p3_recording(4)):
+        receive(char, invalid)
+        assert hass.states.get(recording).state == "off"
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    new_char, new_receive = client.start_notify.await_args.args
+    receive(char, _p3_recording(1))
+    assert hass.states.get(recording).state == "unknown"
+    new_receive(new_char, _p3_recording(1))
+    assert hass.states.get(recording).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_non_p3_setup_rejects_recording_side(hass):
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    result = await start_new_bed(flow, "typed", const.BED_TYPE_SLEEP_ASSIST_PRO, "AA:BB:CC:DD:EE:FF")
+    fields = {
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p2"],
+        app.CONF_CONTROLS: ["head"],
+        app.CONF_RECORDING_SIDE: "left",
+    }
+    assert app.CONF_RECORDING_SIDE not in shown_markers(result)
+    with pytest.raises(vol.Invalid):
+        result["data_schema"](fields)
+    with pytest.raises(ValueError, match=app.CONF_RECORDING_SIDE):
+        app.selected(fields)
+
+
+async def test_p3_recording_side_can_be_set_with_a_bundled_layout(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._finish_with_verify = AsyncMock(return_value={"type": "create_entry"})
+    initial = await start_new_bed(
+        flow, "typed", const.BED_TYPE_SLEEP_ASSIST_PRO, "AA:BB:CC:DD:EE:FF",
+    )
+    assert app.CONF_RECORDING_SIDE not in shown_markers(initial)
+    fields = {const.CONF_BLE_DEVICE_NAME: DEVICES["p3"], app.CONF_MODEL: "69"}
+    p3 = await flow.async_step_profile_questions(fields)
+    assert suggested(p3, app.CONF_RECORDING_SIDE) == "none"
+    result = await flow.async_step_profile_questions(fields | {app.CONF_RECORDING_SIDE: "right"})
+    assert (await finish_new_bed(flow, result))["type"] == "create_entry"
+    saved = flow._finish_with_verify.call_args.args[0]
+    assert saved[app.CONF_MODEL] == "69"
+    assert saved[app.CONF_RECORDING_SIDE] == "right"
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", [], saved=saved)
+    registry = er.async_get(hass)
+    recording = registry.async_get_entity_id(
+        "binary_sensor", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_recording",
+    )
+    registry.async_update_entity(recording, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    char, receive = client.start_notify.await_args.args
+    assert hass.states.get(recording).state == "unknown"
+    receive(char, _p3_recording(2))
+    assert hass.states.get(recording).state == "off"
+    receive(char, _p3_recording(3))
+    assert hass.states.get(recording).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("action", "fields", "expected"),
+    [
+        ("sleep_gain", {"gain": "1b"}, b"75041B001B0050"),
+        ("bed_leave", {"queen": _P3_QUEEN, "king": _P3_KING}, b"741311223344556677888899AABBCCDDEEFFF8"),
+    ],
+)
+async def test_p3_calibration_waits_for_config_report_after_subscription(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    action, fields, expected,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    client.mtu_size = 41
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert await runtime.async_disconnect()
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    reply = bytearray(_P3_CONFIGURATION)
+    reply[5] = 0x14
+    client.write_gatt_char.reset_mock()
+    start_notify = client.start_notify.side_effect
+
+    async def subscribe(char, receive):
+        await start_notify(char, receive)
+        loop = asyncio.get_running_loop()
+        loop.call_later(0.2, receive, char, reply[:-1])
+        loop.call_later(0.4, receive, char, reply)
+
+    client.start_notify.side_effect = subscribe
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN, f"sleep_assist_pro_apply_{action}",
+            {"device_id": device.id, "confirmed": True, **fields}, blocking=True,
+        )
+        assert [call.args[1] for call in client.write_gatt_char.await_args_list if call.args[1] == expected] == [
+            expected,
+        ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("end", ["stop", "disconnect", "timeout"])
+async def test_p3_pending_calibration_drops_late_reports_after_interruption(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection,
+    enable_custom_integrations, end,
+):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    client.mtu_size = 41
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    stop = er.async_get(hass).async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_stop",
+    )
+    char, receive = client.start_notify.await_args.args
+    disconnect = mock_establish_connection.await_args.kwargs["disconnected_callback"]
+    controller = entry_runtime(hass, entry.entry_id).controller
+    client.write_gatt_char.reset_mock()
+    with virtual_clock() as clock:
+        started = clock.time()
+        pending = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_apply_sleep_gain",
+            {"device_id": device.id, "gain": "1b", "confirmed": True}, blocking=True,
+        ))
+        await asyncio.sleep(0.05)
+        assert not pending.done()
+        if end == "stop":
+            await hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True)
+            await pending
+        elif end == "disconnect":
+            client.is_connected = False
+            disconnect(client)
+            with pytest.raises(BedNotConnectedError):
+                await pending
+        else:
+            with pytest.raises(ServiceValidationError, match="current sleep settings"):
+                await pending
+            assert clock.time() - started == pytest.approx(2)
+        if end != "timeout":
+            assert clock.time() - started < 2
+
+        receive(char, bytearray(_P3_CONFIGURATION))
+        if controller._recording_query is not None:
+            await controller._recording_query
+        assert all(not call.args[1].startswith(b"7504") for call in client.write_gatt_char.await_args_list)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("backend", "properties", "mtu", "capacity", "limiting_value"),
+    [
+        ("proxy", ("write-without-response",), 185, 20, "characteristic"),
+        ("proxy", ("write-without-response",), 40, 182, "mtu"),
+        ("proxy", ("write", "write-without-response"), 40, 20, "mtu"),
+        ("bluez", ("write",), 23, 20, "characteristic"),
+    ],
+)
+async def test_p3_bed_leave_requires_capacity_without_consuming_report(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    backend, properties, mtu, capacity, limiting_value,
+):
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+    from bleak_esphome.backend.client import ESPHomeClient
+    from dbus_fast import Message
+    from dbus_fast.constants import MessageType
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    proxy = None
+    native_write = None
+    if backend == "proxy":
+        proxy = object.__new__(ESPHomeClient)
+        proxy._mtu = mtu
+        type(client).mtu_size = PropertyMock(side_effect=lambda: proxy.mtu_size)
+        client._backend = proxy
+    else:
+        native_write = AsyncMock(return_value=Message(message_type=MessageType.METHOD_RETURN, reply_serial=1))
+        client._backend = Mock(spec=BleakClientBlueZDBus, _mtu_size=None, _bus=SimpleNamespace(call=native_write))
+        client.mtu_size = mtu
+    entry = await _setup_native_pro(hass, client, "p3", ["head"], write_properties=properties)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    writer = client.services.get_characteristic(app.NORDIC_0001.write_uuid)
+    writer.max_write_without_response_size = capacity
+    if native_write is not None:
+        writer.obj = (_P3_BLUEZ_WRITER_PATH,)
+    char, receive = client.start_notify.await_args.args
+    reply = bytearray(_P3_CONFIGURATION)
+    reply[5] = 0x14
+    receive(char, reply)
+    await controller._recording_query
+    client.write_gatt_char.reset_mock()
+    if native_write is not None:
+        assert native_write.await_args.args[0].body[0] == b"610473653D3F46"
+        native_write.reset_mock()
+
+    async def apply():
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_apply_bed_leave", {
+                "device_id": device.id, "queen": _P3_QUEEN, "king": _P3_KING, "confirmed": True,
+            }, blocking=True,
+        )
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await apply()
+    assert raised.value.translation_key == "sleep_assist_pro_setting_write_capacity"
+    client.write_gatt_char.assert_not_awaited()
+    if native_write is not None:
+        native_write.assert_not_awaited()
+    if limiting_value == "mtu":
+        assert proxy is not None
+        proxy._mtu = 41
+    else:
+        writer.max_write_without_response_size = 38
+    await apply()
+    frame = b"741311223344556677888899AABBCCDDEEFFF8"
+    if native_write is not None:
+        native_write.assert_awaited_once()
+        payload, flags = native_write.await_args.args[0].body
+        assert payload == frame and flags["type"].value == "request"
+        client.write_gatt_char.assert_not_awaited()
+    else:
+        client.write_gatt_char.assert_awaited_once_with(writer, frame, response="write" in properties)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_p3_bed_leave_does_not_retry_an_uncertain_submission():
+    controller, _, client, _ = connected(selected("p3", ["head"]), (app.NORDIC_0001,))
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    reply = bytearray(_P3_CONFIGURATION)
+    reply[5] = 0x14
+    controller._receive(bytes(reply))
+    client.write_gatt_char.side_effect = BleakError("Uncertain delivery")
+
+    with pytest.raises(BleakError, match="Uncertain delivery"):
+        await controller.apply_bed_leave(_P3_QUEEN, _P3_KING, confirmed=True)
+    client.write_gatt_char.assert_awaited_once()
+    assert client.write_gatt_char.await_args.args[1] == b"741311223344556677888899AABBCCDDEEFFF8"
+
+    with virtual_clock(), pytest.raises(ServiceValidationError, match="current sleep settings"):
+        await controller.apply_bed_leave(_P3_QUEEN, _P3_KING, confirmed=True)
+    assert client.write_gatt_char.await_count == 1
+
+
+@pytest.mark.parametrize("settlement", ["uncertain", "timeout", "success", "replaced"])
+async def test_p3_bed_leave_fences_reports_at_backend_completion(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, settlement,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.errors import (
+        BedCommandFailedError,
+        BedCommandTimedOutError,
+    )
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    client.mtu_size = 41
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    char, receive = client.start_notify.await_args.args
+
+    async def apply():
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_apply_bed_leave", {
+                "device_id": device.id, "queen": _P3_QUEEN, "king": _P3_KING, "confirmed": True,
+            }, blocking=True,
+        )
+
+    report = bytearray(_P3_CONFIGURATION)
+    report[5] = 0x14
+    receive(char, report)
+    await controller._recording_query
+    client.write_gatt_char.reset_mock()
+    submitted = asyncio.Event()
+    settle = asyncio.Event()
+    frame = b"741311223344556677888899AABBCCDDEEFFF8"
+
+    async def write(_char, payload, *, response):
+        if payload == frame:
+            submitted.set()
+            await settle.wait()
+            if settlement != "success":
+                raise BleakError("Uncertain delivery")
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        apply_task = asyncio.create_task(apply())
+        await asyncio.wait_for(submitted.wait(), 1)
+        receive(char, report)
+        if settlement == "replaced":
+            await controller.stop_notify()
+            await controller.start_notify()
+            replacement_char, replacement_receive = client.start_notify.await_args.args
+            replacement_receive(replacement_char, report)
+        if settlement != "timeout":
+            settle.set()
+        if settlement == "success":
+            await apply_task
+        elif settlement == "timeout":
+            with pytest.raises(BedCommandTimedOutError):
+                await apply_task
+        else:
+            with pytest.raises(BedCommandFailedError, match="Uncertain delivery"):
+                await apply_task
+        client.write_gatt_char.side_effect = None
+
+        if settlement in ("uncertain", "timeout"):
+            with pytest.raises(ServiceValidationError, match="current sleep settings"):
+                await apply()
+            assert [call.args[1] for call in client.write_gatt_char.await_args_list].count(frame) == 1
+            receive(char, report)
+
+        await apply()
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list].count(frame) == 2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_p3_calibration_surfaces_bluez_busy_without_a_second_submission(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+    from dbus_fast import Message
+    from dbus_fast.constants import MessageType
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.errors import BedCommandFailedError
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    backend = Mock(spec=BleakClientBlueZDBus, is_connected=True, _mtu_size=None)
+    replies = [
+        Message(message_type=MessageType.ERROR, reply_serial=1, error_name="org.bluez.Error.InProgress"),
+        Message(message_type=MessageType.METHOD_RETURN, reply_serial=1),
+    ]
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    controller = entry_runtime(hass, entry.entry_id).controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    writer = client.services.get_characteristic(app.NORDIC_0001.write_uuid)
+    writer.obj = (_P3_BLUEZ_WRITER_PATH,)
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray(_P3_CONFIGURATION))
+    await controller._recording_query
+    backend._bus = SimpleNamespace(call=AsyncMock(side_effect=replies))
+    client._backend = backend
+
+    async def write(characteristic, payload, *, response):
+        # Use Bleak's actual BlueZ loop if the controller calls the ordinary API.
+        await BleakClientBlueZDBus.write_gatt_char(backend, characteristic, payload, response)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock(), pytest.raises(BedCommandFailedError, match="InProgress"):
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_apply_sleep_gain",
+            {"device_id": device.id, "gain": "1b", "confirmed": True}, blocking=True,
+        )
+    backend._bus.call.assert_awaited_once()
+    assert backend._bus.call.await_args.args[0].body[0] == b"75041B001B0050"
+    backend._bus.call.reset_mock()
+    backend._bus.call.side_effect = replies
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_anti_snore_hours",
+            {"device_id": device.id, "start_hour": 6, "end_hour": 21}, blocking=True,
+        )
+    assert [call.args[0].body[0] for call in backend._bus.call.await_args_list] == [
+        b"7A0606000015000064", b"7A0606000015000064",
+    ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_p3_recording_actions_and_refresh_button_use_a_subscribed_link(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    registry = er.async_get(hass)
+    refresh = registry.async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_refresh_recording",
+    )
+    registry.async_update_entity(refresh, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    controller = entry_runtime(hass, entry.entry_id).controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+
+    async def recording(enabled, **fields):
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_set_sleep_recording",
+            {"device_id": device.id, "enabled": enabled, **fields}, blocking=True,
+        )
+
+    with virtual_clock() as clock:
+        writes = []
+        def sent(characteristic, payload, *, response):
+            assert characteristic.uuid == app.NORDIC_0001.write_uuid and response
+            writes.append((round(clock.time() * 1000), payload))
+
+        client.write_gatt_char.side_effect = sent
+        with pytest.raises(ServiceValidationError) as error:
+            await recording(False)
+        assert error.value.translation_key == "confirmation_required"
+        with pytest.raises(vol.Invalid):
+            await recording(True, side="left")
+        with pytest.raises(vol.Invalid):
+            await recording(2)
+        assert writes == []
+        started = round(clock.time() * 1000)
+        await recording(True)
+        assert writes == [(started + 300, b"600473653D0185")]
+        await recording(False, confirmed=True)
+        assert writes[-1] == (started + 600, b"600473653D0086")
+        await controller._recording_followup
+        assert writes[-1] == (started + 10700, b"610473653D3F46")
+
+        started = round(clock.time() * 1000)
+        await hass.services.async_call("button", "press", {"entity_id": refresh}, blocking=True)
+        assert writes[-1] == (started + 2000, b"610473653D3F46")
+        started = round(clock.time() * 1000)
+        receive(char, bytearray(_P3_CONFIGURATION))
+        await controller._recording_query
+        assert writes[-1] == (started, b"610473653D3F46")
+        previous = writes[:]
+        receive(char, bytearray(_P3_CONFIGURATION))
+        assert controller._recording_query is None
+        assert writes == previous
+
+        await recording(False, confirmed=True)
+        pending = controller._recording_followup
+        await controller.stop_notify()
+        await asyncio.gather(pending, return_exceptions=True)
+        assert pending.cancelled()
+        assert writes[-1][1] == b"600473653D0086"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("interruption", ["stop", "cancel", "replace", "none"])
+async def test_p3_recording_bluez_retries_require_the_original_admission(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    enabled, interruption,
+):
+    from dbus_fast import Message
+    from dbus_fast.constants import MessageType
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    properties = ("write",) if enabled else ("write-without-response",)
+    entry = await _setup_native_pro(hass, client, "p3", ["head"], write_properties=properties)
+    runtime = entry_runtime(hass, entry.entry_id)
+    controller = runtime.controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    stop = er.async_get(hass).async_get_entity_id("button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_stop")
+    frame = b"600473653D0185" if enabled else b"600473653D0086"
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    first_attempt = asyncio.Event()
+    attempts = []
+
+    async def wire(message):
+        payload, flags = message.body
+        attempts.append(payload)
+        assert flags["type"].value == ("request" if enabled else "command")
+        if len(attempts) == 1:
+            first_attempt.set()
+            return Message(message_type=MessageType.ERROR, reply_serial=1, error_name="org.bluez.Error.InProgress")
+        return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+    _p3_mock_native_bluez(client, wire)
+    epoch = runtime.stop_epoch
+    with virtual_clock() as clock:
+        started = clock.time()
+        job = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_set_sleep_recording",
+            {"device_id": device.id, "enabled": enabled, "confirmed": True}, blocking=True,
+        ))
+        await asyncio.wait_for(first_attempt.wait(), 1)
+        await asyncio.sleep(0.001)
+        assert attempts == [frame] and not job.done()
+        if interruption == "stop":
+            await hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True)
+            assert runtime.stop_epoch > epoch
+        elif interruption == "cancel":
+            job.cancel()
+        elif interruption == "replace":
+            await controller.stop_notify()
+            await controller.start_notify()
+
+        if interruption == "none":
+            await job
+            assert attempts == [frame, frame]
+            assert clock.time() - started == pytest.approx(0.31)
+        else:
+            await asyncio.gather(job, return_exceptions=True)
+            assert attempts == ([frame, neutral] if interruption == "stop" else [frame])
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("source", ["configuration", "off_followup", "button"])
+@pytest.mark.parametrize("interruption", ["stop", "cancel", "replace", "none"])
+async def test_p3_recording_queries_recheck_native_bluez_retry_admission(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    source, interruption,
+):
+    from dbus_fast import Message
+    from dbus_fast.constants import MessageType
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    response = source != "off_followup"
+    entry = await _setup_native_pro(
+        hass, client, "p3", ["head"], write_properties=("write" if response else "write-without-response",),
+    )
+    registry = er.async_get(hass)
+    stop = registry.async_get_entity_id("button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_stop")
+    refresh = registry.async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_refresh_recording",
+    )
+    if source == "button":
+        registry.async_update_entity(refresh, disabled_by=None)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    controller = runtime.controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+    first_query = asyncio.Event()
+    query = b"610473653D3F46"
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    writes = []
+    query_times = []
+
+    with virtual_clock() as clock:
+        async def wire(message):
+            payload, flags = message.body
+            writes.append(payload)
+            if payload == query:
+                assert flags["type"].value == ("request" if response else "command")
+                query_times.append(clock.time())
+                if len(query_times) == 1:
+                    first_query.set()
+                if len(query_times) == 1 or interruption != "none":
+                    return Message(
+                        message_type=MessageType.ERROR, reply_serial=1, error_name="org.bluez.Error.InProgress",
+                    )
+                receive(char, _p3_recording(0))
+            return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+        _p3_mock_native_bluez(client, wire)
+        if source == "configuration":
+            receive(char, bytearray(_P3_CONFIGURATION))
+            job = controller._recording_query
+        elif source == "off_followup":
+            await hass.services.async_call(
+                const.DOMAIN, "sleep_assist_pro_set_sleep_recording",
+                {"device_id": device.id, "enabled": False, "confirmed": True}, blocking=True,
+            )
+            assert writes == [b"600473653D0086"]
+            writes.clear()
+            job = controller._recording_followup
+        else:
+            job = asyncio.create_task(hass.services.async_call(
+                "button", "press", {"entity_id": refresh}, blocking=True,
+            ))
+
+        assert job is not None
+        await asyncio.wait_for(first_query.wait(), 11)
+        await asyncio.sleep(0.001)
+        assert writes == [query] and not job.done()
+        if interruption == "stop":
+            epoch = runtime.stop_epoch
+            await hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True)
+            assert runtime.stop_epoch > epoch
+        elif interruption == "cancel":
+            job.cancel()
+        elif interruption == "replace":
+            await controller.stop_notify()
+            await controller.start_notify()
+            assert client.start_notify.await_args.args[1] is not receive
+
+        if interruption == "none":
+            await job
+            assert writes == [query, query]
+            assert query_times[1] - query_times[0] == pytest.approx(0.01)
+        else:
+            await asyncio.gather(job, return_exceptions=True)
+            assert len(query_times) == 1
+            assert writes == ([query, neutral] if interruption == "stop" else [query])
+            assert clock.time() - query_times[0] <= 0.011
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("source", "stop_timing", "stop_count"), [
+    ("configuration", "pending", 1), ("off_followup", "pending", 1), ("button", "pending", 1),
+    ("configuration", "before_lock", 1), ("off_followup", "before_lock", 1),
+    ("configuration", "before_lock", 2), ("off_followup", "before_lock", 2),
+    ("configuration", "queued", 1), ("off_followup", "queued", 1),
+    ("configuration", "cancel", 1), ("off_followup", "cancel", 1),
+])
+async def test_p3_recording_query_yields_to_admitted_stop(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection, enable_custom_integrations,
+    source, stop_timing, stop_count,
+):
+    from dbus_fast import Message
+    from dbus_fast.constants import MessageType
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(
+        hass, client, "p3", ["head"], saved={const.CONF_IDLE_DISCONNECT_SECONDS: 12},
+    )
+    registry = er.async_get(hass)
+    refresh = registry.async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_refresh_recording",
+    )
+    recording = registry.async_get_entity_id(
+        "binary_sensor", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_recording",
+    )
+    registry.async_update_entity(refresh, disabled_by=None)
+    registry.async_update_entity(recording, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, entry.entry_id)
+    controller = coordinator.controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+    connects = mock_establish_connection.await_count
+    receive(char, _p3_recording(1))
+    assert hass.states.get(recording).state == "on"
+    query = b"610473653D3F46"
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    move = bytes.fromhex("aa03000a00040101000000f9f355")
+    writes = []
+    stop_admitted = asyncio.Event()
+    allow_stop = asyncio.Event()
+    motion_started = asyncio.Event()
+    original_stop = coordinator._async_send_stop_command
+    original_query = coordinator.async_execute_controller_query
+    stops = []
+    stop_settled_at = []
+
+    async def send_stop(*args, **kwargs):
+        await allow_stop.wait()
+        await original_stop(*args, **kwargs)
+        stop_settled_at.append(clock.time())
+
+    def admit_stop():
+        stops.append(coordinator.admit_stop_command())
+        assert coordinator.command_scheduler.has_pending_stop
+        stop_admitted.set()
+
+    async def query_before_lock(*args, **kwargs):
+        if stop_timing != "pending" and len(stops) < stop_count:
+            if stop_timing in ("queued", "cancel"):
+                asyncio.get_running_loop().call_soon(admit_stop)
+            else:
+                admit_stop()
+        return await original_query(*args, **kwargs)
+
+    async def wire(message):
+        payload = message.body[0]
+        writes.append(payload)
+        if payload == move:
+            motion_started.set()
+        if payload == query:
+            if coordinator.command_scheduler.has_pending_stop:
+                return Message(
+                    message_type=MessageType.ERROR, reply_serial=1, error_name="org.bluez.Error.InProgress",
+                )
+            await asyncio.sleep(0.05)
+            receive(char, _p3_recording(0))
+        return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+    with (
+        virtual_clock() as clock,
+        patch.object(hass.loop, "time", clock.time),
+        patch.object(hass.loop, "call_later", asyncio.get_running_loop().call_later),
+        patch.object(coordinator, "_async_send_stop_command", send_stop),
+        patch.object(coordinator, "async_execute_controller_query", query_before_lock),
+    ):
+        _p3_mock_native_bluez(client, wire)
+        motion = None
+        if source == "off_followup":
+            await hass.services.async_call(
+                const.DOMAIN, "sleep_assist_pro_set_sleep_recording",
+                {"device_id": device.id, "enabled": False, "confirmed": True}, blocking=True,
+            )
+            assert writes == [b"600473653D0086"]
+            writes.clear()
+            await asyncio.sleep(10.09)
+        if source == "configuration" or stop_timing in ("queued", "cancel"):
+            motion = asyncio.create_task(hass.services.async_call(
+                const.DOMAIN, "hold_control", {"device_id": device.id, "control": "head_up", "duration": 2},
+                blocking=True,
+            ))
+            await asyncio.wait_for(motion_started.wait(), 1)
+
+        if source == "configuration":
+            receive(char, bytearray(_P3_CONFIGURATION))
+            job = controller._recording_query
+        elif source == "off_followup":
+            job = controller._recording_followup
+        else:
+            job = asyncio.create_task(hass.services.async_call(
+                "button", "press", {"entity_id": refresh}, blocking=True,
+            ))
+        assert job is not None
+
+        if stop_timing == "pending":
+            admit_stop()
+        await asyncio.wait_for(stop_admitted.wait(), 1)
+        await asyncio.sleep(0.02)
+        try:
+            assert query not in writes
+            if stop_timing == "cancel":
+                assert job.cancel()
+        finally:
+            allowed_at = clock.time()
+            allow_stop.set()
+            await asyncio.wait_for(asyncio.shield(stops[0]), 1)
+        assert clock.time() - allowed_at < (0.81 if motion is not None else 0.02)
+        if stop_timing == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                await job
+        else:
+            await asyncio.wait_for(job, 3)
+        await asyncio.gather(*stops)
+        if motion is not None:
+            await motion
+            assert writes[0] == move
+        assert neutral in writes
+        if stop_timing == "cancel":
+            assert query not in writes
+            assert hass.states.get(recording).state == "on"
+        else:
+            assert len(stops) == stop_count
+            assert writes.count(query) == 1
+            assert writes[-2:] == [neutral, query]
+            assert hass.states.get(recording).state == "off"
+
+        idle_deadline = stop_settled_at[-1] + 12
+        if source == "button":
+            idle_deadline = clock.time() + 12
+        await asyncio.sleep(idle_deadline - clock.time() - 0.01)
+        assert client.is_connected
+        await asyncio.sleep(0.02)
+        assert not client.is_connected
+        assert mock_establish_connection.await_count == connects
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("mode", ["idle", "release"])
+async def test_p3_off_followup_keeps_the_immediate_configuration_query(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection, enable_custom_integrations, mode,
+):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(
+        hass, client, "p3", ["head"],
+        # This helper creates a legacy entry that Home Assistant migrates on setup.
+        saved={"disconnect_after_command": mode == "release", const.CONF_IDLE_DISCONNECT_SECONDS: 12},
+    )
+    registry = er.async_get(hass)
+    entity = registry.async_get_entity_id(
+        "binary_sensor", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_recording",
+    )
+    registry.async_update_entity(entity, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry_runtime(hass, entry.entry_id).connection_settings["mode"] == mode
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+    disabling, query = b"600473653D0086", b"610473653D3F46"
+    connects = mock_establish_connection.await_count
+    receive(char, _p3_recording(1))
+    assert hass.states.get(entity).state == "on"
+
+    with (
+        virtual_clock() as clock,
+        patch.object(hass.loop, "time", clock.time),
+        patch.object(hass.loop, "call_later", asyncio.get_running_loop().call_later),
+    ):
+        writes = []
+
+        def write(_char, payload, *, response):
+            writes.append((payload, clock.time()))
+            if payload == query:
+                receive(char, _p3_recording(0))
+
+        client.write_gatt_char.side_effect = write
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_set_sleep_recording",
+            {"device_id": device.id, "enabled": False, "confirmed": True}, blocking=True,
+        )
+        assert len(writes) == 1 and writes[0][0] == disabling
+        off_at = writes[0][1]
+        await asyncio.sleep(0.05)
+        receive(char, bytearray(_P3_CONFIGURATION))
+        await asyncio.sleep(0.05)
+        assert [payload for payload, _ in writes] == [disabling, query]
+        assert writes[-1][1] - off_at == pytest.approx(0.05)
+        assert hass.states.get(entity).state == "off"
+        assert hass.states.get(entity).attributes["recording_mode"] == "off"
+
+        if mode == "release":
+            await asyncio.sleep(off_at + 1.01 - clock.time())
+            assert not client.is_connected
+            await asyncio.sleep(10)
+            assert [payload for payload, _ in writes] == [disabling, query]
+        else:
+            await asyncio.sleep(off_at + 10.2 - clock.time())
+            assert [payload for payload, _ in writes] == [disabling, query, query]
+            assert writes[-1][1] - off_at == pytest.approx(10.1)
+            assert client.is_connected
+            await asyncio.sleep(off_at + 12.01 - clock.time())
+            assert not client.is_connected
+        assert mock_establish_connection.await_count == connects
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("selector", [1, 2])
+async def test_p3_confirmed_zero_gain_compares_the_reported_byte(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, selector,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    controller = entry_runtime(hass, entry.entry_id).controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+    report = bytearray(_P3_CONFIGURATION)
+    report[2:5] = bytes((selector, 0x47, 0) if selector == 1 else (selector, 0, 0x47))
+    receive(char, report)
+    await controller._recording_query
+    client.write_gatt_char.reset_mock()
+
+    async def apply_zero():
+        await hass.services.async_call(
+            const.DOMAIN, "sleep_assist_pro_apply_sleep_gain",
+            {"device_id": device.id, "gain": "00", "confirmed": True}, blocking=True,
+        )
+
+    with virtual_clock():
+        await apply_zero()
+        client.write_gatt_char.assert_not_awaited()
+
+        report[5 - selector] = 0x1A
+        receive(char, report)
+        await apply_zero()
+        client.write_gatt_char.assert_awaited_once()
+        assert client.write_gatt_char.await_args.args[1] == b"75040000000086"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("selector", [1, 2])
+async def test_p3_profile_gain_and_bed_leave_apply_app_values_to_one_receiver(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, selector,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    client = mock_bleak_client
+    client.mtu_size = 41
+    entry = await _setup_native_pro(hass, client, "p3", ["head"])
+    controller = entry_runtime(hass, entry.entry_id).controller
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    char, receive = client.start_notify.await_args.args
+    write = client.write_gatt_char
+    write.reset_mock()
+
+    async def apply(action, **data):
+        await hass.services.async_call(
+            const.DOMAIN, f"sleep_assist_pro_apply_{action}",
+            {"device_id": device.id, **data}, blocking=True,
+        )
+
+    gain = {"gain": "1A", "confirmed": True}
+    leave = {"queen": _P3_QUEEN, "king": _P3_KING, "confirmed": True}
+    for action, fields in [("sleep_gain", gain), ("bed_leave", leave)]:
+        with pytest.raises(ServiceValidationError) as error:
+            await apply(action, **(fields | {"confirmed": False}))
+        assert error.value.translation_key == "confirmation_required"
+        with virtual_clock(), pytest.raises(ServiceValidationError) as error:
+            await apply(action, **fields)
+        assert error.value.translation_key == "sleep_assist_pro_sleep_configuration_unavailable"
+
+    write.assert_not_awaited()
+    reply = bytearray(_P3_CONFIGURATION)
+    reply[2:5] = bytes((selector, 0, 0x23) if selector == 2 else (selector, 0x23, 0))
+    reply[5] = 0x14
+    receive(char, reply)
+    await controller._recording_query
+    write.reset_mock()
+    with virtual_clock() as clock:
+        ticks = []
+        write.side_effect = lambda *_args, **_kwargs: ticks.append(clock.time())
+        start = clock.time()
+        await apply("sleep_gain", **gain)
+        assert ticks[0] - start == pytest.approx(0.1)
+    write.assert_awaited_once()
+    assert write.await_args.args[0].uuid == app.NORDIC_0001.write_uuid
+    assert write.await_args.args[1] == b"75041A001A0052"
+
+    # GATT delivery does not refresh the receiver snapshot or imply readback.
+    write.reset_mock()
+    with virtual_clock(), pytest.raises(ServiceValidationError, match="current sleep settings"):
+        await apply("bed_leave", **leave)
+    write.assert_not_awaited()
+    receive(char, reply)
+    await apply("bed_leave", **leave)
+    write.assert_awaited_once()
+    assert write.await_args.args[1] == b"741311223344556677888899AABBCCDDEEFFF8"
+
+    write.reset_mock()
+    reply = bytearray(_P3_CONFIGURATION)
+    reply[2:5] = bytes((selector, 0x1A, 0x1A))
+    receive(char, reply)
+    await apply("sleep_gain", **gain)
+    await apply("bed_leave", **(leave | {"king": _P3_KING.upper()}))
+    write.assert_not_awaited()
+    for action, fields in [
+        ("sleep_gain", gain | {"gain": "0"}),
+        ("bed_leave", leave | {"queen": "1" * 15 + " "}),
+    ]:
+        with pytest.raises(vol.Invalid):
+            await apply(action, **fields)
+    with pytest.raises(ServiceValidationError, match="empty calibration"):
+        await apply("bed_leave", **(leave | {"queen": "0" * 16}))
+    reply[13:21] = bytes(8)
+    reply[2] = 3
+    receive(char, reply)
+    for action, fields in [("sleep_gain", gain), ("bed_leave", leave)]:
+        with pytest.raises(ServiceValidationError, match="current sleep settings"):
+            await apply(action, **fields)
+    write.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("change", ["stop", "different_report", "replace"])
+async def test_p3_gain_holds_back_an_unsubmitted_write(change):
+    controller, coordinator, client, _ = connected(selected("p3", ["head"]), (app.NORDIC_0001,))
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    controller._receive(_P3_CONFIGURATION)
+    with virtual_clock():
+        async def interrupt():
+            await asyncio.sleep(0.05)
+            if change == "stop":
+                coordinator.cancel_command.set()
+            elif change == "replace":
+                await controller.stop_notify()
+                await controller.start_notify()
+            else:
+                report = bytearray(_P3_CONFIGURATION)
+                report[2] = 1
+                controller._receive(bytes(report))
+
+        interrupter = asyncio.create_task(interrupt())
+        expected = {
+            "stop": asyncio.CancelledError, "replace": BedNotConnectedError,
+            "different_report": ServiceValidationError,
+        }[change]
+        with pytest.raises(expected):
+            await controller.apply_sleep_gain("1b", confirmed=True)
+        await interrupter
+    client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("layout", ("single", "split"))
@@ -1296,6 +2406,7 @@ async def test_bundled_model_setup_reaches_every_visible_control(
     result = await start_new_bed(flow, "discovered", const.BED_TYPE_SLEEP_ASSIST_PRO)
     assert suggested(result, app.CONF_MODEL) == model
     assert app.CONF_CONTROLS not in shown_markers(result)
+    assert app.CONF_RECORDING_SIDE not in shown_markers(result)
     assert app.CONF_CONTROLS in shown_markers(result, **{app.CONF_MODEL: app.CUSTOM_MODEL})
     result = await flow.async_step_profile_questions({app.CONF_MODEL: model})
     result = await finish_new_bed(flow, result)
@@ -1309,6 +2420,8 @@ async def test_bundled_model_setup_reaches_every_visible_control(
         for row in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     }
     vectors = UPDATE["models"][model]
+    assert ("binary_sensor", "sleep_assist_pro_recording") not in entities
+    assert ("button", "sleep_assist_pro_refresh_recording") not in entities
     axes = {axis for action in vectors if (axis := action.rsplit("_", 1)[0]) in _PICKER_AXES}
     assert {key for domain, key in entities if domain == "cover"} == {
         _PICKER_AXES[axis] for axis in axes

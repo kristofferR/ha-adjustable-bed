@@ -4006,11 +4006,10 @@ def _sleep_assist_pro_validate(data: Mapping[str, Any]) -> dict[str, str]:
         sleep_assist_pro_app.selected(data)
     except ValueError as err:
         field = str(err)
-        return {field: (
-            "sleep_assist_pro_realtime_unavailable"
-            if field == sleep_assist_pro_app.CONF_SLEEP_LAYOUT
-            else "sleep_assist_pro_invalid_selection"
-        )}
+        return {field: {
+            sleep_assist_pro_app.CONF_SLEEP_LAYOUT: "sleep_assist_pro_realtime_unavailable",
+            sleep_assist_pro_app.CONF_RECORDING_SIDE: "sleep_assist_pro_recording_side_unavailable",
+        }.get(field, "sleep_assist_pro_invalid_selection")}
     return {}
 
 
@@ -4022,6 +4021,16 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
         CONF_HAS_LIGHT: profile.light,
         CONF_MOTOR_PULSE_DELAY_MS: profile.motion_interval_ms,
     }
+
+
+def _sleep_assist_pro_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    staged = {**previous, **answers}
+    if (
+        sleep_assist_pro_app.route_for_id(previous.get(CONF_BLE_DEVICE_NAME)) == "p3"
+        and sleep_assist_pro_app.route_for_id(staged.get(CONF_BLE_DEVICE_NAME)) != "p3"
+    ):
+        staged.pop(sleep_assist_pro_app.CONF_RECORDING_SIDE, None)
+    return staged
 
 
 _SLEEP_ASSIST_PRO_CUSTOM: Final[FieldCondition] = {
@@ -4039,6 +4048,31 @@ def _sleep_assist_pro_seed(
         if (model := sleep_assist_pro_app.detected_model(seeded.get(CONF_BLE_DEVICE_NAME))) is not None:
             seeded[sleep_assist_pro_app.CONF_MODEL] = model
     return seeded
+
+
+_SLEEP_ASSIST_PRO_SETUP: Final = SetupProfile(
+    owns={
+        CONF_MOTOR_COUNT: SET_BY_PROFILE,
+        CONF_HAS_MASSAGE: SET_BY_PROFILE,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_PROTOCOL_VARIANT: "auto",
+        CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    },
+    questions=(
+        Question(CONF_BLE_DEVICE_NAME, text=True),
+        Question(sleep_assist_pro_app.CONF_MODEL, sleep_assist_pro_app.MODEL_CHOICES,
+                 sleep_assist_pro_app.CUSTOM_MODEL),
+        Question(sleep_assist_pro_app.CONF_SLEEP_LAYOUT, sleep_assist_pro_app.SLEEP_LAYOUTS, "off"),
+        Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
+        Question(sleep_assist_pro_app.CONF_CONTROLS, sleep_assist_pro_app.CONTROL_CHOICES,
+                 [], multiple=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
+        Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_CUSTOM),
+    ),
+    seed=_sleep_assist_pro_seed,
+    normalize=_sleep_assist_pro_normalize,
+    validate=_sleep_assist_pro_validate,
+    derive=_sleep_assist_pro_derive,
+)
 
 
 # A listed series sets the remote's keys; Other asks for them.
@@ -5541,27 +5575,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_axis_validate,
         derive=_axis_derive,
     ),
-    BED_TYPE_SLEEP_ASSIST_PRO: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_PROTOCOL_VARIANT: "auto",
-            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
-        },
+    BED_TYPE_SLEEP_ASSIST_PRO: _SLEEP_ASSIST_PRO_SETUP,
+    f"{BED_TYPE_SLEEP_ASSIST_PRO}:p3": replace(
+        _SLEEP_ASSIST_PRO_SETUP,
         questions=(
-            Question(CONF_BLE_DEVICE_NAME, text=True),
-            Question(sleep_assist_pro_app.CONF_MODEL, sleep_assist_pro_app.MODEL_CHOICES,
-                     sleep_assist_pro_app.CUSTOM_MODEL),
-            Question(sleep_assist_pro_app.CONF_SLEEP_LAYOUT, sleep_assist_pro_app.SLEEP_LAYOUTS, "off"),
-            Question(CONF_PRODUCT_TYPE, default="", text=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
-            Question(sleep_assist_pro_app.CONF_CONTROLS, sleep_assist_pro_app.CONTROL_CHOICES,
-                     [], multiple=True, when=_SLEEP_ASSIST_PRO_CUSTOM),
-            Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSIST_PRO_CUSTOM),
+            *_SLEEP_ASSIST_PRO_SETUP.questions,
+            Question(sleep_assist_pro_app.CONF_RECORDING_SIDE, sleep_assist_pro_app.RECORDING_SIDES, "none"),
         ),
-        seed=_sleep_assist_pro_seed,
-        validate=_sleep_assist_pro_validate,
-        derive=_sleep_assist_pro_derive,
     ),
     BED_TYPE_WELLNESS_RETREAT: SetupProfile(
         owns={
@@ -8970,6 +8990,9 @@ def setup_profile_for(data: Mapping[str, Any]) -> SetupProfile | None:
         return None
     variant = data.get(CONF_PROTOCOL_VARIANT)
     variant = variant if isinstance(variant, str) else None
+    if bed_type == BED_TYPE_SLEEP_ASSIST_PRO:
+        # The Bluetooth ID selects the receiver independently of the saved remote layout.
+        variant = sleep_assist_pro_app.route_for_id(data.get(CONF_BLE_DEVICE_NAME))
     key = app_profile_key(bed_type, variant)
     app = data.get(key) if key is not None else None
     return setup_profile(bed_type, variant, app if isinstance(app, str) else None)

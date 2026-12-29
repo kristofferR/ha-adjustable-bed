@@ -157,6 +157,10 @@ class Keeson:
         self.position = [36, 24]
         self.clock_prefix: bytes | None = None
         self.legacy_alarms: dict[int, bytes] = {}
+        self.sleep_settings = (
+            _sleep_assist_pro.P3SleepSettings(bool(route.receiver_options.get("sleep_configuration")))
+            if self.kind == "sleep_assist_pro" else None
+        )
         self.lost_moving = False
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -174,6 +178,8 @@ class Keeson:
             self._initial(notify)
         elif action == "before":
             self.comfort.last_key = None
+            if self.sleep_settings is not None:
+                self.sleep_settings.before(self.wire.rx, notify)
         elif action == "disconnect" and self.kind == "simon_li":
             self.lost_moving = self.comfort.last_key == 4
         elif action == "write":
@@ -183,7 +189,9 @@ class Keeson:
         return b""
 
     def _initial(self, notify: Notify) -> None:
-        if self.askona is not None:
+        if self.sleep_settings is not None:
+            self.sleep_settings.subscribe(self.wire.rx, notify)
+        elif self.askona is not None:
             notify(self.wire.rx, self.askona.frame())
         elif self.kind == "ergomotion":
             self._position_status(None, notify)
@@ -239,8 +247,12 @@ class Keeson:
         ):
             raise ValueError(f"invalid {self.kind} selector {data[7]:02x}")
         if key is None:
+            if self.sleep_settings is not None and self.sleep_settings.write(data, self.wire.rx, notify):
+                return
             extra_frame(self.kind, self.wire, data)
             self._non_key(data, notify)
+        elif self.sleep_settings is not None:
+            self.sleep_settings.motion(key)
         if self.askona is not None:
             self.askona.apply(data, key)
             notify(self.wire.rx, self.askona.frame())
@@ -485,6 +497,27 @@ def build(route: Route) -> Recipe | None:
         extra["stop:running_flat"] = steps(method("preset_flat"), method("stop_all"))
     if kind == "sleep_assist_pro":
         extra["stop_after_zero_gravity"] = steps(method("preset_zero_g"), method("stop_all"))
+        refresh = press("sleep_assist_pro_refresh_recording")
+        if route.receiver_options.get("sleep_configuration"):
+            extra.update({
+                "sleep:stop_before_recording_write": stop(
+                    method("set_sleep_recording", True), scheduled=True, after_s=0.15,
+                ),
+                "sleep:enable_recording": steps(method("set_sleep_recording", True), refresh),
+                "sleep:disable_recording": steps(
+                    method("set_sleep_recording", False, confirmed=True), refresh,
+                ),
+                "sleep:apply_gain": method("apply_sleep_gain", "1b", confirmed=True),
+                "sleep:apply_bed_leave": method(
+                    "apply_bed_leave", "1122334455667788", "8899aabbccddeeff", confirmed=True,
+                ),
+            })
+        elif bed.sleep_settings is not None:
+            extra.update({
+                "sleep:off_with_first_configuration": method("set_sleep_recording", False, confirmed=True),
+                "sleep:refresh_after_followup": {**refresh, "before": {"wait_ms": 10500}},
+                "sleep:keep_matching_zero_gain": method("apply_sleep_gain", "00", confirmed=True),
+            })
     if kind == "ergosportive":
         extra["stop_after_little_swallow"] = steps(method("run_sequence", "little_swallow"), method("stop_all"))
     if kind == "ergoguest":
