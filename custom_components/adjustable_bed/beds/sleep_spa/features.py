@@ -98,6 +98,8 @@ class SleepSpaFeatures(RunningPosition):
         self._ordinary_alarm_record: bytes | None = None
         self._sonic_levels: dict[bool, int] = {}
         self._cb37_rgb: tuple[int, int, int] | None = None
+        self._cb37_brightness_writes: set[bytes] = set()
+        self._cb37_needs_light_refresh = False
         self._light_mode_changing = False
         self._cb37_peripherals: dict[int, tuple[int, ...]] = {}
         self._cb37_alarm_slots: dict[int, AlarmStatus] = {}
@@ -106,11 +108,12 @@ class SleepSpaFeatures(RunningPosition):
     @abstractmethod
     async def _send(
         self,
-        frames: Sequence[bytes],
+        frames: Sequence[bytes | Callable[[], bytes]],
         *,
         repeat_count: int = 1,
         cancel_event: asyncio.Event | None = None,
         track: bool = True,
+        on_submit: Callable[[], None] | None = None,
     ) -> None: ...
 
     @abstractmethod
@@ -130,6 +133,7 @@ class SleepSpaFeatures(RunningPosition):
     @abstractmethod
     async def _request_status(
         self, frame: bytes, accepts: Callable[[bytes], bool], error_key: str,
+        *, track: bool = False,
     ) -> None: ...
 
     @abstractmethod
@@ -141,6 +145,8 @@ class SleepSpaFeatures(RunningPosition):
         self._ordinary_alarm_record = None
         self._sonic_levels.clear()
         self._cb37_rgb = None
+        self._cb37_brightness_writes.clear()
+        self._cb37_needs_light_refresh = False
         self._cb37_peripherals.clear()
         self._cb37_alarm_slots.clear()
 
@@ -213,7 +219,7 @@ class SleepSpaFeatures(RunningPosition):
 
     async def lights_cycle(self) -> None:
         if self.cb37:
-            await self._send((okin_cb37.LIGHT_CYCLE,))
+            await self._send((okin_cb37.LIGHT_CYCLE,), on_submit=self._forget_custom_color)
         else:
             fixed_star = self.f23 or self.star
             await self._released(app.CYCLE.frame(fixed_star), 1 if self.f23 else 2, star=fixed_star)
@@ -223,14 +229,33 @@ class SleepSpaFeatures(RunningPosition):
         builder = okin_5a.extended if star else okin_nframe.extended
         await self._released(builder(code, value), 1, star=star)
 
+    def _forget_custom_color(self) -> None:
+        # An old brightness echo can arrive after a palette or cycle command.
+        self._cb37_rgb = None
+        self._cb37_needs_light_refresh = True
+        self.forward_controller_state_update(LIGHT_LEVEL, None)
+
+    def _brightness_frame(self, level: int) -> bytes:
+        if self._cb37_rgb is None:
+            raise invalid("sleep_spa_light_color_unknown")
+        self._cb37_brightness_writes.add(bytes((*self._cb37_rgb, level)))
+        return okin_cb37.light(3, 0, self._cb37_rgb, level)
+
+    def _old_brightness_echo(self, data: bytes) -> bool:
+        # The receiver does not distinguish a write echo from a query reply.
+        # An exact echo cannot establish a different color on this connection.
+        return (
+            len(data) >= 12 and data[3:5] == b"\x04\x81" and data[6] == 3
+            and (data[8], data[9], data[10]) != self._cb37_rgb
+            and bytes(data[8:12]) in self._cb37_brightness_writes
+        )
+
     async def set_light_level(self, level: int) -> None:
         if level == 0:
             await self.lights_off()
         elif self.cb37:
-            if self._cb37_rgb is None:
-                raise invalid("sleep_spa_light_color_unknown")
             with self.sent_state(LIGHT_LEVEL(level)):
-                await self._send((okin_cb37.light(3, 0, self._cb37_rgb, level),))
+                await self._send((lambda: self._brightness_frame(level),))
         else:
             with self.sent_state(LIGHT_LEVEL(level)):
                 await self._rgb_setting(0, level)
@@ -238,6 +263,12 @@ class SleepSpaFeatures(RunningPosition):
     async def _refresh_light(self) -> None:
         if self.cb37:
             query = okin_cb37.QUERY_LIGHT
+            if self._cb37_needs_light_refresh:
+                await self._request_status(
+                    query, lambda data: "rgb" in cb37_feedback(data).get("rgb_light", {}),
+                    "sleep_spa_light_color_unknown", track=True,
+                )
+                return
         else:
             query = okin_5a.request(0xB0) if self.f23 else self._query(0xB0)
         await self._send((query,))
@@ -250,7 +281,7 @@ class SleepSpaFeatures(RunningPosition):
         with self.sent_state(_LIGHT_COLOR(preset)):
             index = _COLORS.index(preset)
             if self.cb37:
-                await self._send((okin_cb37.light(2, index),))
+                await self._send((okin_cb37.light(2, index),), on_submit=self._forget_custom_color)
             else:
                 await self._rgb_setting(1, index)
 
@@ -517,12 +548,15 @@ class SleepSpaFeatures(RunningPosition):
                 device for devices in self._cb37_peripherals.values() for device in devices
             })
 
-    def _apply_cb37_report(self, data: bytes) -> None:
-        if len(data) >= 19 and data[3:5] == b"\x05\x82":
-            self.accessory_diagnostics["software_version_reply"] = data[3:19].decode("latin-1").strip()
-            self.forward_controller_state_update(_REVISION, data[5:19].decode("latin-1").strip("\x00 "))
+    def _apply_cb37_report(self, data: bytes, *, requested: bool = False) -> None:
         status = cb37_feedback(data)
+        if "software_version" in status:
+            self.accessory_diagnostics["software_version_reply"] = data[3:19].decode("latin-1").strip()
+            version = data[5:19].decode("latin-1").strip("\x00 \t\r\n")
+            self.forward_controller_state_update(_REVISION, version)
         if light := status.get("rgb_light"):
+            if data[6] == 3 and self._cb37_needs_light_refresh and not requested:
+                return
             mode = light["mode"]
             self._observe_light_mode(int(mode == 1))
             if data[6] == 0:
@@ -533,6 +567,7 @@ class SleepSpaFeatures(RunningPosition):
                     _LIGHT_COLOR, _COLORS[color] if 0 <= color < len(_COLORS) else None,
                 )
             if data[6] == 3:
+                self._cb37_needs_light_refresh = False
                 self._cb37_rgb = (data[8], data[9], data[10])
                 self.forward_controller_state_update(LIGHT_LEVEL, data[11])
         if "massage_on" in status:

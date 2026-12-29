@@ -437,6 +437,8 @@ class SleepSpaController(SleepSpaFeatures):
 
     def _receive(self, data: bytes) -> None:
         self.forward_raw_notification(app.TRANSPORT.notify_uuid, data)
+        if self.cb37 and self._old_brightness_echo(data):
+            return
         loop = asyncio.get_running_loop()
         now = loop.time()
         position_report = self.receiver.cb25 and len(data) >= 18 and data.startswith(b"\xa5\x0d")
@@ -445,7 +447,10 @@ class SleepSpaController(SleepSpaFeatures):
             accepts, reply = self._status_wait
             if not reply.done() and accepts(data):
                 self._last_payload, self._last_notification = data, now
-                self.apply_accessory_report(data)
+                if self.cb37:
+                    self._apply_cb37_report(data, requested=True)
+                else:
+                    self.apply_accessory_report(data)
                 reply.set_result(None)
                 return
         if duplicate:
@@ -551,6 +556,7 @@ class SleepSpaController(SleepSpaFeatures):
 
     async def _request_status(
         self, frame: bytes, accepts: Callable[[bytes], bool], error_key: str,
+        *, track: bool = False,
     ) -> None:
         client, generation = self._session, self._generation
         if client is None:
@@ -567,7 +573,7 @@ class SleepSpaController(SleepSpaFeatures):
 
         cancel = self._coordinator.cancel_command
         try:
-            await self._send((frame,), track=False, owner=(client, generation), on_submit=submitted)
+            await self._send((frame,), track=track, owner=(client, generation), on_submit=submitted)
             async with asyncio.timeout(_STATUS_TIMEOUT):
                 await cancellable(wait_for_reply(), cancel)
             if not self._owns(client, generation):

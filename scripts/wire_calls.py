@@ -126,9 +126,9 @@ def encode(value: Any, start: datetime.datetime) -> Any:
         # Keep existing alarm calls stable unless they opt into an overwrite.
         if not value.confirm_slot_overwrite:
             del fields["confirm_slot_overwrite"]
-        for axis in ("head_position", "foot_position", "lumbar_position"):
-            if fields[axis] is None:
-                del fields[axis]
+        for key in ("head_position", "foot_position", "lumbar_position", "light_color", "massage_mode"):
+            if fields[key] is None:
+                del fields[key]
         fields["reference_time"] = _reference(value.reference_time, start)
         fields["weekdays"] = list(value.weekdays)
         if value.record_identity is not None:

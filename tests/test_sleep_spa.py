@@ -1634,6 +1634,79 @@ async def test_rgb_correction_repeats_35_without_stop(
     assert [frame for frame in frames(client) if frame not in {"00d0", "5ad000a5"}] == [special_frame] * 35
 
 
+async def test_cb37_revision_sensor_displays_only_the_version_text(
+    hass, mock_coordinator_connected, enable_custom_integrations, receiver,
+):
+    client = receiver(revision=False)
+    entry = entry_for(hass, "SMARTBED94", "s5000")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    revision = entity_id(hass, "sensor", "sleep_spa_revision", enabled=True)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    notify(client, (b"\x2a\0\0\x05\x82\x0d OKIN-1.2    ").hex())
+    assert hass.states.is_state(revision, "OKIN-1.2")
+    notify(client, "2a000005827631323320202020202020202020")
+    assert hass.states.is_state(revision, "v123")
+    target = loaded_runtime(hass, entry.entry_id)
+    assert target.controller.protocol_diagnostics["software_version_reply"] == "\x05\x82v123"
+
+
+@pytest.mark.parametrize("cycle", [False, True])
+async def test_cb37_brightness_cannot_restore_the_previous_custom_color(
+    hass, mock_coordinator_connected, enable_custom_integrations, receiver, cycle, monkeypatch,
+):
+    monkeypatch.setattr(bed, "_STATUS_TIMEOUT", 0.15)
+    client = receiver(revision=False)
+    entry = entry_for(hass, "SMARTBED94", "s5000")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    refresh = entity_id(hass, "button", "sleep_spa_refresh_light", enabled=True)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    level = er.async_get(hass).async_get_entity_id("number", const.DOMAIN, f"{ADDRESS}_light_level")
+    assert level is not None
+    notify(client, "2a000004810603000102032a")
+    await call(hass, "number", "set_value", level, value=43)
+
+    fresh = False
+
+    async def light_response(_char, packet, **_kwargs):
+        if packet.hex() == "2a0000048100":
+            notify(client, "2a000004810603000102032b")
+            if fresh:
+                if cycle:
+                    notify(client, "2a0000048106000100000000")
+                else:
+                    notify(client, "2a0000048106020600000000")
+                notify(client, "2a0000048106030005060732")
+                notify(client, "2a000004810603000102032b")
+        elif not cycle and packet.hex() == "aa0000040106020600000000":
+            notify(client, "2a000004810603000102032b")
+
+    client.write_gatt_char.side_effect = light_response
+    if cycle:
+        await call(hass, "button", "press", entity_id(hass, "button", "sleep_spa_cycle"))
+        notify(client, "2a000004810603000102032b")
+    else:
+        color = entity_id(hass, "select", "sleep_spa_light_color")
+        await call(hass, "select", "select_option", color, option="blue")
+    client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, "number", "set_value", level, value=50)
+    assert error.value.translation_key == "sleep_spa_light_color_unknown"
+    assert frames(client) == []
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, "button", "press", refresh)
+    assert error.value.translation_key == "sleep_spa_light_color_unknown"
+    assert frames(client) == ["2a0000048100"]
+    fresh = True
+    client.write_gatt_char.reset_mock()
+    await call(hass, "button", "press", refresh)
+    await call(hass, "number", "set_value", level, value=50)
+    assert frames(client) == ["2a0000048100", "aa0000040106030005060732"]
+
+
 async def test_cb37_configuration_and_rgb_report_drive_public_controls(
     hass, mock_coordinator_connected, enable_custom_integrations, receiver,
 ):
