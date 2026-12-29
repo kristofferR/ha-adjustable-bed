@@ -527,7 +527,7 @@ class FlexsteelController(Accessories):
         broadcast = None
         if (
             self.model.key in _FLEX_BROADCAST_MODELS
-            and len(raw) >= 10
+            and len(raw) >= 9
             and raw[:2] == b"\xa5\x5a"
             and raw[5:7] == b"\x01\xf0"
         ):

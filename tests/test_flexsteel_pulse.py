@@ -1473,6 +1473,11 @@ async def test_flex_broadcast_can_mark_an_omitted_module_offline_without_changin
     assert controller.protocol_diagnostics["sonic"][2]["online"] is True
     assert controller.protocol_diagnostics["accessory_online"][1]["heat"] is True
     assert controller.protocol_diagnostics["accessory_online"][1]["cool"] is False
+    receive(None, heat_only[:9])
+    assert controller.protocol_diagnostics["accessory_online"][1]["heat"] is True
+    receive(None, bytearray.fromhex("a55a00010101f00301"))
+    assert controller.protocol_diagnostics["accessory_online"][1]["heat"] is False
+    assert controller.protocol_diagnostics["sonic"][2]["online"] is True
     client.write_gatt_char.assert_not_awaited()
 
 
