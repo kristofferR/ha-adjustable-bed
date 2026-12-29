@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
@@ -34,6 +35,7 @@ async def handle_request(call: ServiceCall) -> None:
         _LiveCommandChecks,
         _preflight_each,
         _release_preflighted,
+        invalidate_on_command,
     )
 
     targets = _call_targets(call)
@@ -79,6 +81,28 @@ async def handle_request(call: ServiceCall) -> None:
                 except ValueError as error:
                     raise rejected(error) from error
 
+    if request.action in ("both_stop", "panel_stop"):
+        async def run_stop(controller: SutaController) -> None:
+            await controller.execute_request(request)
+
+        # Admit every target before awaiting the wire. A receiver-wide STOP
+        # also keeps the one-link guard for a sequential split bed.
+        stop_fn = _family_command(SutaController, run_stop)
+        with paired_panel_scope(panels):
+            results = await asyncio.gather(
+                *(
+                    parent.async_stop_motor(stop_fn, "*", side=side, stream_member=False)
+                    if isinstance(parent, PairedBedCoordinator)
+                    else parent.async_stop_motor(stop_fn, "*", stream_member=False)
+                    for parent, side in targets
+                ),
+                return_exceptions=True,
+            )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+        return
+
     links = _LiveCommandChecks(targets, request.action, validate)
 
     def check(child: BedChild, controller: BedController) -> None:
@@ -88,19 +112,27 @@ async def handle_request(call: ServiceCall) -> None:
     async def run(controller: SutaController) -> None:
         # The device lane can reuse a worker that was started by another request.
         with paired_panel_scope(panels):
-            await links.execute(controller, lambda _: controller.execute_request(request))
+            async def send(target: BedController) -> None:
+                if not isinstance(target, SutaController):
+                    raise invalid("bed_changed")
+                await target.execute_request(request)
+
+            row = controller.commands.get(request.action)
+            command = (
+                invalidate_on_command(call.hass, send)
+                if row is not None and (row.kind == "motion" or row.text.startswith("AT+MODE="))
+                else send
+            )
+            await links.execute(controller, command)
 
     preflighted = await _preflight_each(
         targets, check, require_live=links.requires_live, retain_sequential_link=links.requires_live,
     )
     try:
         links.require_current()
-        stops = request.action == "panel_stop"
         await _execute_preflighted(
             targets, preflighted,
             _family_command(SutaController, run),
-            cancel_running=stops,
-            resource="*" if stops else "configuration",
             admissions=admissions,
         )
     finally:

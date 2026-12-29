@@ -39,10 +39,12 @@ from custom_components.adjustable_bed.profiles.suta import (
     profile_for_name,
     service_for_name,
 )
+from custom_components.adjustable_bed.redaction import redact_data
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.form_helpers import finish_new_bed
 from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
+from tests.suta_32337_vectors import LOCK_KEYS, STANDARD_BUTTONS, TEXT_CLICKS, YOGA_BED_CLICKS
 from tests.test_detection import _make_service_info
 from tests.test_suta import clock as _suta_clock
 from tests.test_suta import make, written
@@ -108,7 +110,9 @@ def test_case_sensitive_services_and_pair_admission_are_separate():
     assert current_route("SUTA-replacement", paired=True) == "~fallback"
 
 
-@pytest.mark.parametrize(("name", "valid"), [("SUTA-F500", True), ("SUTA-DRAWER", False), ("suta-F500", False)])
+@pytest.mark.parametrize(("name", "valid"), [
+    ("SUTA-F500", True), ("SUTA-YOGABED", True), ("SUTA-DRAWER", False), ("suta-F500", False),
+])
 async def test_new_app_is_findable_and_its_name_is_saved(hass, name, valid):
     option = bed_type_choice("suta", VARIANT)
     assert any(row == {"value": option, "label": "SUTA Smart Home app (3.23.37)"} for row in get_bed_type_options())
@@ -177,6 +181,321 @@ def _entity(hass, entry, key, *, device_id=None):
 def _device(hass, entry, identifier):
     return next(device.id for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
                 if (DOMAIN, identifier) in device.identifiers)
+
+
+CLICK_PANELS: dict[str, list[tuple[str, bytes, tuple[int, ...]]]] = {}
+for _key, _payload, _times, _panels in TEXT_CLICKS:
+    for _panel in _panels.split():
+        prefix = "" if _panel.endswith("Controller") else "MattressController"
+        CLICK_PANELS.setdefault(prefix + _panel + "Fragment", []).append((_key, _payload, _times))
+
+
+@pytest.mark.parametrize("panel", CLICK_PANELS)
+async def test_current_clicks_through_registered_controls(hass, install, clock, mock_bleak_client, panel):
+    name = next(_name_for(route) for mode, route, selected in ROUTES if mode == "single" and selected == panel)
+    entry = await install(_data(name))
+    device = _device(hass, entry, LEFT)
+    writes = []
+
+    async def record(characteristic, frame, *, response):
+        writes.append((round(clock[0] * 1000), frame))
+        assert response is True and characteristic.uuid == TX
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    for action, payload, times in CLICK_PANELS[panel]:
+        start = round(clock[0] * 1000)
+        writes.clear()
+        assert codec.text(payload[:-2].decode()) == payload
+        if action in LOCK_KEYS:
+            entity = _entity(hass, entry, "suta_lock")
+            service = "turn_on" if LOCK_KEYS[action] else "turn_off"
+            await hass.services.async_call("switch", service, {"entity_id": entity}, blocking=True)
+            assert hass.states.get(entity).state == service.removeprefix("turn_")
+        else:
+            entity = _entity(hass, entry, STANDARD_BUTTONS.get(action, f"suta_{action}"))
+            if hass.states.get(entity) is None:
+                # Catalog buttons can be disabled by default. The named action is always available.
+                await hass.services.async_call(
+                    DOMAIN, "suta", {"device_id": device, "action": action}, blocking=True,
+                )
+            else:
+                await hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+        assert writes == [(start + offset, payload) for offset in times]
+
+
+@pytest.mark.parametrize(("name", "keys"), [
+    ("SUTA-N520", ("mode_bed_flat", "ctrl_tl_up", "ctrl_tl_down")),
+    ("SUTA-YogaChair", tuple(YOGA_BED_CLICKS)),
+    ("SUTA-Flow", tuple(YOGA_BED_CLICKS)),
+])
+async def test_hidden_and_seating_only_controls_are_absent(hass, install, clock, mock_bleak_client, name, keys):
+    entry = await install(_data(name))
+    device = _device(hass, entry, LEFT)
+    registry = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    absent = [f"suta_{key}" for key in keys]
+    if name == "SUTA-N520":
+        absent.extend(("preset_flat", "lumbar"))
+    assert not any(row.unique_id.endswith(tuple("_" + key for key in absent)) for row in registry)
+    for key in keys:
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "suta", {"device_id": device, "action": key}, blocking=True)
+    mock_bleak_client.write_gatt_char.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ("SUTA-YOGABED", "SUTA-YOGABED-1"))
+async def test_yoga_bed_presets_reach_its_selected_link(hass, install, clock, mock_bleak_client, name):
+    entry = await install(_data(name))
+    device = _device(hass, entry, LEFT)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    specs = {spec.key: spec.name for spec in controller.controller_button_specs}
+    assert specs["suta_mode_chair"] == "Recliner"
+    assert specs["suta_mode_both_pull"] == "Stretch"
+    assert service_for_name(name, VARIANT) == FFE0
+    for action, frame in YOGA_BED_CLICKS.items():
+        entity = _entity(hass, entry, f"suta_{action}")
+        for domain, service, fields in (
+            ("button", "press", {"entity_id": entity}),
+            (DOMAIN, "suta", {"device_id": device, "action": action}),
+        ):
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await hass.services.async_call(domain, service, fields, blocking=True)
+            mock_bleak_client.write_gatt_char.assert_awaited_once()
+            assert mock_bleak_client.write_gatt_char.call_args.args[1] == frame
+
+
+async def test_stop_cancels_pending_lock_frame_without_confirming_the_lock(
+    hass, install, clock, mock_bleak_client, monkeypatch,
+):
+    entry = await install(_data("SUTA-B702"))
+    entity = _entity(hass, entry, "suta_lock")
+    device = _device(hass, entry, LEFT)
+    entered = asyncio.Event()
+    original_pause = bed.pause
+    lock_on = b"AT+SETLOCK=ON\r\n"
+
+    async def hold_second_lock_frame(delay, cancel):
+        if any(call.args[1] == lock_on for call in mock_bleak_client.write_gatt_char.call_args_list):
+            entered.set()
+            await cancel.wait()
+            return True
+        return await original_pause(delay, cancel)
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": entity}, blocking=True)
+    assert hass.states.get(entity).state == "off"
+    mock_bleak_client.write_gatt_char.reset_mock()
+    monkeypatch.setattr(bed, "pause", hold_second_lock_frame)
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call("switch", "turn_on", {"entity_id": entity}, blocking=True))
+        await asyncio.wait_for(entered.wait(), 1)
+        await hass.services.async_call(DOMAIN, "suta", {"device_id": device, "action": "both_stop"}, blocking=True)
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [lock_on, STOP, STOP]
+    assert hass.states.get(entity).state == "unknown"
+
+
+@pytest.mark.parametrize("end", ("release", "stop_during_hold", "stop_after_release"))
+async def test_short_memory_release_only_recalls_while_the_gesture_owns_the_lane(
+    hass, install, mock_bleak_client, monkeypatch, end,
+):
+    entry = await install(_data("SUTA-J300"))
+    runtime = entry_runtime(hass, entry.entry_id)
+    controller = runtime.controller
+    device = _device(hass, entry, LEFT)
+    countdown, recalling, admitted_stop = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    original_pause = bed.pause
+    original_stop = runtime.command_scheduler.admit_stop
+
+    async def observe_pause(delay, cancel):
+        if delay == 6:
+            countdown.set()
+        if delay == 0:
+            recalling.set()
+        return await original_pause(delay, cancel)
+
+    def observe_stop(*args, **kwargs):
+        task = original_stop(*args, **kwargs)
+        admitted_stop.set()
+        return task
+
+    monkeypatch.setattr(bed, "pause", observe_pause)
+    monkeypatch.setattr(runtime.command_scheduler, "admit_stop", observe_stop)
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call(DOMAIN, "hold_control", {
+            "device_id": device, "control": "set_mode_both_m1", "duration": 7,
+        }, blocking=True))
+        await asyncio.wait_for(countdown.wait(), 1)
+        if end == "stop_during_hold":
+            await hass.services.async_call(DOMAIN, "suta", {"device_id": device, "action": "both_stop"}, blocking=True)
+        else:
+            async with controller.ble_lock:
+                tasks.create_task(hass.services.async_call("button", "press", {
+                    "entity_id": _entity(hass, entry, "suta_release"),
+                }, blocking=True))
+                await asyncio.wait_for(recalling.wait(), 1)
+                if end == "stop_after_release":
+                    tasks.create_task(hass.services.async_call(
+                        DOMAIN, "suta", {"device_id": device, "action": "both_stop"}, blocking=True,
+                    ))
+                    await asyncio.wait_for(admitted_stop.wait(), 1)
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == (
+        [b"AT+MODE=BOTH M1\r\n"] if end == "release" else [STOP] * 3
+    )
+
+
+@pytest.mark.parametrize("interruption", (None, "stop", "replacement", "link_loss"))
+async def test_release_after_short_memory_expiry_keeps_the_queued_recall(
+    hass, install, mock_bleak_client, mock_establish_connection, monkeypatch, interruption,
+):
+    entry = await install(_data("SUTA-J300"))
+    controller = entry_runtime(hass, entry.entry_id).controller
+    device = _device(hass, entry, LEFT)
+    recall = b"AT+MODE=BOTH M1\r\n"
+    flat = b"AT+MODE=BOTH FLAT\r\n"
+    waiting: asyncio.Future[asyncio.Event] = asyncio.get_running_loop().create_future()
+    original_send = controller._send
+
+    async def observe_send(link, packet, cancel, **kwargs):
+        if packet == recall:
+            waiting.set_result(cancel)
+        return await original_send(link, packet, cancel, **kwargs)
+
+    async def hold_memory():
+        try:
+            await hass.services.async_call(DOMAIN, "hold_control", {
+                "device_id": device, "control": "set_mode_both_m1", "duration": 0.75,
+            }, blocking=True)
+        except ConnectionError as err:
+            if interruption != "link_loss":
+                raise
+            assert str(err) == "SUTA physical session changed"
+
+    monkeypatch.setattr(controller, "_send", observe_send)
+    async with asyncio.TaskGroup() as tasks, controller.ble_lock:
+        tasks.create_task(hold_memory())
+        cancel = await asyncio.wait_for(waiting, 2)
+        await hass.services.async_call("button", "press", {
+            "entity_id": _entity(hass, entry, "suta_release"),
+        }, blocking=True)
+        if interruption is not None:
+            assert not cancel.is_set()
+        if interruption == "stop":
+            tasks.create_task(hass.services.async_call(
+                DOMAIN, "suta", {"device_id": device, "action": "both_stop"}, blocking=True,
+            ))
+            await asyncio.wait_for(cancel.wait(), 1)
+        elif interruption == "replacement":
+            tasks.create_task(hass.services.async_call("button", "press", {
+                "entity_id": _entity(hass, entry, "preset_flat"),
+            }, blocking=True))
+            await asyncio.wait_for(cancel.wait(), 1)
+        elif interruption == "link_loss":
+            mock_bleak_client.is_connected = False
+            mock_establish_connection.call_args.kwargs["disconnected_callback"](mock_bleak_client)
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == {
+        None: [recall], "stop": [STOP] * 3, "replacement": [flat], "link_loss": [],
+    }[interruption]
+
+
+async def _enable_feedback(hass, entry, *keys):
+    entities = {key: _entity(hass, entry, f"suta_{key}") for key in keys}
+    registry = er.async_get(hass)
+    for entity in entities.values():
+        registry.async_update_entity(entity, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await entry_runtime(hass, entry.entry_id).async_connect()
+    return entities
+
+
+async def test_rbhc_reports_both_displayed_angles_without_a_seek_control(hass, install, clock, mock_bleak_client):
+    data = _data("SUTA-RBHC")
+    data[const.CONF_DISABLE_ANGLE_SENSING] = False
+    entry = await install(data)
+    entities = await _enable_feedback(hass, entry, "second_back_angle", "second_foot_angle")
+    sender, receive = mock_bleak_client.start_notify.call_args.args
+    receive(sender, bytearray.fromhex("aa0023fffd00118000"))
+    for key, value in (("second_back_angle", "-3"), ("second_foot_angle", "-32768")):
+        state = hass.states.get(entities[key])
+        assert state.state == value and state.attributes["unit_of_measurement"] == "°"
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert controller.position_number_specs == ()
+    await controller.stop_notify()
+    # A callback from the old subscription cannot bring its state back.
+    receive(sender, bytearray.fromhex("aa0023fffd00118000"))
+    assert all(hass.states.get(entity).state == "unknown" for entity in entities.values())
+
+
+async def test_moon_chart_temperature_and_leak_feedback(hass, install, clock, mock_bleak_client):
+    entry = await install(_data("SUTA-MOON"))
+    entities = await _enable_feedback(
+        hass, entry, "left_pressure", "right_pressure", "left_airbag_leak",
+        "right_airbag_leak", "mattress_temperature",
+    )
+    sender, receive = mock_bleak_client.start_notify.call_args.args
+    mock_bleak_client.write_gatt_char.reset_mock()
+    receive(sender, bytearray.fromhex("53598888000b024120000041360000ff005443"))
+    right = hass.states.get(entities["right_pressure"])
+    assert right.state == "reported"
+    assert "unit_of_measurement" not in right.attributes
+    assert right.attributes["suta_right_pressure_chart"] == {
+        "readings": ("low", "11.38"), "back": "11.38",
+    }
+    assert hass.states.get(entities["left_pressure"]).state == "unknown"
+    receive(sender, bytearray.fromhex("5359978c000202ff005443"))
+    receive(sender, bytearray.fromhex("5359978c00020103005443"))
+    assert hass.states.get(entities["right_airbag_leak"]).state == "-1"
+    assert hass.states.get(entities["left_airbag_leak"]).state == "3"
+    receive(sender, bytearray.fromhex("5359970a00050141c20000005443"))
+    receive(sender, bytearray.fromhex("5359978a000502c1ce0000005443"))
+    temperature = hass.states.get(entities["mattress_temperature"])
+    assert temperature.state == "-25.8" and temperature.attributes["suta_temperature_side"] == "right"
+
+    controller = entry_runtime(hass, entry.entry_id).controller
+    public = redact_data(controller.protocol_diagnostics)
+    assert public["observations"]["side_2_pressure"] == "<tuple>"
+    receive(sender, bytearray.fromhex("5359960100020201485443"))
+    assert hass.states.get(entities["right_pressure"]).state == "cleared"
+    assert hass.states.get(entities["left_pressure"]).state == "unknown"
+    mock_bleak_client.write_gatt_char.assert_not_called()
+
+
+async def test_temp_signed_feedback_and_explicit_timer_selection(hass, install, clock, mock_bleak_client):
+    entry = await install(_data("SUTA-TEMP"))
+    entities = await _enable_feedback(
+        hass, entry, "left_current_temperature", "right_current_temperature", "low_water",
+        "left_reported_setpoint", "right_reported_setpoint", "left_circulation", "right_circulation",
+    )
+    left_timer = _entity(hass, entry, "suta_left_heating_timer")
+    right_timer = _entity(hass, entry, "suta_right_heating_timer")
+    sender, receive = mock_bleak_client.start_notify.call_args.args
+    mock_bleak_client.write_gatt_char.reset_mock()
+    receive(sender, bytearray.fromhex("5359a1850009fafd191f060780ffff005443"))
+    receive(sender, bytearray.fromhex("5359a2810002f819005443"))
+    receive(sender, bytearray.fromhex("5359a2830002ff01005443"))
+    for key, expected in {
+        "left_current_temperature": "-8", "right_current_temperature": "25",
+        "left_reported_setpoint": "-3", "right_reported_setpoint": "31",
+        "left_circulation": "low", "right_circulation": "high", "low_water": "on",
+    }.items():
+        assert hass.states.get(entities[key]).state == expected
+    assert hass.states.get(_entity(hass, entry, "suta_heating")).state == "on"
+    assert hass.states.get(_entity(hass, entry, "suta_heating_light")).state == "on"
+    assert hass.states.get(left_timer).state == "6 h"
+    assert hass.states.get(right_timer).state == "unknown"
+    receive(sender, bytearray.fromhex("5359a282000100005443"))
+    receive(sender, bytearray.fromhex("5359a28300020000005443"))
+    assert hass.states.get(entities["low_water"]).state == "off"
+    assert hass.states.get(entities["left_circulation"]).state == "normal"
+    mock_bleak_client.write_gatt_char.assert_not_called()
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": right_timer, "option": "10 h"}, blocking=True,
+    )
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+        bytes.fromhex("5359a1040002020a5f5443"),
+    ]
+    receive(sender, bytearray.fromhex("5359a1840002020a005443"))
+    assert hass.states.get(right_timer).state == "10 h"
+    assert hass.states.get(left_timer).state == "6 h"
 
 
 @pytest.mark.parametrize(("name", "panel_stop"), [("SUTA-A810", False), ("SUTA-F500", True)])
@@ -496,6 +815,157 @@ def paired_clients(mock_establish_connection, mock_async_ble_device_from_address
     return clients
 
 
+@pytest.mark.parametrize("stop_right", (False, True))
+@pytest.mark.parametrize(("action", "frame"), [
+    ("mode_flat", b"AT+MODE=BOTH FLAT\r\n"),
+    ("mode_both_m1", b"AT+MODE=BOTH M1\r\n"),
+])
+async def test_suta_stop_invalidates_preflight_on_each_address(
+    hass, install, clock, paired_clients, monkeypatch, stop_right, action, frame,
+):
+    left = await install(_data("SUTA-J200"))
+    right = await install(_data("SUTA-J300", RIGHT))
+    ids = [_device(hass, left, LEFT), _device(hass, right, RIGHT)]
+    left_runtime = entry_runtime(hass, left.entry_id)
+    right_runtime = entry_runtime(hass, right.entry_id)
+    before = left_runtime.stop_epoch, right_runtime.stop_epoch
+    preflight = services._preflight_each
+    waiting, ready = asyncio.Event(), asyncio.Event()
+
+    async def pause_first_preflight(*args, **kwargs):
+        if not waiting.is_set():
+            waiting.set()
+            await ready.wait()
+        return await preflight(*args, **kwargs)
+
+    for client in paired_clients.values():
+        client.write_gatt_char.reset_mock()
+    monkeypatch.setattr(services, "_preflight_each", pause_first_preflight)
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call(
+            DOMAIN, "suta", {"device_id": ids, "action": action}, blocking=True,
+        ))
+        await asyncio.wait_for(waiting.wait(), 1)
+        await hass.services.async_call(
+            DOMAIN, "suta", {"device_id": ids if stop_right else ids[:1], "action": "both_stop"}, blocking=True,
+        )
+        ready.set()
+    assert (left_runtime.stop_epoch, right_runtime.stop_epoch) == (before[0] + 1, before[1] + stop_right)
+    assert [call.args[1] for call in paired_clients[LEFT].write_gatt_char.call_args_list] == [STOP] * 2
+    assert [call.args[1] for call in paired_clients[RIGHT].write_gatt_char.call_args_list] == (
+        [STOP] * 3 if stop_right else [frame]
+    )
+
+
+@pytest.mark.parametrize("entity_stop", (False, True))
+async def test_panel_stop_preserves_its_single_frame_and_invalidates_preflight(
+    hass, install, clock, mock_bleak_client, monkeypatch, entity_stop,
+):
+    entry = await install(_data("SUTA-J300_DC"))
+    device = _device(hass, entry, LEFT)
+    runtime = entry_runtime(hass, entry.entry_id)
+    before = runtime.stop_epoch
+    preflight = services._preflight_each
+    waiting, ready = asyncio.Event(), asyncio.Event()
+
+    async def pause_first_preflight(*args, **kwargs):
+        if not waiting.is_set():
+            waiting.set()
+            await ready.wait()
+        return await preflight(*args, **kwargs)
+
+    monkeypatch.setattr(services, "_preflight_each", pause_first_preflight)
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call(
+            DOMAIN, "suta", {"device_id": device, "action": "mode_flat"}, blocking=True,
+        ))
+        await asyncio.wait_for(waiting.wait(), 1)
+        if entity_stop:
+            await hass.services.async_call(
+                "button", "press", {"entity_id": _entity(hass, entry, "suta_panel_stop")}, blocking=True,
+            )
+        else:
+            await hass.services.async_call(
+                DOMAIN, "suta", {"device_id": device, "action": "panel_stop"}, blocking=True,
+            )
+        ready.set()
+    assert runtime.stop_epoch == before + 1
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [STOP]
+
+
+async def test_sequential_pair_suta_stop_sends_each_mixed_panel_release(
+    hass, install, clock, paired_clients,
+):
+    data = build_pair_entry_data(_data("SUTA-J300"), _data("SUTA-400i", RIGHT), name="Paired bed")
+    data[CONF_PAIR_CONNECTION_MODE] = const.PAIR_CONNECTION_MODE_SEQUENTIAL
+    entry = await install(data)
+    device = _device(hass, entry, data[const.CONF_PAIR_ID])
+    for client in paired_clients.values():
+        client.write_gatt_char.reset_mock()
+    await hass.services.async_call(DOMAIN, "suta", {"device_id": device, "action": "both_stop"}, blocking=True)
+    for client in paired_clients.values():
+        assert [call.args[1] for call in client.write_gatt_char.call_args_list] == [STOP]
+
+
+@pytest.mark.parametrize(("active_side", "action", "side"), [
+    ("left", "panel_button", None),
+    ("right", "panel_stop", None),
+    ("right", "panel_stop", "right"),
+    ("left", "both_stop", None),
+    ("right", "both_stop", None),
+])
+async def test_active_sequential_release_does_not_consume_panel_stop(
+    hass, install, clock, paired_clients, active_side, action, side,
+):
+    data = build_pair_entry_data(_data("SUTA-400i"), _data("SUTA-U600", RIGHT), name="Paired bed")
+    data[CONF_PAIR_CONNECTION_MODE] = const.PAIR_CONNECTION_MODE_SEQUENTIAL
+    entry = await install(data)
+    device = _device(hass, entry, data[const.CONF_PAIR_ID])
+    pair = entry_runtime(hass, entry.entry_id)
+    active_address = LEFT if active_side == "left" else RIGHT
+    moving = b"AT+CTRL=BOTH BACK UP\r\n"
+    head_off = b"AT+MASS=BOTH HEAD DT00\r\n"
+    foot_off = b"AT+MASS=BOTH FOOT DT00\r\n"
+    panel_frames = [STOP, STOP, head_off, STOP, head_off, foot_off, head_off, foot_off, foot_off]
+    writing, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_characteristic, packet, **_):
+        if packet == moving:
+            writing.set()
+            await settle.wait()
+
+    for client in paired_clients.values():
+        client.write_gatt_char.reset_mock()
+    paired_clients[active_address].write_gatt_char.side_effect = write
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call(DOMAIN, "suta", {
+            "device_id": device, "action": "ctrl_back_up", "side": active_side,
+        }, blocking=True))
+        await asyncio.wait_for(writing.wait(), 1)
+        cancel = pair.child_for_side(active_side).command_scheduler.active.context.cancel_event
+        if action == "panel_button":
+            entity = _entity(hass, entry, "suta_panel_stop_both", device_id=device)
+            tasks.create_task(hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True))
+        else:
+            request = {"device_id": device, "action": action}
+            if side is not None:
+                request["side"] = side
+            tasks.create_task(hass.services.async_call(DOMAIN, "suta", request, blocking=True))
+        await asyncio.wait_for(cancel.wait(), 1)
+        settle.set()
+
+    for address, client in paired_clients.items():
+        if address == active_address:
+            expected = [moving, STOP]
+            if action != "both_stop":
+                expected += panel_frames
+        elif side is not None:
+            expected = []
+        else:
+            expected = [STOP] if action == "both_stop" else panel_frames
+        assert [call.args[1] for call in client.write_gatt_char.call_args_list] == expected
+
+
 async def test_pair_flow_dispatches_the_left_panel_only_for_the_parent(
     hass, install, clock, paired_clients, monkeypatch,
 ):
@@ -695,6 +1165,60 @@ async def test_current_writer_uses_the_selected_characteristics_capability(clock
     await ctrl.action("panel_stop")
     assert written(coordinator) == [STOP]
     assert coordinator.client.write_gatt_char.call_args.kwargs == {"response": False}
+
+
+@pytest.mark.parametrize(("model", "latency_ms", "expected_ms"), [
+    ("SUTA-B207", 290, [6000, 6290]),
+    ("SUTA-B702", 290, [6000, 6290]),
+    ("SUTA-J200", 65, [6000, 6200]),
+    ("SUTA-B207", 400, [6000]),
+])
+async def test_finite_memory_save_uses_fixed_cadence_before_its_deadline(
+    hass, install, clock, mock_bleak_client, model, latency_ms, expected_ms,
+):
+    entry = await install(_data(model))
+    device = _device(hass, entry, LEFT)
+    save = b"AT+SETMODE=BOTH M1\r\n"
+    started = clock[0]
+    writes = []
+
+    async def write(_characteristic, frame, **_):
+        writes.append((round((clock[0] - started) * 1000), frame))
+        if len(writes) == 1:
+            clock[0] += latency_ms / 1000
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    await hass.services.async_call(DOMAIN, "hold_control", {
+        "device_id": device, "control": "set_mode_both_m1", "duration": 6.4,
+    }, blocking=True)
+    assert writes == [(stamp, save) for stamp in expected_ms]
+
+
+async def test_stop_while_finite_memory_save_is_in_flight(hass, install, clock, mock_bleak_client):
+    entry = await install(_data("SUTA-B207"))
+    device = _device(hass, entry, LEFT)
+    runtime = entry_runtime(hass, entry.entry_id)
+    save = b"AT+SETMODE=BOTH M1\r\n"
+    writing, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_characteristic, frame, **_):
+        if frame == save:
+            writing.set()
+            await settle.wait()
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(hass.services.async_call(DOMAIN, "hold_control", {
+            "device_id": device, "control": "set_mode_both_m1", "duration": 6.4,
+        }, blocking=True))
+        await asyncio.wait_for(writing.wait(), 1)
+        cancel = runtime.command_scheduler.active.context.cancel_event
+        tasks.create_task(hass.services.async_call(DOMAIN, "suta", {
+            "device_id": device, "action": "both_stop",
+        }, blocking=True))
+        await asyncio.wait_for(cancel.wait(), 1)
+        settle.set()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [save, STOP, STOP]
 
 
 @pytest.mark.parametrize("finite", [True, False], ids=["hold", "dedicated"])

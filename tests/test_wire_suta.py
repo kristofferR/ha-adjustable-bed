@@ -12,6 +12,7 @@ import pytest
 
 from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import create
+from tests.suta_32337_vectors import YOGA_BED_CLICKS
 
 _ASCII_TX = "0000fff2-0000-1000-8000-00805f9b34fb"
 _FFE0_TX = "0000ffe1-0000-1000-8000-00805f9b34fb"
@@ -36,6 +37,17 @@ def _writes(trace: wire_contract.Timeline, command: str, tx: str) -> list[wire_c
     result = [op for op in trace.operations if op.command == command and type(op.kind) is bool]
     assert all(op.kind is True and op.characteristic == tx for op in result)
     return result
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_current_yoga_bed_modes_are_immediate_without_release(snapshot, instant):
+    case = snapshot["scenarios"][_CURRENT + "SUTA-YOGABED"]
+    trace = _timeline(snapshot, _CURRENT + "SUTA-YOGABED", instant)
+    overlay = case["info"]["second"]["commands"] if instant else {}
+    for key, literal in YOGA_BED_CLICKS.items():
+        phase = f"button:suta_{key}"
+        start = overlay.get(phase, case["commands"][phase])["at_ms"]
+        assert [(op.at_ms, op.payload) for op in _writes(trace, phase, _FFE0_TX)] == [(start, literal)]
 
 
 @pytest.mark.parametrize(("instant", "clock"), [(0, b"2601020305"), (1, b"2607160220")])
@@ -92,6 +104,38 @@ def test_current_fan_restore_replays_the_saved_direction_and_timers(snapshot, in
         b"AT+FUN=WAIST 1\r\n", b"AT+FUN=WAISTTIME 092\r\n",
     ] * 3
     assert [op.at_ms for op in writes[::5]] == [200, 400, 600]
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_current_receivers_publish_signed_feedback(snapshot, instant):
+    motor = _timeline(snapshot, _CURRENT + "SUTA-RBHC", instant)
+    moon = _timeline(snapshot, _CURRENT + "SUTA-MOON", instant)
+    temp = _timeline(snapshot, _CURRENT + "SUTA-TEMP", instant)
+
+    def reported(trace, key):
+        return [value for _, trigger, kind, name, value in trace.published
+                if trigger and kind == "state" and name == key]
+
+    assert set(reported(motor, "suta_second_back_angle")) == {-2}
+    assert set(reported(motor, "suta_second_foot_angle")) == {7}
+    assert reported(moon, "suta_right_pressure_chart")[0] == {
+        "readings": ["low", "11.38"], "back": "11.38",
+    }
+    chart = reported(moon, "suta_left_pressure_chart")[0]
+    assert {zone: chart[zone] for zone in ("back", "waist", "hips", "legs")} == dict.fromkeys(
+        ("back", "waist", "hips", "legs"), "low",
+    )
+    assert reported(moon, "suta_left_airbag_leak") == [3]
+    assert reported(moon, "suta_right_airbag_leak") == [-1]
+    assert reported(moon, "suta_mattress_temperature")[:2] == [24.3, 25.8]
+    assert reported(moon, "suta_temperature_side")[:2] == ["left", "right"]
+    assert reported(temp, "suta_left_current_temperature")[:2] == [23, -6]
+    assert reported(temp, "suta_low_water")[:2] == [True, False]
+    assert reported(temp, "suta_left_circulation")[0] == "low"
+    assert reported(temp, "suta_right_circulation")[0] == "high"
+    timer = _writes(temp, "select:suta_right_heating_timer=10 h", _FFE0_TX)
+    assert [op.payload.hex() for op in timer] == ["5359a1040002020a5f5443"]
+    assert "10 h" in reported(temp, "suta_side_2_heating_timer")
 
 
 @pytest.mark.parametrize(

@@ -8081,6 +8081,45 @@
       }
     },
     "sensor": {
+      "suta_second_back_angle": {
+        "name": "Second back angle"
+      },
+      "suta_second_foot_angle": {
+        "name": "Second foot angle"
+      },
+      "suta_mattress_temperature": {
+        "name": "Mattress temperature"
+      },
+      "suta_left_pressure": {
+        "name": "Left pressure chart"
+      },
+      "suta_left_airbag_leak": {
+        "name": "Left airbag leak number"
+      },
+      "suta_left_current_temperature": {
+        "name": "Left current temperature"
+      },
+      "suta_left_reported_setpoint": {
+        "name": "Left reported heating setpoint"
+      },
+      "suta_left_circulation": {
+        "name": "Left water circulation"
+      },
+      "suta_right_pressure": {
+        "name": "Right pressure chart"
+      },
+      "suta_right_airbag_leak": {
+        "name": "Right airbag leak number"
+      },
+      "suta_right_current_temperature": {
+        "name": "Right current temperature"
+      },
+      "suta_right_reported_setpoint": {
+        "name": "Right reported heating setpoint"
+      },
+      "suta_right_circulation": {
+        "name": "Right water circulation"
+      },
       "purple_massage_seconds": {
         "name": "Massage time remaining"
       },
@@ -13178,6 +13217,9 @@
       }
     },
     "binary_sensor": {
+      "suta_low_water": {
+        "name": "Low water level"
+      },
       "dreamotion_alarm_enabled": {
         "name": "Alarm enabled"
       },
@@ -15612,6 +15654,12 @@
       }
     },
     "select": {
+      "suta_left_heating_timer": {
+        "name": "Left heating timer"
+      },
+      "suta_right_heating_timer": {
+        "name": "Right heating timer"
+      },
       "suta_fan_direction": {
         "name": "Fan direction",
         "state": {

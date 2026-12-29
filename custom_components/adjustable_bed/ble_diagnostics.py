@@ -47,6 +47,7 @@ from .codec import smartlife as smartlife_codec
 from .codec import sofasis as sofasis_codec
 from .codec import stagehands as stagehands_codec
 from .codec import stareep_mi as stareep_codec
+from .codec import suta as suta_codec
 from .codec import tec_moon as tec_moon_codec
 from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
@@ -1029,6 +1030,7 @@ class BLEDiagnosticRunner:
                 or self._private_property_channel(uuid)
                 or self._private_relax_remote_value(uuid, bytes(value))
                 or uuid == smartlife.CHANNEL
+                or suta_codec.private_notification(bytes(value))
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_stareep_value(bytes(value), stareep_codec.PrivateReports())
@@ -1548,6 +1550,7 @@ class BLEDiagnosticRunner:
             or self._private_property_channel(uuid)
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
+            or suta_codec.private_notification(payload)
             or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))

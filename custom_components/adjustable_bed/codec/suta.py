@@ -1,4 +1,4 @@
-"""SUTA P1 text and P2 additive-sum frames, from SUTA 3.20.0."""
+"""SUTA P1 text and P2 additive-sum frames."""
 
 from __future__ import annotations
 
@@ -33,3 +33,8 @@ def from_prefix(prefix: bytes) -> bytes:
     if len(prefix) < 6 or prefix[:2] != b"\x53\x59" or prefix[4:6] != bytes((0, len(prefix) - 6)):
         raise ValueError("Invalid SUTA constructor prefix")
     return binary(prefix[2], prefix[3], prefix[6:])
+
+
+def private_notification(packet: bytes) -> bool:
+    """MOON pressure charts describe a user's distribution on the mattress."""
+    return len(packet) >= 7 and packet.startswith(b"SY") and packet[3] in (0x08, 0x88)

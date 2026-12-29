@@ -51,6 +51,11 @@ def current_commands() -> str:
                 parameters = f"{command.suffixes[0]} to {command.suffixes[-1]}"
             rows.append((key, action, command.text, parameters or "—",
                          f"{command.count} / {command.delay_ms} / {command.interval_ms}"))
+    rows.extend(
+        (f"{app.YOGA_BED_NAME_PREFIX} prefix", action, command.text, "—",
+         f"{command.count} / {command.delay_ms} / {command.interval_ms}")
+        for action, command in app.YOGA_BED_PRESETS.items()
+    )
     return _block(routes, _table(
         ("Panel", "Action", "Command before CRLF", "Suffix", "Count / initial / interval ms"), rows,
     ))

@@ -1994,6 +1994,11 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         if self._coordinator.is_connected and (controller := self._coordinator.controller) is not None:
             with self._side_scope():
                 controller.validate_button_press(self._spec.key)
+        if self._spec.stop_operation:
+            await self._coordinator.async_stop_motor(
+                press_fn, self._spec.scheduler_resource or "*", stream_member=False,
+            )
+            return
         if self._spec.inspection:
             if (wait := self._current_spec().inspection_wait) is not None:
                 await self._timed_inspection(press_fn, wait)
@@ -2444,6 +2449,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 await async_save_preset([(self._coordinator, SIDE_BOTH)], description.memory_slot, confirmed=False)
                 return
         press_fn = _check_solace_button(description, description.press_fn)
+        if self._spec is not None and self._spec.stop_operation:
+            await self._coordinator.async_stop_motor(
+                press_fn, self._spec.scheduler_resource or "*", side=SIDE_BOTH, stream_member=False,
+            )
+            return
         if self._spec is not None and self._spec.inspection:
             await self._coordinator.async_execute_controller_inspection(
                 press_fn, side=SIDE_BOTH, resource=self._spec.scheduler_resource
