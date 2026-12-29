@@ -49,6 +49,7 @@ from .const import (
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_STAREEP,
     CONF_BED_TYPE,
+    CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
     CONF_QMS_TRIMIX_RECEIVER,
     CONF_STAREEP_RECEIVER,
@@ -56,6 +57,7 @@ from .const import (
     PAIR_SIDES,
 )
 from .pairing import effective_child_data, get_child, is_paired
+from .profiles import richmat_blbm
 from .runtime_data import loaded_runtime
 
 if TYPE_CHECKING:
@@ -102,6 +104,15 @@ def reconfigure_family(entry_data: Mapping[str, Any]) -> AppFamily | None:
         ),
         None,
     )
+
+
+def migration_options(data: Mapping[str, Any], options: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the options the migration may carry over from this route."""
+    result = dict(options)
+    if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
+        # The controller reads this layout from entry data.
+        result.pop(CONF_PRODUCT_TYPE, None)
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,13 +167,18 @@ class MigrationSnapshot:
         data, options = self.entry if self.entry is not None else (self.data, self.options)
         return dict(data) == dict(entry.data) and dict(options) == dict(entry.options)
 
+    @property
+    def saved_setup(self) -> dict[str, Any]:
+        """Return the receiver setup the migration starts from."""
+        return {**self.data, **migration_options(self.data, self.options)}
+
     def is_unchanged_by(self, staged: Mapping[str, Any]) -> bool:
         """Return True when a staged answer resolves to the saved setup.
 
         A standalone bed runs the route its data stores, so a route saved only
         in options still needs the change written to data.
         """
-        saved = {**self.data, **self.options}
+        saved = self.saved_setup
         return {
             key: value for key, value in staged.items() if key in saved or key != CONF_NAME
         } == saved and self.runs_route_of(staged)
@@ -175,7 +191,7 @@ class MigrationSnapshot:
 
     def staged(self, title: str) -> dict[str, Any]:
         """Return a mutable working copy that the wizard may change."""
-        staged = copy.deepcopy({**self.data, **self.options})
+        staged = copy.deepcopy(self.saved_setup)
         staged.setdefault(CONF_NAME, title)
         return staged
 
@@ -396,7 +412,7 @@ async def _async_current_labels(
             return await _async_entity_labels(hass, runtime)
         except Exception:
             _LOGGER.debug("Could not list the running controls of %s", entry.title, exc_info=True)
-    labels = await _async_preview_labels(hass, entry, {**entry.data, **entry.options})
+    labels = await _async_preview_labels(hass, entry, {**entry.data, **migration_options(entry.data, entry.options)})
     if labels is not None:
         return labels
     registry = er.async_get(hass)

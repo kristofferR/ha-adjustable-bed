@@ -2101,6 +2101,11 @@ def _classic_title(data: Mapping[str, Any]) -> str:
     return APP_NAMES.get(str(data.get(CONF_PROTOCOL_VARIANT, "")), "Classic Richmat app")
 
 
+def _blbm_title(data: Mapping[str, Any]) -> str:
+    layout = richmat_blbm.LAYOUTS.get(str(data.get(CONF_PRODUCT_TYPE, "")))
+    return f"{richmat_blbm.NAME} · {layout.label}" if layout is not None else richmat_blbm.NAME
+
+
 def _svenson_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -6205,7 +6210,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PRODUCT_TYPE) in richmat_blbm.LAYOUTS
             else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
         ),
-        title=_classic_title,
+        title=_blbm_title,
     ),
     # The early apps read the layout from the Bluetooth name, or ask for it.
     **{

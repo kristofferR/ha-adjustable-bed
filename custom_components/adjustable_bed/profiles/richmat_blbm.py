@@ -1,4 +1,4 @@
-"""The two selectable layouts in 智能床遥控器 1.0.6."""
+"""The selectable and restored layouts in 智能床遥控器 1.0.6."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -12,6 +12,7 @@ from .richmat import RichmatProfile
 
 APP: Final = "blbm"
 NAME: Final = "智能床遥控器 (Richmat)"
+RESTORED_LAYOUT: Final = "bed_2"
 RECEIVER_ERROR: Final = "richmat_blbm_gatt"
 TICK_MS: Final = 100
 STARTUP_MS: Final = 200
@@ -48,6 +49,8 @@ LAYOUTS: Final[Mapping[str, Layout]] = MappingProxyType({
         ("anti_snore", "Anti-snore long press", 0x69),
     )),
     "bed_1": Layout("Bed 1 (1号床)", replace(_PROFILE, memory=(*_PROFILE.memory, (0x30, 0x2D)))),
+    # The app only loads this layout when restoring its exact saved scene ID.
+    RESTORED_LAYOUT: Layout("Bed 2 (2号床, restored app layout)", _PROFILE),
 })
 
 # The local-name prefix admits a receiver to the picker without selecting a layout.

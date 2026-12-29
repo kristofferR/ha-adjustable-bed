@@ -44,6 +44,7 @@ from custom_components.adjustable_bed.detection import (
 )
 from custom_components.adjustable_bed.discovery_hints import manifest_matchers
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.pairing import side_setup
 from custom_components.adjustable_bed.profile_recommendations import _watches
 from custom_components.adjustable_bed.profiles import richmat_blbm as profile
 from custom_components.adjustable_bed.runtime_data import loaded_runtime
@@ -60,14 +61,18 @@ from scripts.wire_beds.richmat_blbm import (
 from scripts.wire_snapshot import FakeServices
 from tests.form_helpers import (
     finish_new_bed,
+    form_answers,
     form_fields,
+    options_of,
     past_fitting_apps,
     select_options,
     start_new_bed,
+    suggested,
 )
 from tests.hold_lease_wire import virtual_clock
 from tests.test_bluetooth_matchers import _gate
 from tests.test_config_flow import _fresh_gate, _typed_address
+from tests.test_reconfigure_changes import LEFT, RIGHT, combined_bed
 from tests.test_sleepys_family_flow import entry_for, finish_check, reconfigure
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
@@ -82,7 +87,8 @@ BLBM_CHOICE = f"{CLASSIC}:blbm"
 def advertisement(
     name, *, local_name=True, device_name="Peripheral", services=(DEVICE_INFORMATION,),
 ):
-    raw = bytes((len(name) + 1, 9)) + name.encode() if local_name else b""
+    encoded_name = name.encode()
+    raw = bytes((len(encoded_name) + 1, 9)) + encoded_name if local_name else b""
     return SimpleNamespace(
         address=ADDRESS, name=name, raw=raw,
         device=SimpleNamespace(name=device_name, address=ADDRESS),
@@ -109,6 +115,7 @@ def test_discovery_is_an_app_candidate_with_no_layout_inference(name):
         advertisement("PS100"),
         advertisement("BM2000"),
         advertisement("QQRM"),
+        advertisement("ZZZ0 Demo", device_name="6BRM"),
         advertisement("QRRM", local_name=False),
         advertisement("QRRM", device_name=None),
         advertisement("QRRM", services=()),
@@ -261,13 +268,13 @@ async def test_blbm_overlap_keeps_ruf_posh_lavish_and_richmat(hass, enable_custo
     assert "智能床遥控器" in choices[CLASSIC]
 
 
-@pytest.mark.parametrize("name", ["zR51", "WARM42"])
+@pytest.mark.parametrize("name", ["zR51", "WARM42", "QRRM2号床"])
 async def test_discovery_offers_the_app_without_choosing_it_or_its_layout(hass, name):
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {"source": "bluetooth"}
     flow._discovery_info = advertisement(name)
     result = await flow.async_step_bluetooth_confirm()
-    if name == "WARM42":
+    if name in {"WARM42", "QRRM2号床"}:
         assert result["step_id"] == "richmat_family"
         assert "blbm" in form_fields(result["data_schema"])["choice"].config["options"]
         form = await flow.async_step_richmat_family({"choice": "blbm"})
@@ -278,8 +285,9 @@ async def test_discovery_offers_the_app_without_choosing_it_or_its_layout(hass, 
         form = await flow.async_step_bluetooth_confirm({const.CONF_BED_TYPE: APP})
     assert form["step_id"] == "profile_questions"
     assert const.CONF_PRODUCT_TYPE not in flow._manual_data
+    assert suggested(form, const.CONF_PRODUCT_TYPE) is None
     assert form_fields(form["data_schema"])[const.CONF_PRODUCT_TYPE].container.keys() == {
-        "bed_0", "bed_1",
+        "bed_0", "bed_1", "bed_2",
     }
 
 
@@ -644,9 +652,12 @@ async def _pick(hass, layout, mode):
     assert form_fields(result["data_schema"])[const.CONF_PRODUCT_TYPE].container == {
         "bed_0": "Bed 0 (0号床)",
         "bed_1": "Bed 1 (1号床)",
+        "bed_2": "Bed 2 (2号床, restored app layout)",
     }
-    wrong = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "bed_2"})
-    assert wrong["errors"] == {const.CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+    assert suggested(result, const.CONF_PRODUCT_TYPE) is None
+    for invalid_layout in ({}, {const.CONF_PRODUCT_TYPE: "2号床"}, {const.CONF_PRODUCT_TYPE: "Soothing"}):
+        wrong = await flow.async_step_profile_questions(invalid_layout)
+        assert wrong["errors"] == {const.CONF_PRODUCT_TYPE: "richmat_classic_layout"}
     with patch.object(flow, "_verification_possible", return_value=False):
         result = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: layout})
         assert result["step_id"] == "finish_settings"
@@ -657,6 +668,232 @@ async def _pick(hass, layout, mode):
     assert data[const.CONF_PROTOCOL_VARIANT] == "blbm"
     assert data[const.CONF_CONNECTION_MODE] == mode
     return flow, data
+
+
+@pytest.mark.parametrize("old_layout", ["bed_0", "bed_1"])
+async def test_reconfigure_applies_the_restored_layout_after_live_check(
+    hass, enable_custom_integrations, mock_async_ble_device_from_address,
+    mock_bleak_client, old_layout,
+):
+    entry = entry_for(hass, {
+        CONF_ADDRESS: ADDRESS,
+        const.CONF_BED_TYPE: CLASSIC,
+        const.CONF_PROTOCOL_VARIANT: profile.APP,
+        const.CONF_PRODUCT_TYPE: old_layout,
+    })
+    shadow = "bed_0" if old_layout == "bed_1" else "bed_1"
+    connection_options = {const.CONF_IDLE_DISCONNECT_SECONDS: 75}
+    hass.config_entries.async_update_entry(
+        entry, options={**connection_options, const.CONF_PRODUCT_TYPE: shadow},
+    )
+    original = dict(entry.data)
+    manager = hass.config_entries.flow
+    mock_bleak_client.address = ADDRESS
+    mock_bleak_client.services = FakeServices(_layout("bed_2"))
+    evidence, device = _fresh_gate("local", -55)
+    device.name, device.address = "QRRM2号床", ADDRESS
+    mock_async_ble_device_from_address.return_value = device
+    with ExitStack() as stack:
+        establish = bluetooth_patches(stack, mock_bleak_client)
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+            new=AsyncMock(return_value=(evidence, device)),
+        ))
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.client_source", return_value=evidence.source,
+        ))
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.async_path_for_source", return_value=evidence.path,
+        ))
+        result = await past_fitting_apps(hass, await reconfigure(hass, entry))
+        selection = (
+            {const.CONF_BED_TYPE: BLBM_CHOICE}
+            if result["step_id"] == "reconfigure_bed_type" else {"choice": profile.APP}
+        )
+        result = await manager.async_configure(result["flow_id"], selection)
+        assert result["step_id"] == "profile_questions"
+        assert suggested(result, const.CONF_PRODUCT_TYPE) == old_layout
+        result = await manager.async_configure(result["flow_id"], {const.CONF_PRODUCT_TYPE: "bed_2"})
+        result = await finish_check(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        labels = result["description_placeholders"]
+        assert labels["current"].endswith(profile.LAYOUTS[old_layout].label)
+        assert labels["selection"].endswith("Bed 2 (2号床, restored app layout)")
+        assert entry.data == original
+        establish.assert_awaited_once()
+        mock_bleak_client.write_gatt_char.assert_not_awaited()
+        result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        assert result["description_placeholders"]["selection"] == labels["selection"]
+        assert entry.data[const.CONF_PRODUCT_TYPE] == "bed_2"
+        assert entry.options == connection_options
+
+        result = await reconfigure(hass, entry)
+        assert result["step_id"] == "reconfigure"
+        assert result["description_placeholders"]["previous"] == labels["current"]
+        mock_bleak_client.is_connected = True
+        result = await manager.async_configure(result["flow_id"], {"next_step_id": "reconfigure_switch_back"})
+        result = await finish_check(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        assert result["description_placeholders"]["selection"] == labels["current"]
+        result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        assert entry.data[const.CONF_PRODUCT_TYPE] == old_layout
+        assert entry.options == connection_options
+        assert establish.await_count == 2
+    assert entry.data[const.CONF_PROFILE_ID] == original[const.CONF_PROFILE_ID]
+
+
+@pytest.mark.parametrize("step", ["settings", "right_settings"])
+@pytest.mark.parametrize("saved_layout", ["bed_1", "bed_2"])
+async def test_configure_changes_involving_restored_layout_require_reconfigure(
+    hass, enable_custom_integrations, step, saved_layout,
+):
+    receiver = {const.CONF_PROTOCOL_VARIANT: profile.APP, const.CONF_PRODUCT_TYPE: saved_layout}
+    paired = step == "right_settings"
+    entry = (
+        combined_bed(hass, CLASSIC, left={**receiver, const.CONF_PRODUCT_TYPE: "bed_0"}, right=receiver)
+        if paired else entry_for(hass, {**receiver, const.CONF_BED_TYPE: CLASSIC})
+    )
+    original = dict(entry.data)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": step})
+    assert result["step_id"] == step
+    answers = form_answers(result)
+    unauthorized = "bed_2" if saved_layout == "bed_1" else "bed_0"
+    with pytest.raises(InvalidData) as err:
+        await manager.async_configure(result["flow_id"], {**answers, const.CONF_PRODUCT_TYPE: unauthorized})
+    assert err.value.path == [const.CONF_PRODUCT_TYPE]
+    assert entry.data == original
+
+    if saved_layout == "bed_1":
+        assert set(options_of(form_fields(result["data_schema"])[const.CONF_PRODUCT_TYPE])) == {
+            "bed_0", "bed_1",
+        }
+        answers[const.CONF_PRODUCT_TYPE] = "bed_0"
+    else:
+        assert const.CONF_PRODUCT_TYPE not in form_fields(result["data_schema"])
+    answers[const.CONF_CONNECTION_MODE] = "always"
+    result = await manager.async_configure(result["flow_id"], answers)
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    updated = side_setup(entry.data, const.SIDE_RIGHT, entry.options) if paired else entry.data
+    assert updated[const.CONF_PRODUCT_TYPE] == ("bed_0" if saved_layout == "bed_1" else "bed_2")
+    assert updated[const.CONF_CONNECTION_MODE] == "always"
+    if paired:
+        assert side_setup(entry.data, const.SIDE_LEFT, entry.options) == side_setup(original, const.SIDE_LEFT)
+
+
+@pytest.mark.parametrize(("left_layout", "right_layout", "left_error"), [
+    ("bed_2", "bed_1", None), ("bed_0", "bed_2", None), ("bed_0", "bed_1", None),
+    ("bed_2", "bed_1", "wrong_peer"), ("bed_2", "bed_1", "no_writer"),
+])
+async def test_pair_reconfigure_reviews_each_blbm_layout_independently(
+    hass, enable_custom_integrations, mock_async_ble_device_from_address, left_layout, right_layout, left_error,
+):
+    route = {
+        const.CONF_PROTOCOL_VARIANT: profile.APP,
+        const.CONF_HAS_MASSAGE: False,
+        const.CONF_DISABLE_ANGLE_SENSING: True,
+        const.CONF_MOTOR_PULSE_DELAY_MS: 100,
+        const.CONF_MOTOR_PULSE_COUNT: 3,
+        const.CONF_CONNECTION_MODE: "idle",
+    }
+    entry = combined_bed(
+        hass, CLASSIC,
+        left={**route, const.CONF_PRODUCT_TYPE: "bed_0"},
+        right={**route, const.CONF_PRODUCT_TYPE: "bed_1"},
+    )
+    original = dict(entry.data)
+    manager = hass.config_entries.flow
+    evidence, _ = _fresh_gate("local", -55)
+    clients = {
+        address: MagicMock(
+            spec=BleakClient,
+            address=address, is_connected=True, services=FakeServices(_layout("bed_2")),
+        )
+        for address in (LEFT, RIGHT)
+    }
+    if left_error == "wrong_peer":
+        clients[LEFT].address = RIGHT
+    if left_error == "no_writer":
+        layout = _layout("bed_2")
+        first = next(iter(layout["services"]))
+        layout["services"][first] = [layout["services"][first][-1]]
+        clients[LEFT].services = FakeServices(layout)
+    for client in clients.values():
+        client.disconnect.side_effect = lambda client=client: setattr(client, "is_connected", False)
+    mock_async_ble_device_from_address.side_effect = lambda _hass, address, **_kwargs: BLEDevice(address, "Bed", {})
+
+    async def wait_for_advertisement(_hass, address, **_kwargs):
+        return evidence, BLEDevice(address, "Bed", {})
+
+    with ExitStack() as stack:
+        establish = bluetooth_patches(stack, clients[LEFT])
+        establish.side_effect = lambda _cls, device, *_args, **_kwargs: clients[device.address]
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+            side_effect=wait_for_advertisement,
+        ))
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.client_source", return_value=evidence.source,
+        ))
+        stack.enter_context(patch(
+            "custom_components.adjustable_bed.config_flow.async_path_for_source", return_value=evidence.path,
+        ))
+        result = await past_fitting_apps(hass, await reconfigure(hass, entry))
+        if result["step_id"] != "profile_questions":
+            assert result["step_id"] in {"reconfigure_bed_type", "richmat_family"}, result
+            selection = (
+                {const.CONF_BED_TYPE: BLBM_CHOICE}
+                if result["step_id"] == "reconfigure_bed_type" else {"choice": profile.APP}
+            )
+            result = await manager.async_configure(result["flow_id"], selection)
+        headings = []
+        for side, address, default, chosen in (
+            ("Left", LEFT, "bed_0", left_layout), ("Right", RIGHT, "bed_1", right_layout),
+        ):
+            assert result["step_id"] == "profile_questions", result.get("description_placeholders")
+            headings.append((f"{side}, {address}", result["description_placeholders"]["profile"]))
+            assert suggested(result, const.CONF_PRODUCT_TYPE) == default
+            result = await manager.async_configure(result["flow_id"], {const.CONF_PRODUCT_TYPE: chosen})
+            assert entry.data == original
+            if side == "Left":
+                establish.assert_not_awaited()
+        assert all(receiver in heading for receiver, heading in headings)
+        if (left_layout, right_layout) == ("bed_0", "bed_1"):
+            assert result["reason"] == "migration_unchanged"
+            establish.assert_not_awaited()
+            return
+        result = await finish_check(hass, result)
+        if left_error is not None:
+            assert result["step_id"] == "migration_check_failed"
+            assert [call.args[1].address for call in establish.await_args_list] == [LEFT]
+            assert entry.data == original
+            assert clients[LEFT].write_gatt_char.await_count == 0
+            manager.async_abort(result["flow_id"])
+            return
+        result = await finish_check(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        assert entry.data == original
+        preview = result["description_placeholders"]
+        for side, saved, chosen in (("Left", "bed_0", left_layout), ("Right", "bed_1", right_layout)):
+            assert f"{side} ({profile.NAME} · {profile.LAYOUTS[saved].label})" in preview["current"]
+            assert f"{side} ({profile.NAME} · {profile.LAYOUTS[chosen].label})" in preview["selection"]
+        for removed in ("- Memory 3\n", "- Save to memory 3\n"):
+            assert (removed in preview["summary"]) == (right_layout == "bed_2")
+        assert [call.args[1].address for call in establish.await_args_list] == [LEFT, RIGHT]
+        for client in clients.values():
+            client.write_gatt_char.assert_not_awaited()
+        result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    for side, chosen in ((const.SIDE_LEFT, left_layout), (const.SIDE_RIGHT, right_layout)):
+        assert side_setup(entry.data, side, entry.options)[const.CONF_PRODUCT_TYPE] == chosen
+    result = await reconfigure(hass, entry)
+    assert result["step_id"] == "reconfigure"
+    assert result["description_placeholders"]["current"] == preview["selection"]
+    assert result["description_placeholders"]["previous"] == preview["current"]
+    manager.async_abort(result["flow_id"])
 
 
 @pytest.mark.parametrize("change", ["later_writer", "moved_table", "removed_writers", "proxy_later_writer"])
@@ -803,6 +1040,7 @@ async def test_blbm_hint_does_not_open_a_repair_for_saved_wilinke(
 
 @pytest.mark.parametrize(("layout", "mode", "stack_services"), [
     ("bed_0", "idle", True), ("bed_1", "always", True), ("bed_1", "release", False),
+    ("bed_2", "idle", True),
 ])
 async def test_saved_layout_reaches_motors_presets_alarm_and_confirmed_memory(
     hass, layout, mode, stack_services, enable_custom_integrations, mock_coordinator_connected,
@@ -861,6 +1099,15 @@ async def test_saved_layout_reaches_motors_presets_alarm_and_confirmed_memory(
         rows = er.async_entries_for_config_entry(registry, entry.entry_id)
         by_key = {row.unique_id.removeprefix(ADDRESS + "_"): row for row in rows}
         device_id = next(row.device_id for row in rows if row.device_id)
+        if layout == "bed_2":
+            assert {
+                key for key, row in by_key.items()
+                if row.domain in {"button", "cover", "light", "lock", "number", "select", "switch"}
+            } == {
+                "back", "legs", "connect", "disconnect", "stop",
+                "preset_flat", "preset_zero_g", "preset_anti_snore",
+                "preset_memory_1", "preset_memory_2", "program_memory_1", "program_memory_2",
+            }
 
         async def call(domain, service, key=None, **payload):
             if key:
@@ -890,7 +1137,7 @@ async def test_saved_layout_reaches_motors_presets_alarm_and_confirmed_memory(
                 assert frames() == [PRESETS[name], STOP]
                 assert samples[1][0] - samples[0][0] == pytest.approx(.1)
 
-            count = 2 if layout == "bed_0" else 3
+            count = 3 if layout == "bed_1" else 2
             keys = PRESETS | LAYOUT_KEYS[layout]
             assert ("preset_memory_3" in by_key) == (count == 3)
             assert ("program_memory_3" in by_key) == (count == 3)
@@ -898,6 +1145,7 @@ async def test_saved_layout_reaches_motors_presets_alarm_and_confirmed_memory(
                 samples.clear()
                 await call("button", "press", f"preset_memory_{slot}")
                 assert frames() == [keys[f"recall_{slot}"], STOP]
+                assert samples[1][0] - samples[0][0] == pytest.approx(.1)
                 samples.clear()
                 with pytest.raises(ServiceValidationError):
                     await call("button", "press", f"program_memory_{slot}")
