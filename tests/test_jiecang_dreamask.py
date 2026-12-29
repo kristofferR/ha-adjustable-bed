@@ -1412,7 +1412,7 @@ async def test_checked_yoga_stop_bounds_a_stalled_release_write(
 
     client.write_gatt_char.reset_mock()
     client.write_gatt_char.side_effect = stall
-    monkeypatch.setattr(jiecang_controller, "YOGA_RELEASE_TIMEOUT_S", 0.025)
+    monkeypatch.setattr(jiecang_controller, "RELEASE_TIMEOUT_S", 0.025)
     async with asyncio.timeout(1) as outer_timeout:
         with pytest.raises(TimeoutError):
             await controller.stop_on_checked_link(session, generation)
@@ -1838,6 +1838,50 @@ async def test_batch_checks_the_reconnected_receivers_memory_or_layout(
         }, blocking=True)
     assert not _frames(left)
     assert all(frame.startswith("f1f100") for frame in _frames(right))
+
+
+@pytest.mark.parametrize("profile", ["dreamask", "dreamhd", "dreamotion", "dreamask_v2", JIECANG_DREAMOTION_108])
+async def test_sequential_pair_yoga_alarm_preserves_released_route(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations, profile,
+):
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, dreamask_ble, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+        left_profile=profile, right_profile=profile,
+    )
+    needs_both = profile in ("dreamask_v2", JIECANG_DREAMOTION_108)
+    with raises_key("live_capabilities_sequential", ServiceValidationError) if needs_both else nullcontext():
+        await hass.services.async_call(DOMAIN, "set_alarm", {
+            "device_id": parent, "enabled": True, "time": "06:30:00", "wake_action": "yoga",
+        }, blocking=True)
+    for client in (left, right):
+        assert [frame for frame in _frames(client) if frame.startswith("f1f151")] == (
+            [] if needs_both else ["f1f15108010000061e060000847e"]
+        )
+
+
+async def test_sequential_yoga_alarm_requires_both_capability_reports_before_reconnecting(
+    hass, dreamask_ble, mock_coordinator_connected, mock_establish_connection,
+    mock_async_ble_device_from_address, enable_custom_integrations,
+):
+    def missing_right_report(*args, **kwargs):
+        if kwargs.get("address") is not None:
+            kwargs["software"] = None
+        return dreamask_ble(*args, **kwargs)
+
+    parent, _, left, right = await _setup_dreamask_pair(
+        hass, missing_right_report, mock_establish_connection, mock_async_ble_device_from_address,
+        right_layout="standard_2", mode=PAIR_CONNECTION_MODE_SEQUENTIAL,
+        left_profile="dreamotion", right_profile="dreamotion",
+    )
+    mock_establish_connection.reset_mock()
+    with raises_key("alarm_wake_action_not_supported", ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "set_alarm", {
+            "device_id": parent, "enabled": True, "time": "06:30:00", "wake_action": "yoga",
+        }, blocking=True)
+    mock_establish_connection.assert_not_awaited()
+    assert not _frames(left) and not _frames(right)
 
 
 async def test_sequential_pair_refuses_both_alarms_before_opening_links(

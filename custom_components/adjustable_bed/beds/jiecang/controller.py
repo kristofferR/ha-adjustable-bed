@@ -16,6 +16,7 @@ from contextvars import ContextVar
 from functools import partial
 from typing import TYPE_CHECKING
 
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from ...codec import jiecang as codec
@@ -26,7 +27,7 @@ from ...command_scheduler import (
     note_frame_written,
 )
 from ...const import JIECANG_CHAR_UUID
-from ...errors import BedNotConnectedError
+from ...errors import BedNotConnectedError, failed
 from ...profiles.jiecang import (
     DREAMOTION_108,
     LEGACY,
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-YOGA_RELEASE_TIMEOUT_S = 5.0  # Bound cleanup I/O without changing the app's frame cadence.
+RELEASE_TIMEOUT_S = 5.0  # Bound cleanup I/O without changing the app's frame cadence.
 _CHECKED_STOP_DEADLINE: ContextVar[float | None] = ContextVar("jiecang_checked_stop_deadline", default=None)
 
 type _NotificationHandler = Callable[[BleakGATTCharacteristic, bytearray], None]
@@ -158,7 +159,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
             or self.command_capability_session is not session
         ):
             raise BedNotConnectedError(receiver_address=self._coordinator.address)
-        scope = _CHECKED_STOP_DEADLINE.set(asyncio.get_running_loop().time() + YOGA_RELEASE_TIMEOUT_S)
+        scope = _CHECKED_STOP_DEADLINE.set(asyncio.get_running_loop().time() + RELEASE_TIMEOUT_S)
         try:
             await self.stop_all()
         finally:
@@ -308,14 +309,31 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
                 await write_frame(command, cancel)
         return not cancel.is_set()
 
-    async def _send_releases(self, releases: Schedule, interrupted: asyncio.Event) -> None:
+    async def _send_releases(
+        self, releases: Schedule, interrupted: asyncio.Event, *, elapsed_ms: float = 0,
+    ) -> None:
         """Send every delayed release, also when cancelled. ``interrupted`` ends the pauses."""
         loop = asyncio.get_running_loop()
-        started = loop.time()
+        started = loop.time() - elapsed_ms / 1000
 
         async def send(offset: float, command: bytes) -> None:
             await self._pause(offset - (loop.time() - started) * 1000, interrupted)
-            await self.write_command(command, cancel_event=asyncio.Event())
+            if self.profile is not DREAMOTION_108:
+                await self.write_command(command, cancel_event=asyncio.Event())
+                return
+            # Reserve time for the second release even when the first one stalls.
+            try:
+                async with asyncio.timeout(RELEASE_TIMEOUT_S / len(releases)) as limit:
+                    await self.write_command(command, cancel_event=asyncio.Event())
+                if limit.expired():  # A Bluetooth backend may consume cancellation.
+                    raise TimeoutError
+            except (ConnectionError, asyncio.CancelledError) as err:
+                if (task := asyncio.current_task()) is not None and task.cancelling():
+                    raise
+                # A failed Bluetooth operation need not mean a lost connection.
+                # Only the original live receiver can take the second release.
+                self._require_wire_session()
+                raise failed("bed_stop_unconfirmed") from err
 
         await settled(attempt_all(partial(send, *frame) for frame in releases))
 
@@ -402,10 +420,24 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], RunningPosition
         deadline = loop.time() + duration_ms / 1000
         count = (duration_ms + hold.repeat_ms - 1) // hold.repeat_ms
         try:
-            await controller._write_profile_command(command, count, hold.repeat_ms, cancel, deadline=deadline)
+            # No new direction frame after the movement deadline. A submitted
+            # frame can finish until the first release is due.
+            async with asyncio.timeout_at(deadline + hold.releases[0][0] / 1000) as limit:
+                await controller._write_profile_command(command, count, hold.repeat_ms, cancel, deadline=deadline)
+            if limit.expired():
+                raise TimeoutError
             await controller._pause((deadline - loop.time()) * 1000, cancel)
+        except asyncio.CancelledError as err:
+            task = asyncio.current_task()
+            if cancel.is_set() or (task is not None and task.cancelling()):
+                raise
+            # A cancelled Bluetooth operation alone is not a caller cancellation.
+            controller._require_wire_session()
+            raise BleakError("Direction write cancelled") from err
         finally:
-            await controller._send_releases(hold.releases, controller._hold_interrupted())
+            await controller._send_releases(
+                hold.releases, controller._hold_interrupted(), elapsed_ms=max(0, (loop.time() - deadline) * 1000),
+            )
 
     async def stop_all(self) -> None:
         tap = self._recall_stop_frame

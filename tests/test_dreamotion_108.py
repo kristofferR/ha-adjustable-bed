@@ -1,11 +1,12 @@
 """Dream Motion 1.0.8 settings, actions and feedback from the BLE link."""
 
 import asyncio
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
@@ -24,6 +25,7 @@ from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import _cover_entities_for
+from custom_components.adjustable_bed.errors import BedCommandTimedOutError
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.profiles.jiecang import (
     DREAMOTION,
@@ -53,6 +55,7 @@ from tests.dreamotion_108_vectors import CASES, MOVEMENT
 from tests.hold_lease_wire import virtual_clock
 from tests.test_jiecang_app_controller import packets
 from tests.test_jiecang_family_flow import entry_for, jiecang_client, setup_flow
+from tests.test_vibradorm_family_flow import bluetooth_patches
 
 PROFILE = const.JIECANG_DREAMOTION_108
 REAL_PAUSE = JiecangProfileController._pause
@@ -165,6 +168,32 @@ async def call(hass, service, **data):
     await hass.services.async_call(
         const.DOMAIN, service, {"device_id": "bed", **data}, blocking=True
     )
+
+
+@pytest.mark.parametrize("matching", [False, True])
+async def test_setup_requires_selected_receiver_roles(hass, matching):
+    flow = setup_flow(hass, const.BED_TYPE_JIECANG_APP)
+    flow._discovery_info = None
+    client = jiecang_client("g1") if matching else jiecang_client()
+    with ExitStack() as stack:
+        bluetooth_patches(stack, client)
+        form = await flow.async_step_jiecang_family({"choice": PROFILE})
+        schema = form["data_schema"]
+        assert schema is not None
+        answers = schema({const.CONF_JIECANG_APP_LAYOUT: "standard_2"})
+        result = await flow.async_step_profile_questions(answers)
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        await flow.async_step_setup_progress()
+        form = await flow.async_step_verify_connection()
+        result = await flow.async_step_verify_connection({"action": "finish"})
+    if matching:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["data"][const.CONF_JIECANG_APP_PROFILE] == PROFILE
+    else:
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "verify_connection"
+        assert form["data_schema"].schema["action"].config["options"] == ["retry", "change_app"]
 
 
 @pytest.mark.parametrize("layout", MOVEMENT)
@@ -642,8 +671,8 @@ async def test_late_writes_and_notifications_belong_to_the_original_link(
         await co.async_shutdown()
 
 
-@pytest.mark.parametrize("duration", [350, 3000])
-async def test_finite_move_refreshes_until_its_deadline(hass, monkeypatch, duration):
+@pytest.mark.parametrize(("duration", "ack_ms"), [(350, 0), (3000, 0), (110, 30), (300, 100)])
+async def test_finite_move_refreshes_until_its_deadline(hass, monkeypatch, duration, ack_ms):
     co, _, client, _ = await attach(hass, "standard_2", ("g2",))
     await async_register_services(hass)
     monkeypatch.setattr(JiecangProfileController, "_pause", staticmethod(REAL_PAUSE))
@@ -653,6 +682,8 @@ async def test_finite_move_refreshes_until_its_deadline(hass, monkeypatch, durat
 
             async def write(_uuid, frame, **_kwargs):
                 writes.append((round(clock.time() * 1000), frame))
+                if frame != LONG and ack_ms:
+                    await asyncio.sleep(ack_ms / 1000)
 
             client.write_gatt_char.side_effect = write
             await call(hass, SERVICE_TIMED_MOVE, motor="back", direction="up", duration_ms=duration)
@@ -660,6 +691,77 @@ async def test_finite_move_refreshes_until_its_deadline(hass, monkeypatch, durat
             (duration + 50, LONG),
             (duration + 150, LONG),
         ]
+    finally:
+        await co.async_shutdown()
+
+
+async def test_receiver_cancelled_last_direction_write_is_not_a_successful_move(hass, monkeypatch):
+    co, _, client, _ = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+    monkeypatch.setattr(JiecangProfileController, "_pause", staticmethod(REAL_PAUSE))
+    writes = []
+    try:
+        with target(co), virtual_clock() as clock:
+            async def write(_uuid, frame, **_kwargs):
+                writes.append((round(clock.time() * 1000), frame))
+                if len(writes) == 2:
+                    await asyncio.sleep(0.030)
+                    raise asyncio.CancelledError
+
+            client.write_gatt_char.side_effect = write
+            with pytest.raises(HomeAssistantError) as err:
+                await call(hass, SERVICE_TIMED_MOVE, motor="back", direction="up", duration_ms=110)
+        assert err.value.translation_key == "bluetooth_command_failed"
+        up = CASES[b"\x01\x01"]
+        assert writes == [(0, up), (100, up), (160, LONG), (260, LONG)]
+    finally:
+        await co.async_shutdown()
+
+
+@pytest.mark.parametrize("failure", [ConnectionError, asyncio.CancelledError])
+async def test_failed_release_on_live_receiver_still_attempts_the_second(hass, failure):
+    co, controller, client, _ = await attach(hass, "standard_2", ("g2",))
+
+    async def write(_uuid, frame, **_kwargs):
+        if frame == LONG and packets(client).count(LONG) == 1:
+            raise failure
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with pytest.raises(HomeAssistantError) as err:
+            await controller.stop_all()
+        assert err.value.translation_key == "bed_stop_unconfirmed"
+        assert packets(client) == [LONG, LONG]
+    finally:
+        await co.async_shutdown()
+
+
+@pytest.mark.parametrize(("stall", "absorb"), [(1, False), (2, False), (3, False), (1, True), (2, True)])
+async def test_timed_move_reports_stalled_writes_and_attempts_both_releases(hass, monkeypatch, stall, absorb):
+    co, _, client, _ = await attach(hass, "standard_2", ("g2",))
+    await async_register_services(hass)
+    monkeypatch.setattr(JiecangProfileController, "_pause", staticmethod(REAL_PAUSE))
+    writes = []
+    try:
+        with target(co), virtual_clock() as clock:
+            async def write(_uuid, frame, **_kwargs):
+                writes.append((round(clock.time() * 1000), frame))
+                if len(writes) == stall:
+                    try:
+                        await asyncio.sleep(17)
+                    except asyncio.CancelledError:
+                        if not absorb:
+                            raise
+                        await asyncio.sleep(0)
+
+            client.write_gatt_char.side_effect = write
+            with pytest.raises(BedCommandTimedOutError):
+                await call(hass, SERVICE_TIMED_MOVE, motor="back", direction="up", duration_ms=100)
+            assert clock.time() < 6
+        assert writes[:2] == [(0, CASES[b"\x01\x01"]), (150, LONG)]
+        assert [frame for _, frame in writes[2:]] == [LONG]
+        if stall != 2:
+            assert writes[2][0] == 250
     finally:
         await co.async_shutdown()
 

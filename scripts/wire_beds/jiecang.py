@@ -305,6 +305,7 @@ class DreamBed(Receiver):
         self.layout = layout
         self.divided = layout in (_BILATERAL, "split_after_bilateral")
         self.short = app in ("dreamhd", "duroflex_wave")
+        self.wrapped_name = link.name == G3.name
         self.can_rename = (
             app != "duroflex_wave"
             and link.name is not None
@@ -357,7 +358,7 @@ class DreamBed(Receiver):
         return result
 
     def rename(self, data: bytes) -> None:
-        if self.link.name == G3.name:
+        if self.wrapped_name:
             if len(data) < 4 or data[:3] != b"\x01\xfc\x07" or data[3] != len(data) - 4:
                 raise ValueError("Invalid wrapped name")
             data = data[4:]
@@ -365,7 +366,7 @@ class DreamBed(Receiver):
         if (
             not self.can_rename
             or not re.fullmatch(pattern, data)
-            or (self.app in ("neomotion", _CURRENT_DREAM) and self.link.name == G3.name and 10 <= len(data) <= 15)
+            or (self.app in ("neomotion", _CURRENT_DREAM) and self.wrapped_name and 10 <= len(data) <= 15)
         ):
             raise ValueError("Invalid name or name channel")
 
@@ -424,7 +425,10 @@ class DreamBed(Receiver):
                 self.pending = (LONG,)
             elif prefix != 8 or (self.layout == _BILATERAL and not standard_wake):
                 return False
-            self.levels[int(op == other)] = value
+            # A split receiver reports the two backs. Its foot wake (14)
+            # has no slot in that report.
+            if op in (0x12, other):
+                self.levels[int(op == other)] = value
         else:
             return False
         if not self.silent:
@@ -618,6 +622,8 @@ class Dreamotion108Bed(DreamBed):
 
     def __init__(self, route: Route, layout: str, link: Link, channels: tuple[Link, ...]) -> None:
         super().__init__(route, _CURRENT_DREAM, layout, link)
+        # G1 selects the encoding even if G3 supplies the final name channel.
+        self.wrapped_name = self.wrapped_name and G1 not in channels
         self.channels = channels
         self.flat_repeated = False
         self.last_preset_ms = 0

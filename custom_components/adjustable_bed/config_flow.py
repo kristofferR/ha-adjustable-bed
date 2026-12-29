@@ -9321,6 +9321,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         needs_live_check = (
             is_svenson or is_five_star or is_purple or dandy_home or okin_gateway or hastens or emons or iflex
             or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_checked_ore(entry_data)
+            or _is_dreamotion_108(entry_data)
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
@@ -13109,7 +13110,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.jd_jingzao_receiver_valid)
         )
         legacy_remote_unverified = bed_type in (BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES) and not report.connected
-        roles_unverified = bed_type in _ROLE_CHECK_TYPES and (
+        roles_unverified = (bed_type in _ROLE_CHECK_TYPES or _is_dreamotion_108(self._pending_entry)) and (
             result is None or not result.succeeded
         )
         emons_unverified = bed_type == BED_TYPE_EMONS and not report.emons_receiver_valid

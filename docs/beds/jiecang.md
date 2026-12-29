@@ -814,6 +814,13 @@ light controls; HA answers clock requests with the clock frame.
 - `adjustable_bed.set_alarm` writes the app's weekly alarm configuration.
   It accepts a time, weekdays, wake preset and massage levels. Storing that
   configuration is separate from executing the Android app's local wake routine.
+  On an older Dream Motion or Dream Motion HD pair using one connection at a
+  time, both sides must already have reported Yoga to use it as a wake preset.
+  Home Assistant checks both sides before saving, then checks each side again
+  when it reconnects. If the second side fails then, the first may already have
+  saved the alarm. Check both sides before retrying.
+  Dream Motion 1.0.8 requires two simultaneous connections for a two-sided
+  Yoga alarm. With one connection, set each side separately.
 - `adjustable_bed.jiecang_wake` executes the app's wake packet sequence. Use a
   Home Assistant time trigger when local scheduling is required. Yoga can be
   encoded in the alarm configuration but is not an implemented wake choice in any
@@ -1053,8 +1060,13 @@ the alarm.
 
 Automatic transport uses the last matching GATT control route. A compatible G2
 receiver can be added by address. G2 alone opens a notification channel and
-sends no startup query train. G1 and G3 provide the name channel. G3 names use
-1–9 or 16–20 ASCII letters or digits. G1 names use 1–20.
+sends no startup query train. Control and rename writes use write without
+response when available, including when the characteristic supports both modes.
+Otherwise they use write with response.
+
+G1 and G3 provide the name channel. G1 names use 1–20 ASCII letters or digits.
+With both services present, the name goes to the last matching name channel
+using the G1 format. G3 alone wraps names of 1–9 or 16–20 characters.
 
 #### Controls
 
@@ -1067,11 +1079,14 @@ on a pair of Dream Motion 1.0.8 receivers.
 #### Timing
 
 See the [hold and release timing](#hold-and-release-timing) and [one-shot timing](#one-shot-timing).
-Tap **Flat** on the dashboard card to recall the flat position. Hold **Flat** for
-continuous movement until you let go. The `timed_move` action refreshes a motor
-direction for the requested duration before releasing it. The
-[Dream app services](#services) section includes the split massage and preset
-timing for a wake sequence.
+Tap **Flat** on the dashboard card to recall the flat position. Holding **Flat**
+repeats the key every 100 ms. The app ends a Flat hold by ending the repeats
+and sends no separate release frame. How the bed responds when the repeats
+end has not been verified on hardware.
+
+The `timed_move` action refreshes a motor direction for the requested duration
+before releasing it. See the [Dream app wake sequence](#dream-app-family) for
+the split massage and preset timing.
 
 #### Notifications
 

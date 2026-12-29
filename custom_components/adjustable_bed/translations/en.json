@@ -10544,6 +10544,23 @@
       "junasleep_timer": {
         "name": "Massage timer"
       },
+      "dreamotion_alarm_time": {
+        "name": "Alarm time",
+        "state_attributes": {
+          "weekdays": {
+            "name": "Weekdays"
+          },
+          "wake_action": {
+            "name": "Wake position"
+          },
+          "head_massage_level": {
+            "name": "Back massage level"
+          },
+          "foot_massage_level": {
+            "name": "Foot massage level"
+          }
+        }
+      },
       "dreamotion_smart_back": {
         "name": "Back massage intensity"
       },
@@ -10552,12 +10569,6 @@
       },
       "dreamotion_smart_pattern": {
         "name": "Massage pattern"
-      },
-      "dreamotion_split_left_massage": {
-        "name": "Left back massage"
-      },
-      "dreamotion_split_right_massage": {
-        "name": "Right back massage"
       },
       "dreamotion_smart_timer": {
         "name": "Massage timer"
@@ -12584,9 +12595,6 @@
       "flexispot_massage": {
         "name": "Massage"
       },
-      "dreamotion_alarm_enabled": {
-        "name": "Alarm enabled"
-      },
       "dreamotion_smart_sensor": {
         "name": "Human detection"
       },
@@ -13075,6 +13083,9 @@
       }
     },
     "binary_sensor": {
+      "dreamotion_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "dandy_home_alarm_scheduled": {
         "name": "Bed alarm scheduled",
         "state_attributes": {
@@ -14040,22 +14051,11 @@
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
-      "dreamotion_alarm_time": {
-        "name": "Alarm time",
-        "state_attributes": {
-          "weekdays": {
-            "name": "Weekdays"
-          },
-          "wake_action": {
-            "name": "Wake position"
-          },
-          "head_massage_level": {
-            "name": "Back massage level"
-          },
-          "foot_massage_level": {
-            "name": "Foot massage level"
-          }
-        }
+      "dreamotion_split_left_massage": {
+        "name": "Left back massage"
+      },
+      "dreamotion_split_right_massage": {
+        "name": "Right back massage"
       },
       "dreamotion_smart_acoustic_volume": {
         "name": "Acoustic massage volume"

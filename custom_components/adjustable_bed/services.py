@@ -2856,7 +2856,7 @@ def _paired_yoga_guards(
     return check, original_stops
 
 
-def _can_press_sequential_yoga(pair: PairedBedCoordinator) -> bool:
+def _can_check_sequential_yoga(pair: PairedBedCoordinator) -> bool:
     from .beds.jiecang.app import JiecangAppController
     from .profiles.jiecang import DREAMASK, DREAMASK_V2, DREAMHD, DREAMOTION
 
@@ -2885,7 +2885,7 @@ async def async_execute_live_checked_button(
     targets: list[tuple[BedTarget, str]] = [(pair, SIDE_BOTH)]
     resources = ALL_COMMAND_RESOURCES if resource is None else (resource,)
     admission = _capture_command_admission(pair, SIDE_BOTH, resources)
-    if action == "yoga" and _pair_mode(pair) == PAIR_CONNECTION_MODE_SEQUENTIAL and _can_press_sequential_yoga(pair):
+    if action == "yoga" and _pair_mode(pair) == PAIR_CONNECTION_MODE_SEQUENTIAL and _can_check_sequential_yoga(pair):
         # These released apps check each receiver on the link the sequential
         # cycle just opened. Only routes that need both live reports preflight both.
         async def press_on_current_link(controller: BedController) -> None:
@@ -3793,9 +3793,20 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     def validate_alarm(target: BedChild, controller: BedController) -> AlarmRequest:
         return _check_alarm(target.name, controller, alarm, given)
 
+    # Released sequential pairs require Yoga in both saved capability snapshots,
+    # on both preparation links and again at each write. Never relax the first
+    # check for a missing report: it would admit new partial writes.
+    sequential_yoga = [
+        child for (parent, side), group in zip(selection.targets, selection.children, strict=True)
+        if alarm.wake_action == "yoga" and side == SIDE_BOTH and isinstance(parent, PairedBedCoordinator)
+        and _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL and _can_check_sequential_yoga(parent)
+        for child in group
+    ]
+
     def alarm_needs_live(controller: BedController) -> bool:
         return controller.command_capabilities_require_live("alarm") is True or (
             alarm.wake_action == "yoga" and controller.command_capabilities_require_live("yoga") is True
+            and not any(child.capability_controller is controller for child in sequential_yoga)
         )
 
     links = _LiveCommandChecks(targets, alarm_needs_live, validate_alarm)

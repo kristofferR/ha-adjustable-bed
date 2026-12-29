@@ -364,6 +364,8 @@ def test_dreamotion_108_split_wake_is_separate_from_g2_startup(snapshot, instant
         )
         for delay in delays
     ]
+    # The two reported split zones are both backs, even after the foot wakes.
+    split.feedback("wake:memory_2", "f1f114020804227e", "000006000200020040")
     shared = Exchange(snapshot, "jiecang_app:dreamotion_108:standard_2:g2", instant, _G2)
     assert shared.subscriptions == [("connect", 0, _SHARED)]
     assert not shared.writes["connect"] and not shared.writes["rename_device"]
@@ -381,6 +383,18 @@ def test_dreamotion_108_prefers_no_response_on_dual_property_characteristics(sna
     )
     assert exchange.writes["back_up"] == [(0, _UP), (57, _LONG), (157, _LONG)]
     assert exchange.writes["rename_device"] == [(0, "426564"), (507, "426564")]
+
+
+def test_dreamotion_108_g1_name_format_on_the_last_name_channel(snapshot, instant) -> None:
+    sid = "jiecang_app:dreamotion_108:standard_2:g1_then_g3"
+    mixed = Exchange(snapshot, sid, instant, _G3)
+    assert mixed.writes["rename_device"] == [(0, "426564"), (507, "426564")]
+    scenario, layout = wire_inputs.case(sid)
+    recipe = build(Route("jiecang_app", None, sid, layout, scenario.entry_data))
+    assert recipe and isinstance(recipe.bed, DreamBed)
+    recipe.bed.rename(b"1234567890")
+    with pytest.raises(ValueError):
+        recipe.bed.rename(b"\x01\xfc\x07\x03Bed")
 
 
 async def test_dreamotion_108_leased_flat_ends_without_a_release_frame() -> None:

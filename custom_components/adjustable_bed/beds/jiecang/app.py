@@ -78,7 +78,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
 )
 from ..family_actions import YogaPresetActions
-from .controller import YOGA_RELEASE_TIMEOUT_S, JiecangProfileController
+from .controller import RELEASE_TIMEOUT_S, JiecangProfileController
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -512,13 +512,15 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
     async def move_bed_height_stop(self) -> None:
         await self.stop_all()
 
-    async def _send_releases(self, releases: Schedule, interrupted: asyncio.Event) -> None:
+    async def _send_releases(
+        self, releases: Schedule, interrupted: asyncio.Event, *, elapsed_ms: float = 0,
+    ) -> None:
         if not self._updated_dreamotion or releases is not self.profile.hold.releases:
-            await super()._send_releases(releases, interrupted)
+            await super()._send_releases(releases, interrupted, elapsed_ms=elapsed_ms)
             return
-        await settled(self._release_direction(releases[0][0], interrupted))
+        await settled(self._release_direction(releases[0][0] - elapsed_ms, interrupted))
 
-    async def _release_direction(self, first_delay: int, interrupted: asyncio.Event) -> None:
+    async def _release_direction(self, first_delay: float, interrupted: asyncio.Event) -> None:
         client = self.client
         generation = self._coordinator.connection_generation
         # A STOP can shorten the first delay, but the two releases stay 100 ms apart.
@@ -579,7 +581,7 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
                     context is not None and context.group_id is not None
                     and command == preset_command(self._layout, "yoga")
                 )
-                async with asyncio.timeout(YOGA_RELEASE_TIMEOUT_S if paired_yoga else None):
+                async with asyncio.timeout(RELEASE_TIMEOUT_S if self._updated_dreamotion or paired_yoga else None):
                     await self.write_command(tap.release, cancel_event=asyncio.Event())
 
     async def _click(self, command: bytes, release_after_ms: int | None = None) -> None:
