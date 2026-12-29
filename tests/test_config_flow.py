@@ -1601,7 +1601,10 @@ async def _open_options_form(hass: HomeAssistant, entry_id: str) -> Any:
     )
 
 
-async def _discover(hass: HomeAssistant, name: str, service_uuids: list[str] | None = None):
+async def _discover(
+    hass: HomeAssistant, name: str, service_uuids: list[str] | None = None, *,
+    local_name: str | None = None,
+):
     """Start a discovery flow for an advertisement."""
     info = MagicMock()
     info.name = name
@@ -1616,6 +1619,9 @@ async def _discover(hass: HomeAssistant, name: str, service_uuids: list[str] | N
     info.connectable = True
     info.time = 0
     info.tx_power = None
+    if local_name is not None:
+        local_name_bytes = local_name.encode()
+        info.raw = bytes((len(local_name_bytes) + 1, 0x09)) + local_name_bytes
     return await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
     )
@@ -1623,6 +1629,41 @@ async def _discover(hass: HomeAssistant, name: str, service_uuids: list[str] | N
 
 class TestBluetoothDiscoveryFlow:
     """Test Bluetooth discovery flow."""
+
+    @pytest.mark.parametrize("name", ["HHC0000097BM00", "MOTOB0096BQNX0", "MOTOB00T1BANX0", "MOTOB0045BeNX0"])
+    async def test_motosleep_discovery_saves_original_control_name(
+        self, hass: HomeAssistant, enable_custom_integrations, name: str,
+    ) -> None:
+        from custom_components.adjustable_bed.beds.motosleep import MotoSleepController
+        from custom_components.adjustable_bed.controller_factory import create_controller
+        from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+        from custom_components.adjustable_bed.profiles.motosleep import resolve_motosleep_profile
+
+        result = await _discover(hass, name.upper(), local_name=name)
+        if result["step_id"] == "bluetooth_disambiguate":
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {"bed_type_choice": BED_TYPE_MOTOSLEEP}
+            )
+        assert result["step_id"] == "bluetooth_confirm"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_BED_TYPE: BED_TYPE_MOTOSLEEP}
+        )
+        assert result["step_id"] == "finish_settings"
+        with (
+            patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False),
+            patch("custom_components.adjustable_bed.async_setup_entry", return_value=True),
+        ):
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {CONF_NAME: "MotoSleep", CONF_PREFERRED_ADAPTER: "auto"}
+            )
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+        assert result["data"]["ble_device_name"] == name
+        coordinator = AdjustableBedCoordinator(hass, result["result"])
+        controller = await create_controller(
+            coordinator, BED_TYPE_MOTOSLEEP, "auto", MagicMock(), device_name=name.upper(),
+        )
+        assert isinstance(controller, MotoSleepController)
+        assert controller.profile == resolve_motosleep_profile(name)
 
     async def test_shared_linak_discovery_offers_vindo_without_changing_other_receivers(
         self, hass: HomeAssistant, enable_custom_integrations

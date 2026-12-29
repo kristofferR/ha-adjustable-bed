@@ -4,50 +4,98 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from contextlib import nullcontext, suppress
+from dataclasses import dataclass
+from datetime import timedelta
+from functools import partial
 from math import floor
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
+from ..address_lock import async_get_connect_lock
 from ..alarm import AlarmCapability, AlarmError, AlarmRequest
-from ..card import CARD_LIGHTING
-from ..codec.motomotion import TIMER_PREFIX, ascii_command, binary_command, letter_command
-from ..command_scheduler import recheck_next_frame
-from ..const import MOTOSLEEP_CHAR_UUID
+from ..bluetooth_transport import client_uses_esphome_proxy
+from ..card import CARD_AUDIO_VOLUME, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ..codec.motomotion import (
+    TIMER_PREFIX,
+    ascii_command,
+    binary_command,
+    letter_command,
+    wrapped_music_commands,
+)
+from ..command_scheduler import (
+    CommandOutcome,
+    Delivery,
+    capture_caller_cancellation,
+    current_command_context,
+    delivered,
+    note_frame_skipped,
+    recheck_next_frame,
+)
+from ..const import CONF_BLE_DEVICE_NAME, MOTOSLEEP_CHAR_UUID
 from ..controller_state import StateKey, StateUpdate
-from ..errors import invalid
+from ..errors import BedNotConnectedError, invalid
+from ..execution import STREAM_HOLD, ExecutionCapabilities
 from ..profiles.motosleep import (
     CLOCK_DELAY_MS,
+    HEADBOARD_FAN_VALUES,
+    LEGACY,
     MOTION_TIMER_MAX_SECONDS,
     MOTION_TIMER_REGISTER,
+    MOTO_AMP_CLEAR,
+    MOTO_AMP_STEPS,
+    MOTO_RGB_TIMER_MAX_SECONDS,
+    MOTO_RGB_TIMERS,
+    MOTO_UNKNOWN,
+    MOTOSLEEP_EQ,
     REPORT_END,
     REPORT_START,
     RGB_REGISTERS,
     SETTING_DELAY_MS,
     STATUS_ALARM_TOKENS,
     STATUS_LIGHT_TOKENS,
+    WRS_MASSAGE_BANKS,
+    WRS_SOUND_BANK,
     Command,
     MotoSleepProfile,
     MotoSleepTransport,
     alarm_frame,
     clock_frame,
+    configuration_words,
     reported_rgb,
     resolve_motosleep_profile,
 )
-from ..state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+from ..state_keys import (
+    LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
+    SYNCHRO_MODE,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+)
 from .base import BedController, require_controller
+from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .builder import BuildContext
+from .catalog_buttons import Kind, catalog_button
 from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerMotorHoldSpec,
     ControllerNumberSpec,
+    ControllerSelectSpec,
     ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
 )
+from .gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
+from .proxy_write import esphome_peer, write_proxy_response
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable, Mapping
 
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ..coordinator import AdjustableBedCoordinator
@@ -56,11 +104,35 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 MOTION_TIMER: Final = StateKey[int | None]("power_bob_motion_sensor_timer")
+RGB_TIMER: Final = StateKey[int | None]("motosleep_light_timer_seconds")
 ALARM_TIME: Final = StateKey[str | None]("power_bob_alarm")
 ALARM_STRENGTH: Final = StateKey[int | None]("power_bob_alarm_strength")
+FAN_LEVEL: Final = StateKey[int | None]("motosleep_headboard_fan")
+MASSAGE_LEVELS: Final = (
+    StateKey[int | None]("motosleep_head_vibration"),
+    StateKey[int | None]("motosleep_foot_vibration"),
+    StateKey[int | None]("motosleep_sound_vibration"),
+)
+MUSIC_LEVELS: Final = tuple(
+    (channel, StateKey[int | None](f"motosleep_{name}"))
+    for channel, name in zip("MTBV", ("volume", "treble", "bass", "vibration"), strict=True)
+)
+MUSIC_MODE: Final = StateKey[str | None]("motosleep_sound_mode")
+SYNC_MODE: Final = StateKey[str | None]("motosleep_sync_connection")
+_SYNC_OPTIONS: Final = ("wireless", "wired")
 _REPORT_LIMIT: Final = 8192
 _FFE1 = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _FFF1 = "0000fff1-0000-1000-8000-00805f9b34fb"
+_FFF2 = "0000fff2-0000-1000-8000-00805f9b34fb"
+_REFRESH_MS: Final = 100
+_GATT_TIMEOUT: Final = 0.5
+
+
+@dataclass(frozen=True, slots=True)
+class _Link:
+    client: BleakClient
+    generation: int
+    write_uuid: str
 
 
 def _decimal(value: str) -> int | None:
@@ -109,23 +181,51 @@ class _StatusReceiver:
         self._buffer.extend(data)
 
 
+class _MotoStatusReceiver:
+    """Collect MotoSleep records ending in R, CR, and the separator byte."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> list[str]:
+        records: list[str] = []
+        while data:
+            end = data.find(REPORT_END)
+            start = data.find(REPORT_START)
+            offset = start + 1 if start != -1 and (end == -1 or start < end) else 0
+            limit = len(data) if end == -1 else max(offset, end - 1)
+            if len(self._buffer) + limit - offset > _REPORT_LIMIT:
+                self._buffer.clear()
+                return records
+            self._buffer.extend(data[offset:limit])
+            if end == -1:
+                break
+            records.append(re.sub(rb"[^0-9 ]", b"", self._buffer).decode().strip())
+            self._buffer.clear()
+            data = data[end + 2 :]
+        return records
+
+
 class MotoSleepController(BedController):
     """Profile-driven controller matching both shipped HHC applications."""
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, device_name: str | None = None
+        self, coordinator: AdjustableBedCoordinator, device_name: str | None = None, *,
+        advertised_local_name: str | None = None,
     ) -> None:
         super().__init__(coordinator)
-        self._device_name = device_name or coordinator.ble_device_name
+        self._advertised_local_name = advertised_local_name
+        self._device_name = advertised_local_name or device_name or coordinator.ble_device_name
         self.profile: MotoSleepProfile = resolve_motosleep_profile(self._device_name)
         self._write_with_response = self.profile.write_with_response
         self._receiver = _StatusReceiver()
+        self._moto_receiver = _MotoStatusReceiver()
+        self._status_seen = False
+        self._headboard_power_report: tuple[BleakClient, int] | None = None
+        self._massage_mode = 1
+        self._custom_eq = MOTOSLEEP_EQ["custom"]
         self._startup_task: asyncio.Task[None] | None = None
-        _LOGGER.info(
-            "MotoSleep local name %r resolved to profile %s",
-            self._device_name,
-            self.profile.profile_id,
-        )
+        _LOGGER.info("MotoSleep receiver resolved to profile %s", self.profile.profile_id)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -142,7 +242,7 @@ class MotoSleepController(BedController):
     @property
     def requires_notification_channel(self) -> bool:
         # The apps subscribe to an HHC receiver's status reports once it is found.
-        return self.profile.motion_timer
+        return self.profile.motion_timer or self.profile.moto_page is not None
 
     def _report_characteristic(self) -> BleakGATTCharacteristic | None:
         """The receiver's report channel: the one that can notify, or else FFE1.
@@ -159,6 +259,16 @@ class MotoSleepController(BedController):
             if role in str(service.uuid).upper()
             for characteristic in service.characteristics
         ]
+        if self.profile.key != "power_bob":
+            write = self.control_characteristic_uuid
+            target = _FFF2 if write == _FFF1 else _FFE1
+            for characteristic in roles:
+                if (
+                    str(characteristic.uuid).lower() == target
+                    and "notify" in characteristic.properties
+                ):
+                    return characteristic
+            # Some receivers installed with the integration report only on FFE2.
         ffe1 = (char for char in roles if "FFE1" in str(char.uuid).upper())
         return next((char for char in roles if "notify" in char.properties), next(ffe1, None))
 
@@ -171,9 +281,23 @@ class MotoSleepController(BedController):
         if client is None or characteristic is None:
             return
         self._receiver = _StatusReceiver()
+        self._moto_receiver = _MotoStatusReceiver()
+        self._status_seen = False
+        if self.supports_light_state_feedback and not self.profile.rgb_light:
+            self._invalidate_headboard_power()
+        generation = self._coordinator.connection_generation
+
+        def on_notification(characteristic: BleakGATTCharacteristic, data: bytearray) -> None:
+            if (
+                self.client is client
+                and client.is_connected
+                and self._coordinator.connection_generation == generation
+            ):
+                self._on_notification(characteristic, data)
+
         try:
             async with self._ble_lock:
-                await client.start_notify(characteristic, self._on_notification)
+                await client.start_notify(characteristic, on_notification)
         except BleakError as error:
             _LOGGER.debug("Status reports are unavailable: %s", error)
 
@@ -193,6 +317,10 @@ class MotoSleepController(BedController):
         if not raw:
             return
         self.forward_raw_notification(characteristic.uuid, raw)
+        if self.profile.key != "power_bob":
+            for text in self._moto_receiver.feed(raw):
+                self._apply_status(text)
+            return
         text = self._receiver.feed(raw)
         if text is not None:
             self._apply_status(text)
@@ -205,14 +333,28 @@ class MotoSleepController(BedController):
         made, so values Home Assistant sent itself stay.
         """
         tokens = text.split(" ")
+        if len(tokens) == 44 and self.profile.key == "power_bob":
+            return
+        if len(tokens) == 89 and self.profile.moto_page is not None:
+            self._status_seen = True
+            self._apply_moto_status(tokens)
+            return
         layout = STATUS_LIGHT_TOKENS.get(len(tokens))
         if layout is None:
             return
         state = self._coordinator.controller_state
         red, green, blue, seconds = (_decimal(tokens[index]) for index in layout)
         updates: list[StateUpdate] = []
+        if self.profile.key != "power_bob" and len(tokens) == 39:
+            if self.supports_synchro:
+                updates.append(SYNCHRO_MODE({"00065": True, "00066": False}.get(tokens[27])))
+            mode = _decimal(tokens[24])
+            if self.profile.sync_mode and mode in (0, 1):
+                updates.append(SYNC_MODE(_SYNC_OPTIONS[mode]))
         if self.profile.motion_timer and seconds is not None and state.get(MOTION_TIMER) is None:
             updates.append(MOTION_TIMER(min(seconds, MOTION_TIMER_MAX_SECONDS)))
+        if self.supports_light_timer and seconds is not None:
+            updates.extend(self._timer_state(min(65535, seconds)))
         if self.profile.rgb_light and red is not None and green is not None and blue is not None:
             r, g, b = reported_rgb(red, green, blue)
             # The report carries brightness in the channels, as the app's colour does.
@@ -233,6 +375,47 @@ class MotoSleepController(BedController):
         if updates:
             self.forward_controller_state_updates(*updates)
 
+    def _apply_moto_status(self, tokens: list[str]) -> None:
+        updates: list[StateUpdate] = []
+        profile = self.profile
+        if profile.shared_vibrators:
+            mode = _decimal(tokens[88])
+            if mode in (0, 1, 2):
+                self._massage_mode = mode
+            indices = (76, 77, 78) if profile.vibration else (18, 19, 25)
+            for axis, (key, index) in enumerate(zip(MASSAGE_LEVELS, indices, strict=True)):
+                value = _decimal(tokens[index])
+                if value is not None:
+                    if not profile.vibration and axis != 2:
+                        value = max(0, (value - 15) // 10)
+                    updates.append(key(value))
+        if profile.moto_page in HEADBOARD_FAN_VALUES:
+            speed = _decimal(tokens[18])
+            if speed is not None:
+                updates.append(FAN_LEVEL(0 if speed <= 2 else 1 if speed <= 24 else 2))
+            red, green, blue = (_decimal(tokens[i]) for i in (20, 21, 22))
+            if red is not None and green is not None and blue is not None:
+                if not profile.rgb_light and (client := self.client) is not None:
+                    self._headboard_power_report = (client, self._coordinator.connection_generation)
+                updates.extend(
+                    (
+                        UNDER_BED_LIGHTS_ON(max(red, green, blue) > 0),
+                        UNDER_BED_LIGHTS_RGB((red & 255, green & 255, blue & 255)),
+                    )
+                )
+        if profile.binary_alarm:
+            flag, value, minute = (_decimal(tokens[i]) for i in (0, 80, 81))
+            if flag is not None and value is not None and minute is not None:
+                remaining = value - minute if flag == 0 else 1441 - minute
+                time = (
+                    "00:00"
+                    if not remaining and flag == 1
+                    else (dt_util.now() + timedelta(minutes=remaining - 1)).strftime("%H:%M")
+                )
+                updates.append(ALARM_TIME(time))
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
     @property
     def supports_clock_sync(self) -> bool:
         return self.profile.alarm
@@ -249,6 +432,13 @@ class MotoSleepController(BedController):
         await self.write_command(clock_frame(dt_util.now()))
 
     async def async_after_connect(self, session: ControllerSession) -> None:
+        if (
+            (name := self._advertised_local_name) is not None
+            and self.profile not in (LEGACY, MOTO_UNKNOWN)
+            and session.is_current()
+            and self._coordinator.entry.data.get(CONF_BLE_DEVICE_NAME) != name
+        ):
+            self._coordinator.persist_internal_entry_data({CONF_BLE_DEVICE_NAME: name})
         if self.profile.alarm:
             self._startup_task = self._coordinator.entry.async_create_background_task(
                 session.hass, self._startup(session), "Power Bob clock"
@@ -277,12 +467,20 @@ class MotoSleepController(BedController):
                 self._startup_task = None
 
     def on_disconnect(self) -> None:
+        self._status_seen = False
+        self._massage_mode = 1
+        if self.profile.shared_vibrators:
+            self.forward_controller_state_updates(*(key(None) for key in MASSAGE_LEVELS))
+        if self.supports_light_state_feedback and not self.profile.rgb_light:
+            self._invalidate_headboard_power()
         if self._startup_task is not None:
             self._startup_task.cancel()
             self._startup_task = None
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
+        if self.profile.binary_alarm:
+            return AlarmCapability(cancel_running=True)
         return (
             AlarmCapability(massage_intensities=2, cancel_running=True)
             if self.profile.alarm
@@ -295,7 +493,8 @@ class MotoSleepController(BedController):
         if (
             not 0 <= alarm.hour <= 23
             or not 0 <= alarm.minute <= 59
-            or alarm.massage_intensity not in (1, 2)
+            or (not self.profile.binary_alarm and alarm.massage_intensity not in (1, 2))
+            or (self.profile.binary_alarm and not alarm.enabled)
             or alarm.weekdays
             or alarm.slot != 1
             or alarm.wake_action != "none"
@@ -322,6 +521,14 @@ class MotoSleepController(BedController):
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
         hour, minute = alarm.hour, alarm.minute
+        if self.profile.binary_alarm:
+            now = alarm.reference_time
+            when = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            difference = int((now - when).total_seconds() / 60)
+            value = (1 if difference <= 0 else 1441) - difference
+            with self.sent_state(ALARM_TIME(f"{hour:02d}:{minute:02d}")):
+                await self._send_action(0x8444, data=value)
+            return
         if not alarm.enabled and not alarm.time_provided:
             # Off carries the time the app shows: the last known, else 00:00.
             hour, minute = self._known_alarm_time() or (0, 0)
@@ -334,29 +541,77 @@ class MotoSleepController(BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if not self.profile.alarm:
-            return ()
-        return (
-            ControllerStateSensorSpec(
-                "power_bob_alarm",
-                "power_bob_alarm",
-                ALARM_TIME,
-                "mdi:alarm",
-                entity_registry_enabled_default=True,
-                entity_category=None,
-            ),
-            ControllerStateSensorSpec(
-                "power_bob_alarm_strength",
-                "power_bob_alarm_strength",
-                ALARM_STRENGTH,
-                "mdi:vibrate",
-                entity_category=None,
-            ),
-        )
+        sensors = []
+        if self.profile.alarm or self.profile.binary_alarm:
+            sensors.append(
+                ControllerStateSensorSpec(
+                    "power_bob_alarm",
+                    "power_bob_alarm",
+                    ALARM_TIME,
+                    "mdi:alarm",
+                    entity_registry_enabled_default=True,
+                    entity_category=None,
+                )
+            )
+        if self.profile.alarm:
+            sensors.append(
+                ControllerStateSensorSpec(
+                    "power_bob_alarm_strength",
+                    "power_bob_alarm_strength",
+                    ALARM_STRENGTH,
+                    "mdi:vibrate",
+                    entity_category=None,
+                )
+            )
+        if self.profile.moto_page in HEADBOARD_FAN_VALUES:
+            sensors.append(
+                ControllerStateSensorSpec(
+                    str(FAN_LEVEL),
+                    str(FAN_LEVEL),
+                    FAN_LEVEL,
+                    "mdi:fan",
+                    entity_registry_enabled_default=True,
+                    entity_category=None,
+                )
+            )
+        if self.profile.shared_vibrators:
+            sensors.extend(
+                ControllerStateSensorSpec(str(key), str(key), key, "mdi:vibrate")
+                for key in MASSAGE_LEVELS[
+                    : 3 if self.profile.speaker and self.profile.vibration else 2
+                ]
+            )
+        return tuple(sensors)
 
     @property
     def auto_stops_on_idle(self) -> bool:
-        return self.profile.stop is None
+        return not self._release_enabled
+
+    @property
+    def _release_enabled(self) -> bool:
+        return self.profile.stop is not None and (self.profile.named_stop or not self._status_seen)
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return STREAM_HOLD if self.profile.periodic else super().execution
+
+    @property
+    def stop_session_token(self) -> object | None:
+        return self.client if self.profile.periodic else None
+
+    @property
+    def stop_on_active_sequential_link(self) -> bool:
+        return self.profile.periodic and self.profile.stop is not None
+
+    @property
+    def sequential_stop_on_current_link(self) -> bool:
+        return self.stop_on_active_sequential_link
+
+    def on_gesture_release(self) -> bool | None:
+        # The scheduler uses a separate cancellation outcome for a normal let-go.
+        if self.profile.periodic:
+            return True
+        return None
 
     @property
     def supports_stop_all(self) -> bool:
@@ -403,8 +658,28 @@ class MotoSleepController(BedController):
         return self.profile.rgb_light
 
     @property
+    def publishes_rgb_light_state(self) -> bool:
+        return self.profile.moto_page is not None and self.has_dynamic_light_color_modes
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return self.profile.moto_page is not None
+
+    @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        return self.profile.rgb_light or self.supports_light_state_feedback
+
+    @property
     def supports_light_toggle_control(self) -> bool:
         return self.profile.light_toggle is not None
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.profile.moto_page in HEADBOARD_FAN_VALUES
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        return self.supports_light_state_feedback
 
     @property
     def supports_light_level_control(self) -> bool:
@@ -426,7 +701,14 @@ class MotoSleepController(BedController):
 
     @property
     def supported_color_mode(self) -> str | None:
-        return "rgb" if self.profile.rgb_light else None
+        if self.profile.rgb_light:
+            return "rgb"
+        return "onoff" if self.supports_light_state_feedback else None
+
+    @property
+    def supported_color_modes(self) -> frozenset[str]:
+        mode = self.supported_color_mode
+        return frozenset((mode,)) if mode is not None else frozenset()
 
     @property
     def default_light_rgb_color(self) -> tuple[int, int, int] | None:
@@ -447,7 +729,7 @@ class MotoSleepController(BedController):
 
     @property
     def supports_massage(self) -> bool:
-        return bool(self.profile.massage)
+        return bool(self.profile.massage) or self.profile.shared_vibrators
 
     @property
     def supports_synchro(self) -> bool:
@@ -460,7 +742,7 @@ class MotoSleepController(BedController):
     @property
     def auto_enable_massage(self) -> bool:
         """Expose app-proven massage controls without a legacy manual toggle."""
-        return bool(self.profile.massage)
+        return self.supports_massage
 
     @property
     def supports_massage_off_control(self) -> bool:
@@ -495,6 +777,10 @@ class MotoSleepController(BedController):
         return "tilt" in self.profile.motors
 
     @property
+    def supports_motor_control(self) -> bool:
+        return bool(self.profile.motors)
+
+    @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         """The motors the app draws for this model, then those kept from earlier versions."""
 
@@ -517,24 +803,30 @@ class MotoSleepController(BedController):
         return tuple(
             MotorControlSpec(
                 key=key,
-                translation_key=labels.get(key, key),
+                translation_key="motosleep_rocker"
+                if key.startswith("rocker_")
+                else labels.get(key, key),
+                translation_placeholders={"number": key[-1]} if key.startswith("rocker_") else None,
                 open_fn=_open(key),
                 close_fn=_close(key),
                 stop_fn=_stop,
                 max_angle=45 if labels.get(key, key) in {"legs", "feet", "tilt"} else 68,
                 entity_registry_enabled_default=key in self.profile.motors,
+                hold=ControllerMotorHoldSpec(
+                    f"{key}_up",
+                    f"{key}_down",
+                    stop_scope="side",
+                    press_hold_ms=None,
+                )
+                if self.profile.periodic
+                else None,
             )
             for key in (*self.profile.motors, *self.profile.spare_motors)
         )
 
     def _encode_action(self, action: Command, data: int = 0) -> bytes:
-        if self.profile.transport is MotoSleepTransport.MOTO_BINARY:
-            if not isinstance(action, int):
-                raise TypeError("MOTO binary actions must be integers")
+        if isinstance(action, int):
             return binary_command(action, data)
-
-        if not isinstance(action, str):
-            raise TypeError("HHC actions must be one ASCII character")
         # The APK's wrapped path also drops the special $z query.  The
         # integration does not send that initialization-only action.
         return letter_command(action, wrapped=self.profile.wrapped)
@@ -548,6 +840,12 @@ class MotoSleepController(BedController):
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
+        if isinstance(action, int) and cancel_event is None:
+            await self._write_on_link(
+                self._link(), self._encode_action(action, data),
+                repeat_count=repeat_count, interval_ms=repeat_delay_ms,
+            )
+            return
         await self.write_command(
             self._encode_action(action, data),
             repeat_count=repeat_count,
@@ -555,7 +853,142 @@ class MotoSleepController(BedController):
             cancel_event=cancel_event,
         )
 
+    def _link(self) -> _Link:
+        client = self.client
+        if client is None or not client.is_connected:
+            raise BedNotConnectedError
+        return _Link(
+            client, self._coordinator.connection_generation, self.control_characteristic_uuid
+        )
+
+    def _owns_link(self, link: _Link) -> bool:
+        return (
+            self.client is link.client
+            and link.client.is_connected
+            and self._coordinator.connection_generation == link.generation
+        )
+
+    def _check_link(self, link: _Link) -> None:
+        if not self._owns_link(link):
+            raise ConnectionError("MotoSleep command belongs to a previous BLE connection")
+
+    async def _write_on_link(
+        self,
+        link: _Link,
+        frame: bytes,
+        *,
+        repeat_count: int = 1,
+        interval_ms: int = _REFRESH_MS,
+        release: bool = False,
+        deadline: float | None = None,
+        on_write: Callable[[], None] | None = None,
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        context = current_command_context() if not release else None
+        caller_is_cancelling = capture_caller_cancellation()
+
+        def admit() -> None:
+            self._check_link(link)
+            now = loop.time()
+            if (deadline is not None and now >= deadline) or (
+                context is not None
+                and context.hold_deadline is not None
+                and now >= context.hold_deadline
+            ):
+                raise GattWriteDeadlineExpired
+            if not release and (
+                self._coordinator.cancel_command.is_set()
+                or caller_is_cancelling()
+                or (
+                    context is not None
+                    and context.caller_is_cancelling is not None
+                    and context.caller_is_cancelling()
+                )
+            ):
+                note_frame_skipped()
+                raise asyncio.CancelledError
+
+        use_deadline = deadline
+        write_timeout: float | None = _GATT_TIMEOUT
+        write_operation = None
+        proxy = (
+            esphome_peer(link.client, self._coordinator.address)
+            if self._write_with_response
+            else None
+        )
+        if self._write_with_response and proxy is None and client_uses_esphome_proxy(link.client):
+            raise BedNotConnectedError
+        native = native_bluez_backend(link.client) if deadline is not None else None
+        if proxy is not None or native is not None:
+            characteristic = link.client.services.get_characteristic(link.write_uuid)
+            if characteristic is None:
+                raise BedNotConnectedError
+
+            if proxy is not None:
+                lock = async_get_connect_lock(self._coordinator.hass, self._coordinator.address)
+                owner = asyncio.current_task()
+
+                async def write_proxy(outbound: bytes) -> None:
+                    # A proxy reply has no request ID. Let a submitted write settle
+                    # within its I/O cap before handing the lane to STOP.
+                    if not proxy.is_connected:
+                        raise BedNotConnectedError
+                    try:
+                        await write_proxy_response(
+                            link.client, proxy, lock, characteristic, outbound,
+                            loop.time() + _GATT_TIMEOUT, admit=admit, on_submit=None,
+                            owner=owner, release=release,
+                        )
+                    except BedNotConnectedError as error:
+                        if not release or not link.client.is_connected:
+                            raise
+                        self._check_link(link)
+                        # An unanswered release still attempts its other frames.
+                        raise BleakError(str(error)) from error
+
+                use_deadline = write_timeout = None
+                write_operation = write_proxy
+            elif native is not None:
+
+                async def write_native(outbound: bytes) -> None:
+                    await write_bluez_with_admission(
+                        link.client, native, characteristic, outbound,
+                        response=self._write_with_response, admit=admit, on_submit=None,
+                    )
+
+                write_operation = write_native
+
+        await self._write_gatt_with_retry(
+            link.write_uuid,
+            frame,
+            repeat_count=repeat_count,
+            repeat_delay_ms=interval_ms,
+            cancel_event=asyncio.Event() if release else None,
+            response=self._write_with_response,
+            expected_client=link.client,
+            before_write=admit,
+            wall_clock_pacing=True,
+            settle_write=True,
+            write_timeout=write_timeout,
+            write_deadline=use_deadline,
+            write_operation=write_operation,
+            on_write=on_write,
+        )
+
     async def _send_stop(self) -> None:
+        if self.profile.periodic:
+            if not self._release_enabled:
+                note_frame_skipped()
+                return
+            context = current_command_context()
+            link = self._link()
+            if context and any(
+                previous.cleanup_stop_matches(link.generation, link.client)
+                for previous in context.preempted_contexts
+            ):
+                return
+            await self._stop_on_link(link)
+            return
         stop = self.profile.stop
         if stop is None:
             return
@@ -571,10 +1004,149 @@ class MotoSleepController(BedController):
             cancel_event=asyncio.Event(),
         )
 
+    async def _stop_on_link(self, link: _Link, *, alternate: bool = False) -> None:
+        if not self._release_enabled or self.profile.stop is None:
+            return
+        self._check_link(link)
+        action, count, interval = self.profile.stop
+        assert not isinstance(action, tuple)
+        frame = binary_command(0x9088, 1) if alternate else self._encode_action(action)
+        await self._write_on_link(
+            link, frame, repeat_count=count, interval_ms=interval, release=True
+        )
+        if not alternate and (context := current_command_context()) is not None:
+            context.cleanup_stop_sent = True
+            context.cleanup_stop_session = (link.generation, link.client)
+
+    async def _periodic_action(
+        self, link: _Link, action: Command, duration_ms: int, *, bounded: bool = False,
+    ) -> int:
+        """Attempt the next current tick, letting slow acknowledgments consume missed ticks."""
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        end = start + duration_ms / 1000
+        deadline = end if bounded else None
+        cancel = self._coordinator.cancel_command
+        frame = self._encode_action(action)
+        attempts = 0
+        # A tap budgets whole refreshes, including its last tick. A duration
+        # budgets elapsed time and leaves the boundary itself for release.
+        for tick in range(_REFRESH_MS, duration_ms if bounded else duration_ms + 1, _REFRESH_MS):
+            delay = start + tick / 1000 - loop.time()
+            if delay <= 0:
+                continue
+            with suppress(TimeoutError):
+                await asyncio.wait_for(cancel.wait(), delay)
+            if cancel.is_set():
+                note_frame_skipped()
+                return attempts
+            try:
+                async with gatt_write_deadline(deadline) if deadline is not None else nullcontext():
+                    await self._write_on_link(link, frame, deadline=deadline)
+            except GattWriteDeadlineExpired:
+                note_frame_skipped()
+                if (task := asyncio.current_task()) is not None and task.cancelling():
+                    raise asyncio.CancelledError from None
+                return attempts
+            attempts += 1
+        remaining = end - loop.time()
+        if remaining > 0 and not cancel.is_set():
+            with suppress(TimeoutError):
+                await asyncio.wait_for(cancel.wait(), remaining)
+        return attempts
+
+    async def _periodic_motor(
+        self, key: str, action: Command, duration_ms: int, *, bounded: bool = False,
+    ) -> None:
+        link = self._link()
+        if (
+            self._write_with_response
+            and esphome_peer(link.client, self._coordinator.address) is not None
+            and async_get_connect_lock(self._coordinator.hass, self._coordinator.address).proxy_disconnect_pending
+        ):
+            raise BedNotConnectedError("bed_stop_unconfirmed")
+        normal_up = False
+
+        async def release() -> None:
+            context = current_command_context()
+            up = normal_up or (
+                context is not None and context.cancel_reason is CommandOutcome.RELEASED
+            )
+            await self._stop_on_link(link, alternate=up and key in self.profile.alternate_stop)
+
+        async with self.releasing(release):
+            await self._periodic_action(link, action, duration_ms, bounded=bounded)
+            context = current_command_context()
+            lease_deadline = context.hold_deadline if context is not None else None
+            normal_up = not self._coordinator.cancel_command.is_set() and (
+                lease_deadline is None or asyncio.get_running_loop().time() < lease_deadline
+            )
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        if not self.profile.periodic:
+            return ()
+        motors = tuple(
+            f"{key}_{direction}"
+            for key in (*self.profile.motors, *self.profile.spare_motors)
+            for direction in ("up", "down")
+        )
+        if not self.profile.held_presets:
+            return motors
+        return (
+            *motors,
+            *(f"preset_{key}" for key in self.profile.presets),
+            *(f"preset_memory_{index}" for index in range(1, self.memory_slot_count + 1)),
+        )
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        if (
+            self.profile.held_presets
+            and key.startswith("preset_")
+            and key in self.held_control_options
+        ):
+            return ControllerHoldSpec(key)
+        return None
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        key, _, direction = control.rpartition("_")
+        if control not in self.held_control_options:
+            raise self.not_supported(control)
+        if control.startswith("preset_"):
+            action = (
+                self.profile.memory_recall[int(control.rsplit("_", 1)[-1]) - 1]
+                if control.startswith("preset_memory_")
+                else self.profile.presets[control.removeprefix("preset_")]
+            )
+            await self._periodic_action(
+                self._link(), action, self.leased_hold_ms(duration_ms), bounded=True,
+            )
+            return
+        pair = self.profile.motors.get(key) or self.profile.spare_motors[key]
+        await self._periodic_motor(
+            key, pair[direction == "down"], self.leased_hold_ms(duration_ms), bounded=True,
+        )
+
     async def _move_motor(self, key: str, upward: bool) -> None:
         pair = self.profile.motors.get(key) or self.profile.spare_motors.get(key)
         if pair is None:
             raise NotImplementedError(f"{key} motor is not present on {self.profile.profile_id}")
+        if not upward and f"{key}_down" in self.profile.short_up_actions:
+            link = self._link()
+            action = pair[1]
+            count = await self._periodic_action(
+                link, action, self._coordinator.motor_pulse_count * _REFRESH_MS
+            )
+            if count < 5 and not self._coordinator.cancel_command.is_set():
+                await self._write_on_link(link, self._encode_action(action), repeat_count=3)
+            return
+        if self.profile.periodic:
+            await self._periodic_motor(
+                key,
+                pair[not upward],
+                self.leased_hold_ms(self._coordinator.motor_pulse_count * _REFRESH_MS),
+            )
+            return
         try:
             if self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII:
                 # Power Bob's repeating ImageButton has no immediate write;
@@ -658,7 +1230,16 @@ class MotoSleepController(BedController):
         action = self.profile.presets.get(key)
         if action is None:
             raise NotImplementedError(f"{key} preset is not present on {self.profile.profile_id}")
-        await self._send_action(action)
+        if key in self.profile.short_up_actions:
+            await self._write_on_link(self._link(), self._encode_action(action), repeat_count=3)
+            return
+        await self._recall(action)
+
+    async def _recall(self, action: Command) -> None:
+        if self.profile.held_presets:
+            await self._periodic_action(self._link(), action, _REFRESH_MS)
+        else:
+            await self._send_action(action)
 
     async def preset_flat(self) -> None:
         await self._preset("flat")
@@ -680,7 +1261,8 @@ class MotoSleepController(BedController):
     async def set_synchro(self, enabled: bool) -> None:
         if self.profile.synchro is None:
             raise NotImplementedError("Synchronization is not present on this model")
-        await self.write_command(ascii_command(self.profile.synchro[0 if enabled else 1]))
+        with self.sent_state(SYNCHRO_MODE(enabled)):
+            await self.write_command(ascii_command(self.profile.synchro[0 if enabled else 1]))
 
     async def auxiliary_action(self) -> None:
         """Store the position for Anti-snore: the app's snore key in its save mode."""
@@ -691,7 +1273,7 @@ class MotoSleepController(BedController):
     async def preset_memory(self, memory_num: int) -> None:
         if not 1 <= memory_num <= len(self.profile.memory_recall):
             raise ValueError(f"Unsupported memory slot: {memory_num}")
-        await self._send_action(self.profile.memory_recall[memory_num - 1])
+        await self._recall(self.profile.memory_recall[memory_num - 1])
 
     async def program_memory(self, memory_num: int) -> None:
         if not 1 <= memory_num <= len(self.profile.memory_save):
@@ -702,26 +1284,85 @@ class MotoSleepController(BedController):
         if self.profile.rgb_light:
             await self.set_light_color(self._last_light()[0])
             return
-        await self.lights_toggle()
+        await self._set_toggle_light_power(True)
 
     async def lights_off(self) -> None:
         if self.profile.rgb_light:
             await self._write_rgb((0, 0, 0))
             return
+        await self._set_toggle_light_power(False)
+
+    def _invalidate_headboard_power(self) -> None:
+        self._headboard_power_report = None
+        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None))
+
+    async def _set_toggle_light_power(self, enabled: bool) -> None:
+        if self.supports_light_state_feedback:
+            report = self._headboard_power_report
+            current = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
+            if (
+                report is None
+                or report[0] is not self.client
+                or not report[0].is_connected
+                or report[1] != self._coordinator.connection_generation
+                or current is None
+            ):
+                raise invalid("light_state_unknown")
+            if current is enabled:
+                note_frame_skipped()
+                return
         await self.lights_toggle()
 
     async def lights_toggle(self) -> None:
         if self.profile.light_toggle is None:
             raise NotImplementedError("Light toggle is not present on this model")
-        await self._send_action(self.profile.light_toggle)
+        if self.profile.light_toggle == 0x812E:
+            await self._binary_sequence(((0x812E, 0), (MOTO_AMP_CLEAR, 0)))
+        elif (report := self._headboard_power_report) is None:
+            await self._send_action(self.profile.light_toggle)
+        else:
+            def invalidate_delivered_toggle(delivery: Delivery) -> None:
+                # Keep any new report received while the write was in flight.
+                if delivery is not Delivery.NONE and self._headboard_power_report is report:
+                    self._invalidate_headboard_power()
+
+            with delivered(invalidate_delivered_toggle):
+                await self._send_action(self.profile.light_toggle)
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return self.profile.moto_page is not None and self.profile.rgb_light
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(MOTO_RGB_TIMERS) if self.supports_light_timer else []
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        if timer_option not in self.light_timer_options:
+            raise self.not_supported(timer_option)
+        await self._set_rgb_timer(MOTO_RGB_TIMERS[timer_option])
+
+    @staticmethod
+    def _timer_state(seconds: int) -> tuple[StateUpdate, ...]:
+        quick = next(
+            (option for option, value in MOTO_RGB_TIMERS.items() if value == seconds), None
+        )
+        return (RGB_TIMER(seconds), LIGHT_TIMER_OPTION(quick))
+
+    async def _set_rgb_timer(self, seconds: float) -> None:
+        if not self.supports_light_timer:
+            raise self.not_supported("Light timer")
+        if not 0 <= seconds <= MOTO_RGB_TIMER_MAX_SECONDS:
+            raise invalid("value_out_of_range", min=0, max=MOTO_RGB_TIMER_MAX_SECONDS, step=1)
+        value = int(seconds)
+        with self.sent_state(*self._timer_state(value)):
+            await self._send_action(0x8133, data=value)
 
     def _last_light(self) -> tuple[tuple[int, int, int], int]:
         """The last colour and level sent, kept in published state across reconnects."""
         state = self._coordinator.controller_state
         rgb, level = state.get(UNDER_BED_LIGHTS_RGB), state.get(LIGHT_LEVEL)
-        if not (
-            isinstance(rgb, tuple) and len(rgb) == 3 and all(type(c) is int for c in rgb)
-        ):
+        if not (isinstance(rgb, tuple) and len(rgb) == 3 and all(type(c) is int for c in rgb)):
             rgb = (255, 255, 255)
         return rgb, level if type(level) is int and 0 < level <= 255 else 255
 
@@ -746,21 +1387,26 @@ class MotoSleepController(BedController):
         shown: tuple[int, int, int] | None = None,
         *updates: StateUpdate,
     ) -> None:
-        """Write the three channels and publish the light as sent: on with ``shown``
-        when a channel is lit, otherwise off with the last colour kept.
-
-        The light entity also settles its own commands, so a cut-off write it
-        sent shows unknown; this state covers the Light level number.
-        """
+        """Publish selected colour independently of the quantized LED output."""
         if not self.profile.rgb_light:
             raise NotImplementedError("RGB light is not present on this model")
-        levels = [int(c / 255 * 120) for c in rgb_color]
-        if shown is not None and any(shown) and not any(levels):
+        binary = self.profile.moto_page is not None
+        levels = list(rgb_color) if binary else [int(c / 255 * 120) for c in rgb_color]
+        if binary:
+            levels = [value if value >= 30 else 0 for value in levels]
+        elif shown is not None and any(shown) and not any(levels):
             # A lit request below the first step keeps its brightest channels on.
             levels = [1 if c == max(shown) else 0 for c in shown]
         on = any(levels)
-        if on and shown is not None:
+        if shown is not None and (on or (binary and any(shown))):
             updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
+        link = self._link()
+        if binary:
+            with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates, is_current=partial(self._owns_link, link)):
+                await self._binary_sequence(
+                    tuple(zip((0x8122, 0x8123, 0x8124), levels, strict=True)), link=link,
+                )
+            return
         frames = [
             ascii_command(selector, level)
             for selector, level in zip(RGB_REGISTERS, levels, strict=True)
@@ -768,14 +1414,49 @@ class MotoSleepController(BedController):
         if not self.profile.wrapped:
             # A single colour change in the apps writes $z before each channel.
             frames = [frame for channel in frames for frame in (TIMER_PREFIX, channel)]
-        with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates):
-            for index, frame in enumerate(frames):
-                if index:
-                    await asyncio.sleep(self.profile.rgb_step_ms / 1000)
-                await self.write_command(frame)
+        with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates, is_current=partial(self._owns_link, link)):
+            await self._write_sequence(link, tuple(frames), self.profile.rgb_step_ms, wall_clock=False)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        specs = list(self._timer_specs)
+        if self.supports_light_timer:
+            specs.append(
+                ControllerNumberSpec(
+                    str(RGB_TIMER),
+                    str(RGB_TIMER),
+                    RGB_TIMER,
+                    0,
+                    MOTO_RGB_TIMER_MAX_SECONDS,
+                    1,
+                    lambda bed, seconds: require_controller(
+                        bed, MotoSleepController
+                    )._set_rgb_timer(seconds),
+                    "s",
+                    card=CARD_LIGHTING,
+                )
+            )
+        if self._has_music_mixer:
+            specs.extend(
+                ControllerNumberSpec(
+                    str(key),
+                    f"l2motion_{name}",
+                    key,
+                    0,
+                    22,
+                    1,
+                    self._number_callback(channel),
+                    assumed_state=True,
+                    card={"M": CARD_AUDIO_VOLUME, "V": CARD_MASSAGE}.get(channel, CARD_UTILITY),
+                )
+                for (channel, key), name in zip(
+                    MUSIC_LEVELS, ("volume", "treble", "bass", "vibration"), strict=True
+                )
+            )
+        return tuple(specs)
+
+    @property
+    def _timer_specs(self) -> tuple[ControllerNumberSpec, ...]:
         if not self.profile.motion_timer:
             return ()
         return (
@@ -807,6 +1488,331 @@ class MotoSleepController(BedController):
         with self.sent_state(MOTION_TIMER(value)):
             await self.write_command(ascii_command(MOTION_TIMER_REGISTER, value))
 
+    async def _binary_sequence(
+        self,
+        commands: tuple[tuple[int, int], ...],
+        *,
+        link: _Link | None = None,
+        interval_ms: int = _REFRESH_MS,
+    ) -> None:
+        frames = tuple(binary_command(opcode, value) for opcode, value in commands)
+        await self._write_sequence(link or self._link(), frames, interval_ms)
+
+    async def _write_sequence(
+        self, link: _Link, frames: tuple[bytes, ...], interval_ms: int, *, wall_clock: bool = True,
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        acknowledged = 0
+
+        def mark_written() -> None:
+            nonlocal acknowledged
+            acknowledged += 1
+
+        try:
+            for index, frame in enumerate(frames):
+                if index:
+                    delay = interval_ms / 1000
+                    if wall_clock:
+                        delay = max(0, started + delay - loop.time())
+                    await asyncio.sleep(delay)
+                started = loop.time()
+                await self._write_on_link(link, frame, on_write=mark_written)
+                if self._coordinator.cancel_command.is_set():
+                    break
+        finally:
+            if acknowledged < len(frames):
+                note_frame_skipped()
+
+    async def _cycle_vibration(self, zone: int) -> None:
+        if not self.profile.shared_vibrators:
+            raise self.not_supported("Vibration")
+        if self._massage_mode == 0:
+            if not (self.profile.speaker and self.profile.vibration):
+                note_frame_skipped()
+                return
+            zone, bank = 2, WRS_SOUND_BANK
+        else:
+            bank = WRS_MASSAGE_BANKS[self.profile.vibration][zone]
+        key = MASSAGE_LEVELS[zone]
+        level = ((self._coordinator.controller_state.get(key) or 0) + 1) % 4
+        link = self._link()
+        with self.sent_state(key(level), is_current=partial(self._owns_link, link)):
+            await self._write_on_link(link, self._encode_action(bank + level))
+
+    async def _cycle_fan(self) -> None:
+        page = self.profile.moto_page
+        if page is None or page not in HEADBOARD_FAN_VALUES:
+            raise self.not_supported("Fan")
+        values = HEADBOARD_FAN_VALUES[page]
+        # The two pages have distinct output tables but use the same report thresholds.
+        # The report stores the observed level in increasing speed order.
+        level = self._coordinator.controller_state.get(FAN_LEVEL)
+        index = (2 - (level if level is not None else 2) + 1) % 3
+        value = values[index]
+        link = self._link()
+        with self.sent_state(FAN_LEVEL(2 - index), is_current=partial(self._owns_link, link)):
+            await self._binary_sequence(((0x8120, value), (0x8121, value)), link=link)
+
+    @property
+    def _has_music_mixer(self) -> bool:
+        return self.profile.speaker and self.profile.moto_page is None
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        return {"custom_sound": list(self._custom_eq)} if self._has_music_mixer else None
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        if not self._has_music_mixer or "custom_sound" not in state:
+            return
+        settings = state["custom_sound"]
+        if (
+            not isinstance(settings, list)
+            or len(settings) != 3
+            or not all(type(value) is int and 0 <= value <= 22 for value in settings)
+        ):
+            raise ValueError("Invalid stored MotoSleep sound settings")
+        treble, bass, vibration = settings
+        self._custom_eq = (treble, bass, vibration)
+
+    def _number_callback(self, channel: str) -> Callable[[BedController, float], Awaitable[None]]:
+        async def set_value(controller: BedController, value: float) -> None:
+            await require_controller(controller, MotoSleepController)._set_music_level(
+                channel, value
+            )
+
+        return set_value
+
+    async def _set_music_level(self, channel: str, value: float) -> None:
+        if not self._has_music_mixer:
+            raise self.not_supported("Sound level")
+        if not 0 <= value <= 22:
+            raise invalid("value_out_of_range", min=0, max=22, step=1)
+        state = self._coordinator.controller_state
+        mode = state.get(MUSIC_MODE) or "custom"
+        if mode != "custom" and channel in "TB":
+            raise invalid("music_custom_mode_required")
+        key = dict(MUSIC_LEVELS)[channel]
+        level = int(value)
+
+        def keep_custom(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and mode == "custom" and channel != "M":
+                treble, bass, vibration = self._custom_eq
+                self._custom_eq = (
+                    level if channel == "T" else treble,
+                    level if channel == "B" else bass,
+                    level if channel == "V" else vibration,
+                )
+
+        with delivered(keep_custom), self.sent_state(key(level)):
+            await self.write_command(wrapped_music_commands(((channel, level),)))
+
+    async def _set_music_mode(self, mode: str) -> None:
+        if not self._has_music_mixer:
+            raise self.not_supported("Sound mode")
+        state = self._coordinator.controller_state
+        volume = state.get(MUSIC_LEVELS[0][1])
+        levels = (
+            volume if volume is not None else 0,
+            *(self._custom_eq if mode == "custom" else MOTOSLEEP_EQ[mode]),
+        )
+        records = tuple(zip(MUSIC_LEVELS, levels, strict=True))
+        frame = wrapped_music_commands((channel, level) for (channel, _), level in records)
+        with self.sent_state(MUSIC_MODE(mode), *(key(level) for (_, key), level in records)):
+            await self.write_command(frame)
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        unavailable = () if self.has_dynamic_light_color_modes else ("under_bed_lights",)
+        if self._has_music_mixer and self._coordinator.controller_state.get(MUSIC_MODE) not in (
+            None,
+            "custom",
+        ):
+            return (*unavailable, "controller_number_motosleep_treble", "controller_number_motosleep_bass")
+        return unavailable
+
+    async def _set_sync_mode(self, mode: str) -> None:
+        if not self.profile.sync_mode:
+            raise self.not_supported("Synchronization mode")
+        await self.write_command(ascii_command(33049, _SYNC_OPTIONS.index(mode)))
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        specs: list[ControllerSelectSpec] = []
+        if self._has_music_mixer:
+            specs.append(
+                ControllerSelectSpec(
+                    str(MUSIC_MODE),
+                    "l2motion_sound_mode",
+                    MUSIC_MODE,
+                    tuple(MOTOSLEEP_EQ),
+                    lambda controller, value: require_controller(
+                        controller, MotoSleepController
+                    )._set_music_mode(value),
+                )
+            )
+        if self.profile.sync_mode:
+            specs.append(
+                ControllerSelectSpec(
+                    str(SYNC_MODE),
+                    str(SYNC_MODE),
+                    SYNC_MODE,
+                    _SYNC_OPTIONS,
+                    lambda controller, value: require_controller(
+                        controller, MotoSleepController
+                    )._set_sync_mode(value),
+                )
+            )
+        return tuple(specs)
+
+    async def _amplifier_key(self, opcode: int) -> None:
+        commands = ((MOTO_AMP_CLEAR, 0), (opcode, 0))
+        if not 0x88B8 <= opcode <= 0x88BF:
+            await self._binary_sequence(commands)
+            return
+        link = self._link()
+        await asyncio.sleep(0.1)
+        if opcode in (0x88BC, 0x88BD) and self.profile.moto_page != "A":
+            await self._binary_sequence(commands, link=link)
+            return
+
+        async def release() -> None:
+            await self._write_on_link(link, binary_command(0), repeat_count=6, release=True)
+
+        async with self.releasing(release):
+            await self._binary_sequence(commands, link=link)
+            await asyncio.sleep(0.1)
+
+    async def _calibrate(self) -> None:
+        if self.profile.moto_page is None:
+            raise self.not_supported("Calibrate level position")
+        await self._send_action(0x843A)
+
+    async def _reset_receiver(self) -> None:
+        if self.profile.moto_page is None:
+            raise self.not_supported("Factory reset")
+        link = self._link()
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        await self._write_on_link(link, binary_command(0x6AAA))
+        await asyncio.sleep(max(0, started + 1 - loop.time()))
+        await self._write_on_link(link, binary_command(0), repeat_count=5, interval_ms=200)
+        await asyncio.sleep(max(0, started + 2 - loop.time()))
+        await self._write_on_link(link, binary_command(0x5555), repeat_count=4, interval_ms=200)
+
+    @property
+    def supports_receiver_configuration(self) -> bool:
+        # A MOTO name outside the model pattern can reach CONFIG NAME directly.
+        return (
+            self.profile.transport is MotoSleepTransport.MOTO_BINARY
+            and "AUDIO" not in (self._device_name or "").upper()
+        )
+
+    async def configure_receiver(self, name: str) -> None:
+        if not self.supports_receiver_configuration:
+            raise self.not_supported("Receiver configuration")
+        await self._binary_sequence(configuration_words(name), interval_ms=200)
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return True
+
+    def controller_button_available(self, key: str) -> bool:
+        if not key.startswith("motosleep_"):
+            return super().controller_button_available(key)
+        return any(spec.key == key for spec in self.controller_button_specs)
+
+    @property
+    def _speaker_keys(self) -> dict[str, tuple[str, int]]:
+        page = self.profile.moto_page
+        if page is None or not self.profile.speaker:
+            return {}
+        up, down = (0x88BC, 0x88BD) if page == "A" else (0x88BD, 0x88BC)
+        keys = MOTO_AMP_STEPS | {
+            "volume_up": ("Music volume up", up),
+            "volume_down": ("Music volume down", down),
+        }
+        if page != "A":
+            keys["light"] = ("Toggle speaker light", 0x88C2)
+        return keys
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs: list[ControllerButtonSpec | None] = []
+        page = self.profile.moto_page
+        if self.profile.shared_vibrators:
+            for zone, label in enumerate(("Cycle head vibration", "Cycle foot vibration")):
+                specs.append(
+                    catalog_button(
+                        f"motosleep_vibration_{zone}",
+                        label,
+                        partial(_vibration_button, zone=zone),
+                        kind=Kind.MASSAGE,
+                    )
+                )
+        if page in HEADBOARD_FAN_VALUES:
+            specs.append(
+                catalog_button(
+                    "motosleep_fan",
+                    "Cycle fan speed",
+                    _fan_button,
+                    kind=Kind.CLIMATE,
+                )
+            )
+        if page == "0":
+            for key, label, opcode in (
+                ("up", "Music volume up", 0x83A6),
+                ("down", "Music volume down", 0x83A7),
+            ):
+                specs.append(
+                    catalog_button(
+                        f"motosleep_volume_{key}",
+                        label,
+                        partial(_wrs_volume_button, opcode=opcode),
+                        kind=Kind.AUDIO,
+                    )
+                )
+        specs.extend(
+            catalog_button(
+                f"motosleep_speaker_{key}",
+                label,
+                partial(_amp_button, key=key),
+                kind=Kind.AUDIO,
+                config=key.startswith("pair"),
+            )
+            for key, (label, _) in self._speaker_keys.items()
+        )
+        if page is not None:
+            specs.extend(
+                catalog_button(
+                    f"motosleep_{key}",
+                    label,
+                    _confirmation_required,
+                    confirmed_press_fn=operation,
+                    enforce_confirmation=True,
+                    config=True,
+                    combine_sides=False,
+                    enabled=False,
+                )
+                for key, label, operation in (
+                    ("calibrate", "Calibrate level position", _calibrate_button),
+                    ("reset", "Factory reset", _reset_button),
+                )
+            )
+        if self.profile.save_flat is not None:
+            specs.append(
+                catalog_button(
+                    "motosleep_save_flat",
+                    "Save flat position",
+                    _confirmation_required,
+                    confirmed_press_fn=_save_flat_button,
+                    kind=Kind.SAVE,
+                    enforce_confirmation=True,
+                    combine_sides=False,
+                )
+            )
+        return tuple(spec for spec in specs if spec is not None)
+
     async def _massage(self, key: str) -> None:
         action = self.profile.massage.get(key)
         if action is None:
@@ -836,5 +1842,56 @@ class MotoSleepController(BedController):
 
 
 async def build_controller(ctx: BuildContext) -> MotoSleepController:
-    """Build the controller with the BLE name."""
-    return MotoSleepController(ctx.coordinator, device_name=ctx.device_name)
+    """Route by the receiver's local name even when the OS supplies an alias."""
+    local_name = ctx.advertisement_local_name
+    if resolve_motosleep_profile(local_name) is not LEGACY:
+        return MotoSleepController(ctx.coordinator, advertised_local_name=local_name)
+    for name in (
+        ctx.data.get(CONF_BLE_DEVICE_NAME),
+        ctx.device_name,
+        ctx.advertisement_name,
+    ):
+        if isinstance(name, str) and resolve_motosleep_profile(name) not in (LEGACY, MOTO_UNKNOWN):
+            return MotoSleepController(ctx.coordinator, device_name=name)
+    return MotoSleepController(ctx.coordinator, device_name=local_name or ctx.device_name)
+
+
+async def _vibration_button(controller: BedController, *, zone: int) -> None:
+    await require_controller(controller, MotoSleepController)._cycle_vibration(zone)
+
+
+async def _fan_button(controller: BedController) -> None:
+    await require_controller(controller, MotoSleepController)._cycle_fan()
+
+
+async def _amp_button(controller: BedController, *, key: str) -> None:
+    bed = require_controller(controller, MotoSleepController)
+    if (command := bed._speaker_keys.get(key)) is None:
+        raise bed.not_supported("Speaker")
+    await bed._amplifier_key(command[1])
+
+
+async def _wrs_volume_button(controller: BedController, *, opcode: int) -> None:
+    bed = require_controller(controller, MotoSleepController)
+    if bed.profile.moto_page != "0":
+        raise bed.not_supported("Music volume")
+    await bed._send_action(opcode)
+
+
+async def _save_flat_button(controller: BedController) -> None:
+    bed = require_controller(controller, MotoSleepController)
+    if (opcode := bed.profile.save_flat) is None:
+        raise bed.not_supported("Save flat position")
+    await bed._send_action(opcode)
+
+
+async def _confirmation_required(controller: BedController) -> None:
+    raise invalid("button_confirmation_required")
+
+
+async def _calibrate_button(controller: BedController) -> None:
+    await require_controller(controller, MotoSleepController)._calibrate()
+
+
+async def _reset_button(controller: BedController) -> None:
+    await require_controller(controller, MotoSleepController)._reset_receiver()

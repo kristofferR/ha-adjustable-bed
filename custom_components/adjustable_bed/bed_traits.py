@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_MOTECK_BED_CONTROL,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOTOSLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
@@ -1522,6 +1523,9 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
     },
     (BED_TYPE_STAREEP, "mi70"): DeviceKind.MATTRESS,
     ("ar_connect", "headboard"): DeviceKind.HEADBOARD,
+    (BED_TYPE_MOTOSLEEP, "motosleep_moto_headboard_a"): DeviceKind.HEADBOARD,
+    (BED_TYPE_MOTOSLEEP, "motosleep_moto_headboard_b"): DeviceKind.HEADBOARD,
+    (BED_TYPE_MOTOSLEEP, "motosleep_moto_lift_table"): DeviceKind.LIFT,
     (BED_TYPE_DOUBLESLEEP, "p3"): DeviceKind.SENSOR,
     **{
         (bed_type, variant): DeviceKind.SENSOR

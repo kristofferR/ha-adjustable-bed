@@ -18,10 +18,9 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
-from typing import ClassVar, Final, Literal
+from typing import Final, Literal
 
 from ..codec.motomotion import decimal_fields
-from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 Command = str | int
 MotorPair = tuple[Command, Command]
@@ -48,7 +47,7 @@ ALARM_CODES: Final = ("0017", "0118", "0219")
 # Status reports by token count: the R, G, B and timer tokens. 75-token reports
 # also carry the alarm hour, minute and strength.
 STATUS_LIGHT_TOKENS: Final[Mapping[int, tuple[int, int, int, int]]] = MappingProxyType(
-    {39: (18, 19, 20, 30), 71: (18, 19, 20, 30), 75: (28, 29, 30, 54)}
+    {39: (18, 19, 20, 30), 44: (18, 19, 20, 30), 71: (18, 19, 20, 30), 75: (28, 29, 30, 54)}
 )
 STATUS_ALARM_TOKENS: Final = (8, 9, 11)
 # A status report runs from `$` to CR.
@@ -83,9 +82,6 @@ class MotoSleepTransport(StrEnum):
 class MotoSleepProfile:
     """One app's controls for one advertised-name branch (``profile_id``)."""
 
-    # No hold: movement repeats the configured pulses.
-    execution: ClassVar[ExecutionCapabilities] = NO_EXECUTION_CAPABILITIES
-
     key: ProfileKey
     profile_id: str
     transport: MotoSleepTransport
@@ -109,6 +105,18 @@ class MotoSleepProfile:
     swing: Command | None = None
     synchro: tuple[int, int] | None = None
     auxiliary_action: Command | None = None
+    periodic: bool = False
+    held_presets: bool = False
+    short_up_actions: frozenset[str] = frozenset()
+    alternate_stop: frozenset[str] = frozenset()
+    named_stop: bool = True
+    moto_page: str | None = None
+    speaker: bool = False
+    vibration: bool = False
+    shared_vibrators: bool = False
+    binary_alarm: bool = False
+    sync_mode: bool = False
+    save_flat: int | None = None
 
 
 def _frozen(mapping: Mapping[str, Command | MotorPair] | None = None) -> Mapping:
@@ -250,6 +258,7 @@ _PANEL_COMMANDS: Final[Mapping[str, str]] = MappingProxyType(
         "six_new": "OT",
         "seven": "aABCDOUVZ",
         "eight": "aAORSTUVZ",
+        "eight_new": "aAORSTUVZ",
         "nine": "O",
         "wr1140": "aABCDORSTUVZ",
         "a15": "aAORSTUVZ",
@@ -292,8 +301,8 @@ def _hhc_panel(model: str, option: str) -> str:
         return "wr1140"
     if first == "3" or model in ("65", "75"):
         return "three"
-    if first in "56" and option == "I":
-        return "five_new" if first == "5" else "six_new"
+    if first in "568" and option == "I":
+        return {"5": "five_new", "6": "six_new", "8": "eight_new"}[first]
     return {
         "0": "zero",
         "2": "two",
@@ -308,8 +317,6 @@ def _hhc_panel(model: str, option: str) -> str:
 
 def _hhc_motors(panel: str, model: str, options: str) -> dict[str, MotorPair]:
     """The sections a panel draws, each with the pair of keys it repeats."""
-    if panel == "j":  # Three bars with binary commands and no label.
-        return {}
     if panel == "one":  # Also the panel of every unknown model.
         row = {"1": "11", "2": "12", "6": "16"}.get(model[1], "1")
     else:
@@ -351,7 +358,35 @@ def _released_motors(
 
 def _resolve_hhc(name: str) -> MotoSleepProfile:
     model, options = name[8:10].upper(), name[10:14].upper()
+    wrapped = options[1] == "M"
+    power_bob = not wrapped and model[0] in _POWER_BOB_MODELS
     panel = _hhc_panel(model, options[3])
+    if power_bob and panel == "eight_new":
+        panel = "eight"
+    if panel == "j":
+        # The app orders these by rocker position and gives them no axis names.
+        return MotoSleepProfile(
+            "motosleep",
+            "motosleep_hhc_j",
+            MotoSleepTransport.HHC_ASCII,
+            _frozen(
+                {
+                    "rocker_1": (0x0002, 0x0001),
+                    "rocker_2": (0x000A, 0x0005),
+                    "rocker_3": (0x0008, 0x0004),
+                }
+            ),
+            _frozen(),
+            stop=(0, 6, 100),
+            periodic=True,
+            speaker=options[1] == "M",
+            wrapped=options[1] == "M",
+            alarm=options[1] == "E",
+            binary_alarm=options[1] == "E",
+            rgb_light=True,
+            motion_timer=True,
+            rgb_step_ms=MOTOSLEEP_RGB_STEP_MS,
+        )
     commands = _MODEL_COMMANDS.get(model, _PANEL_COMMANDS[panel])
     if panel == "seven" and options[3] == "Z":
         commands += "T"
@@ -359,8 +394,6 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
     released = _released_motors(panel, model, sections)
     key_of = {keys: key for key, keys in released.items()}
     motors = {key_of.get(keys, section): keys for section, keys in sections.items()}
-    wrapped = options[1] == "M"
-    power_bob = not wrapped and model[0] in _POWER_BOB_MODELS
     profile = _profile(
         "power_bob" if power_bob else "motosleep",
         f"power_bob_{panel}" if power_bob else f"motosleep_hhc_{panel}",
@@ -379,16 +412,49 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
         rgb_step_ms=RGB_STEP_MS if power_bob else MOTOSLEEP_RGB_STEP_MS,
         motor_labels=_frozen(dict(zip(motors, sections, strict=True))),
         spare_motors=_frozen({k: keys for k, keys in released.items() if k not in motors}),
-        stop=None if panel == "j" else profile.stop,
+        periodic=not power_bob and panel in ("i", "wr1140"),
+        held_presets=not power_bob and panel == "wr1140",
+        short_up_actions=frozenset({"tilt_down", "flat"})
+        if not power_bob and panel == "zero"
+        else frozenset(),
+        speaker=wrapped,
         motion_timer=True,
         alarm=name[11] == "E",
+        binary_alarm=not power_bob and name[11] == "E",
+        sync_mode=not power_bob and options[3] == "X",
         # MainPanel sends 00012 when the current bind state is false and 00015 when
         # it is true.  Store desired-state opcodes as (enable, disable).
         synchro=(12, 15) if not power_bob and panel in _SYNCHRO_PANELS else None,
     )
 
 
-_MOTO_RE = re.compile(r"^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)")
+_MOTO_RE = re.compile(r"^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)", re.ASCII)
+_MOTO_CONFIGURATION_RE = re.compile(r"MOTO[BS][0-9]{4}[BCD][A-Za-f]NN0")
+WR219_ALTERNATE_STOP: Final = frozenset({"head_tilt", "lift", "foot_tilt"})
+HEADBOARD_FAN_VALUES: Final = {"A": (0, 200, 255), "B": (2000, 14, 0)}
+WRS_VIBRATOR_PAGES: Final = frozenset("024578")
+WRS_MASSAGE_BANKS: Final = ((0x82DC, 0x8340), (0x8408, 0x8412))
+WRS_SOUND_BANK: Final = 0x8214
+MOTO_AMP_CLEAR: Final = 0x8129
+MOTO_RGB_TIMERS: Final = {"Off": 0, "10 sec": 10}
+MOTO_RGB_TIMER_MAX_SECONDS: Final = 120 * 60 + 59
+MOTO_AMP_STEPS: Final = {
+    "treble_up": ("Treble up", 0x88B8),
+    "treble_down": ("Treble down", 0x88B9),
+    "bass_up": ("Bass up", 0x88BA),
+    "bass_down": ("Bass down", 0x88BB),
+    "vibration_up": ("Sound vibration up", 0x88BE),
+    "vibration_down": ("Sound vibration down", 0x88BF),
+    "power": ("Toggle speaker power", 0x88C0),
+    "pair": ("Pair speaker", 0x88C1),
+    "pair_double": ("Pair speaker, double tap", 0x88C3),
+}
+MOTOSLEEP_EQ: Final = {
+    "custom": (11, 11, 11),
+    "vocal": (15, 19, 17),
+    "cinema": (18, 16, 15),
+    "entertainment": (10, 5, 5),
+}
 
 # Name index 7 -> page, and its motors from the page's BarButton instances.
 _MOTO_MOTORS: dict[str, tuple[str, dict[str, MotorPair]]] = {
@@ -458,8 +524,18 @@ _MOTO_MOTORS: dict[str, tuple[str, dict[str, MotorPair]]] = {
     ),
     "9": (
         "wr219",
-        {"back": (0x000A, 0x0005), "lumbar": (0x0200, 0x0100), "legs": (0x00A0, 0x0050)},
+        {
+            "back": (0x000A, 0x0005),
+            "lumbar": (0x0200, 0x0100),
+            "legs": (0x00A0, 0x0050),
+            "head_tilt": (0x9031, 0x9032),
+            "lift": (0x9033, 0x9034),
+            "foot_tilt": (0x9035, 0x9036),
+        },
     ),
+    "A": ("headboard_a", {}),
+    "B": ("headboard_b", {}),
+    "T": ("lift_table", {"lift": (0x0008, 0x0004)}),
 }
 
 
@@ -470,11 +546,13 @@ def _moto_page(page: str) -> MotoSleepProfile:
     if page == "9":
         presets = {"flat": 0x5555, "anti_snore": 0x8009, "zero_g": 0x800B}
         swing = 0x9089
+    elif page in "ABT":
+        presets = {}
     else:
         presets = {"flat": 0x800E, "anti_snore": 0x8009, "tv": 0x800A, "zero_g": 0x800B}
         if page == "8":
             swing = 0x8014
-    slots = {"8": 1, "9": 0}.get(page, 2)  # Swing takes the place of memory 2.
+    slots = {"8": 1, "9": 0, "A": 0, "B": 0, "T": 0}.get(page, 2)
 
     return MotoSleepProfile(
         key="motosleep",
@@ -484,11 +562,15 @@ def _moto_page(page: str) -> MotoSleepProfile:
         presets=_frozen(presets),
         memory_recall=(0x800C, 0x800D)[:slots],
         memory_save=(0x811D, 0x811E)[:slots],
-        # The app's remaining model flags select runtime massage/audio tables.
-        # Do not infer bed capabilities or friendly labels without those tables.
-        stop=((0x9088, 1), 6, 100) if page == "9" else ((0x0000, 0), 5, 100),
+        light_toggle=0x88C4 if page in "AB" else 0x812E if page in "012345678" else None,
+        stop=(0, 6, 100) if motors else None,
         write_with_response=True,
         swing=swing,
+        periodic=bool(motors),
+        alternate_stop=WR219_ALTERNATE_STOP if page == "9" else frozenset(),
+        moto_page=page,
+        shared_vibrators=page in WRS_VIBRATOR_PAGES,
+        save_flat=0x811F if page in "023456" else None,
     )
 
 
@@ -503,6 +585,15 @@ MOTO_UNKNOWN: Final = MotoSleepProfile(
     motors=_frozen(),
     presets=_frozen(),
 )
+
+
+def configuration_words(name: str) -> tuple[tuple[int, int], ...]:
+    """The CONFIG NAME form's seven fields and three fixed trailing values."""
+    if _MOTO_CONFIGURATION_RE.fullmatch(name) is None:
+        raise ValueError("Invalid MotoSleep receiver configuration")
+    return tuple((0x81AB + index, ord(character)) for index, character in enumerate(name[4:]))
+
+
 # Manual configurations created before model routing had no reliable local
 # name. Keep their prior two-axis behavior, but do not expose speculative
 # auxiliary, massage, light, memory, or sync entities.
@@ -517,9 +608,23 @@ LEGACY: Final = _profile(
 
 
 def _resolve_moto(name: str) -> MotoSleepProfile:
-    if _MOTO_RE.match(name) is None or len(name) != NAME_LENGTH:
+    # The historical integration accepted folded names. Prefer the original
+    # name because the lower-case feature letters encode extra bits.
+    match = _MOTO_RE.match(name) or _MOTO_RE.match(name.upper())
+    if match is None:
         return MOTO_UNKNOWN
-    return MOTO_PAGES.get(name[7], MOTO_UNKNOWN)
+    _, _, page, _, led, feature, alarm, _, _ = match.groups()
+    mask = ord(feature) - (ord("A") if feature.isupper() else 0x47)
+    delay = feature == "e" or (feature != "f" and bool(mask & 1))
+    return replace(
+        MOTO_PAGES.get(page, MOTO_PAGES["0"]),
+        rgb_light=led == "D" or (led == "C" and delay),
+        rgb_step_ms=MOTOSLEEP_RGB_STEP_MS,
+        named_stop=page not in {"6", "9"} or bool(mask & 16),
+        speaker=bool(mask & 8),
+        vibration=bool(mask & 4),
+        binary_alarm=alarm == "A" or name[11:12] == "E",
+    )
 
 
 def resolve_motosleep_profile(device_name: str | None) -> MotoSleepProfile:
@@ -527,7 +632,7 @@ def resolve_motosleep_profile(device_name: str | None) -> MotoSleepProfile:
     name = (device_name or "").rstrip("\0")  # Some receivers pad it to 16 bytes.
     upper_name = name.upper()
     if upper_name.startswith("MOTO"):
-        return _resolve_moto(upper_name)
+        return _resolve_moto(name)
     if "HHC" in upper_name and len(name) >= NAME_LENGTH:
         return _resolve_hhc(name)
     return LEGACY

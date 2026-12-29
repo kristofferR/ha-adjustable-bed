@@ -14,8 +14,7 @@
 - **MotoSleep / Power Bob:** beds with HHC (Hangzhou Huaci) controllers and
   Power Bob. Device names contain "HHC" (e.g., `HHC3611243CDEF`,
   `HHC0069815CDEF`).
-- Binary MOTO beds with exact 14-character `MOTOB...` or `MOTOS...` names
-  (MotoSleep app).
+- Binary `MOTOB...` and `MOTOS...` receivers, including headboards and lift tables.
 - Dedicated MotoSleep model pages: WR1140, the WRS14 series (WRS14Dmm,
   WRS14ms), WRS16ms, WRS18ms, WRS20ms, WRS20ms Swing, WRS23ms, WRS27ms, WRC30Mms
   and WR219.
@@ -43,7 +42,7 @@
 | ✅ | [ErgoBed Control](https://play.google.com/store/apps/details?id=com.FOA.ergobed) 1.0.3 | `com.FOA.ergobed` | [ErgoBed Control](#ergobed-control) |
 | ✅ | [Adjustable Lift Bed](https://play.google.com/store/apps/details?id=com.MotoPalliser.AjustableBeds) 1.0.4 (2025060301) | `com.MotoPalliser.AjustableBeds` | [Adjustable Lift Bed](#adjustable-lift-bed) |
 | ✅ | [MotoMotion](https://play.google.com/store/apps/details?id=com.HHC.MotoMotion) 3.1.9 (code 2026051101) | `com.HHC.MotoMotion` | [MotoMotion](#motomotion) |
-| ✅ | [MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) 5.1.5 (`2026071001`) | `com.HHC.MotoSleep` | [MotoSleep](#motosleep) |
+| ✅ | [MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) 5.1.7 (`2026092801`) | `com.HHC.MotoSleep` | [MotoSleep](#motosleep) |
 | ✅ | [Power Bob for Adjustable Bed](https://play.google.com/store/apps/details?id=com.HHC.PowerBob) 2.0.3 (`2025061101`) | `com.HHC.PowerBob` | [Power Bob](#power-bob) |
 | ✅ | [VivaSleep](https://play.google.com/store/apps/details?id=com.vivasleep.bed) 1.0.4 | `com.vivasleep.bed` | [VivaSleep](#vivasleep) |
 | ✅ | [Dreams by Hollywood](https://play.google.com/store/apps/details?id=com.hollywoodbed.dreams) 1.0.0 (`2026072801`) | `com.hollywoodbed.dreams` | [Dreams by Hollywood](#dreams-by-hollywood) |
@@ -59,12 +58,12 @@
 | Memory Presets | ✅ 0–4 slots, recall and save, by panel | ✅ 2 slots on most profiles; none on WR219 and the smallest panels | ✅ 2 slots on most profiles; none on the smallest panels | ❌ | ✅ 0 or 2 slots; Panel E snore save |
 | Zero-G / Anti-Snore / TV / Flat | Home only | ✅ By model | ✅ By model | Flat | ✅ By layout |
 | Swing | ❌ | ✅ WRS20ms Swing and WR219 | ❌ | ❌ | ❌ |
-| Massage | ✅ Level controls, by model name | ✅ Head/foot toggles, intensity steps, stop, by model | ✅ Head/foot toggles, intensity steps, stop, by model | ❌ | ✅ Buttons, by layout |
+| Massage | ✅ Level controls, by model name | ✅ Head/foot vibration, sound vibration, intensity steps and stop, by model | ✅ Head/foot vibration, sound vibration, intensity steps and stop, by model | ❌ | ✅ Buttons, by layout |
 | Heat | ✅ Level or cycle controls, by model | ❌ | ❌ | ❌ | ❌ |
 | Lights | ✅ Light cycle or toggle; RGB and timer where the panel has them | ✅ Under-bed toggle or RGB, by model | ✅ Toggle, by model; RGB by name; motion sensor timer | ❌ | ✅ Toggle, RGB and shutdown minutes where the layout has them |
 | Split-King Sync | ❌ | ✅ Panels F, G, H, WR1140 and the `New` variants | ❌ | ❌ | ✅ On layouts that have it |
-| Clock and alarm | ❌ | ❌ | ✅ By name | ❌ | ✅ Alarm only, by name |
-| Music / Audio | ✅ Equalizer controls; playback buttons on some panels | ❌ Not supported, see [Notes](#notes) | ❌ Not supported | ❌ | ❌ Not supported |
+| Clock and alarm | ❌ | ✅ Alarm, by model | ✅ By name | ❌ | ✅ Alarm only, by name |
+| Music / Audio | ✅ Equalizer controls; playback buttons on some panels | ✅ HHC sound modes and MOTO speaker controls, by model | ❌ Not supported | ❌ | ❌ Not supported |
 | User postures | ✅ Measure positions, four saved postures, fine tuning | ❌ | ❌ | ❌ | ❌ |
 | Side selection | ✅ Left/right on sofas whose name has `S` as its 11th character; remembered across reconnects | ❌ | ❌ | ❌ | ❌ No side choice; two receivers can be paired in Home Assistant |
 | Binding | ✅ Bind and unbind, as the app does | ❌ | ❌ | ❌ | Not needed |
@@ -362,13 +361,17 @@ at index 8 and `5` at index 9, which selects the Power Bob A15 panel.
 - Home Assistant drives a model that Power Bob knows as Power Bob does. The models
   `E` to `J`, unknown models and names with `M` as character 11 follow MotoSleep.
   Unknown models get the app's default panel, One.
-- Binary MOTO beds use exact 14-character `MOTOB...` or `MOTOS...` names matching
+- Binary MOTO receivers use names beginning with the 14-character `MOTOB...` or `MOTOS...` names matching
   `^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)`. Character 7
-  selects ten bed pages: WRS23ms, WRS14Dmm, WRS18ms, WRS14ms, WRS20ms, WRS16ms,
-  WRC30Mms, WRS27ms, WRS20ms Swing, and WR219. With a letter there it is a
-  headboard or lift table, which Home Assistant does not suggest as a bed.
-- Matching ignores letter case and empty bytes at the end of a name. Protocol
-  command letters remain case-sensitive.
+  selects the control page: WRS23ms, WRS14Dmm, WRS18ms, WRS14ms, WRS20ms, WRS16ms,
+  WRC30Mms, WRS27ms, WRS20ms Swing, and WR219. Pages A and B select a
+  headboard, and T selects a lift table. Other valid page letters open WRS23ms.
+- Home Assistant retains the advertised spelling. Lowercase feature letters
+  `a` through `f` encode additional combinations. Trailing zero bytes are ignored.
+  A recognized packet name from a live connection is saved for that receiver.
+  Each side of a pair can recover its own controls when a later scan only has
+  a Bluetooth alias. The integration refreshes those controls when the
+  receiver profile changes on reconnect.
 - Malformed MOTO names receive no speculative controls. Manual configurations
   without a usable advertised name keep a conservative two-axis fallback (see
   [Legacy route](#legacy-route)).
@@ -420,7 +423,7 @@ their "Foot". The apps' own model list gives the same number of motors.
 | `Ex` / `Fx` | E / F | none / Legs |
 | `Gx` / `Hx` | G / H | Legs, Lumbar `$p`/`$q` / Legs, Tilt `$p`/`$q` |
 | `Ix` | I | none |
-| `Jx` | J | no motors, not even Back: see [MotoSleep](#motosleep) |
+| `Jx` | J | Three binary rockers, numbered left to right |
 | anything else | One | as `1x` |
 
 - Unless the table says otherwise, Neck and Tilt are `$P`/`$Q` and Lumbar is `$p`/`$q`.
@@ -511,12 +514,12 @@ sends `$W`, which stores the current position for Anti-snore.
 
 #### Evidence
 
-Based on MotoSleep 5.1.5 and Power Bob 2.0.3; the legacy route sends the pre-v5
+Based on MotoSleep 5.1.5 and 5.1.7 and Power Bob 2.0.3; the legacy route sends the pre-v5
 controller's frames. See [Analysis provenance](#analysis-provenance).
 
 ### MotoSleep
 
-**App:** [MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) 5.1.5 (`2026071001`), `com.HHC.MotoSleep`
+**App:** [MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) 5.1.7 (`2026092801`), `com.HHC.MotoSleep`
 
 **Status:** Partly tested (the original HHC models are tested; the other profiles and MOTO binary pages need testing)
 
@@ -543,30 +546,39 @@ Wrapped names leave out its `$z`.
   brightness and motion sensor timer for `D`, and only the timer for the rest. The
   others keep the color light that earlier releases offered; it may do nothing.
   Its color steps are 100 ms apart, Power Bob's 20 ms.
-- Panel J draws three bars with the binary commands `0x0002`/`0x0001`,
-  `0x000A`/`0x0005` and `0x0008`/`0x0004`. The app does not name what they move,
-  so they have no control.
+- Panel J exposes three numbered rockers with command pairs `0002/0001`,
+  `000A/0005` and `0008/0004`, in remote order.
+- WR1140 secondary 7 exposes Neck. Secondary 5 uses the same `$P/$Q` pair for
+  Tilt. Secondaries 6 and 8 omit that pair. WR1140 saves memory through the
+  separate Save position action.
 
 ##### MOTO binary pages
 
 **MOTO binary status:** needs testing on hardware
 
-Every page except WR219 has Flat `0x800E`, Anti-snore `0x8009`, TV `0x800A`,
+WRS and WRC bed pages have Flat `0x800E`, Anti-snore `0x8009`, TV `0x800A`,
 Zero-G `0x800B`, memory recall `0x800C`/`0x800D` and save `0x811D`/`0x811E`.
 Motor labels follow each page's app buttons.
 
-| Char 7 | Page | Motors (up/down) | Extras |
+<!-- generated:motosleep-pages -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Page character | Motors (up/down) | Memory slots | Special controls |
 |---|---|---|---|
-| `0` | WRS23ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | |
-| `1` | WRS14Dmm | Back `0x0020`/`0x0010`, legs `0x0200`/`0x0100`, head `0x0002`/`0x0001` | |
-| `2` | WRS18ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | |
-| `3` | WRS14ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, feet `0x0008`/`0x0004` | |
-| `4` | WRS20ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | |
-| `5` | WRS16ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, feet `0x0008`/`0x0004` | |
-| `6` | WRC30Mms | Neck `0x0020`/`0x0010`, back `0x0002`/`0x0001`, lumbar `0x0080`/`0x0040`, legs `0x0008`/`0x0004` | |
-| `7` | WRS27ms | Back `0x000A`/`0x0005`, legs `0x00A0`/`0x0050`, lumbar `0x0200`/`0x0100` | |
-| `8` | WRS20ms Swing | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | Swing `0x8014`; no memory 2 |
-| `9` | WR219 | Back `0x000A`/`0x0005`, lumbar `0x0200`/`0x0100`, legs `0x00A0`/`0x0050` | Flat `0x5555`, Anti-snore `0x8009`, Zero-G `0x800B`, swing `0x9089`; no TV or memory |
+| `0` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | 2 | — |
+| `1` | back `0x0020`/`0x0010`, legs `0x0200`/`0x0100`, head `0x0002`/`0x0001` | 2 | — |
+| `2` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | 2 | — |
+| `3` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, feet `0x0008`/`0x0004` | 2 | — |
+| `4` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | 2 | — |
+| `5` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, feet `0x0008`/`0x0004` | 2 | — |
+| `6` | neck `0x0020`/`0x0010`, back `0x0002`/`0x0001`, lumbar `0x0080`/`0x0040`, legs `0x0008`/`0x0004` | 2 | — |
+| `7` | back `0x000a`/`0x0005`, legs `0x00a0`/`0x0050`, lumbar `0x0200`/`0x0100` | 2 | — |
+| `8` | back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | 1 | Swing `0x8014` |
+| `9` | back `0x000a`/`0x0005`, lumbar `0x0200`/`0x0100`, legs `0x00a0`/`0x0050`, head tilt `0x9031`/`0x9032`, lift `0x9033`/`0x9034`, foot tilt `0x9035`/`0x9036` | 0 | Swing `0x9089` |
+| `A` | — | 0 | Fan cycle (0, 200, 255) |
+| `B` | — | 0 | Fan cycle (2000, 14, 0) |
+| `T` | lift `0x0008`/`0x0004` | 0 | — |
+<!-- /generated -->
 
 #### Controls
 
@@ -588,12 +600,79 @@ WR219's distinct motor values. Common fixed commands include:
 | WRS20 Swing | `0x8014` |
 | WR219 flat, swing | `0x5555`, `0x9089` |
 | Normal release | `0x0000` / data `0x0000` |
-| WR219 release | `0x9088` / data `0x0001` |
+| WR219 upper/lower tilt and lift on let-go | `0x9088` / data `0x0001` |
+| Headboard fan and light | `0x8120` then `0x8121` for fan, `0x88c4` for light |
+| Page LED toggle and buffer clear | `0x812e` then `0x8129` |
+| MOTO alarm | `0x8444` with minutes until the selected time plus one |
 
 #### Timing
 
-Normal MOTO movement release sends command/data `0x0000/0x0000` five times at
-100 ms intervals. WR219 sends `0x9088/0x0001` six times at 100 ms intervals.
+MOTO and the HHC Panel I, J and WR1140 rockers start on the first 100 ms
+tick. Card holds use a renewable command lease. An enabled MOTO release sends
+six frames, beginning immediately and continuing at 100 ms intervals. WR219
+uses `0x9088/0x0001` on normal release of head tilt, lift and foot tilt. STOP
+and cancellation use the zero frame, as do the other rockers. LiftTable
+always uses zero. WR1140 text rockers release with five `$b` frames at 30 ms
+intervals. Its preset recall stops refreshing when the press ends.
+
+Timed holds admit refreshes only before the requested deadline and release
+as soon as the Bluetooth write lane is available. On an ESPHome proxy, a
+write already sent may take longer to settle because replies identify the
+receiver and characteristic rather than the individual request.
+If its reply times out, the integration can still attempt Stop on the original
+link. Further movement requires that link to be torn down.
+
+##### Sound and feedback
+
+HHC names with `M` at index 11 have four sound sliders. A mode change sends
+volume, treble, bass and sound vibration in one write. It uses the last sent
+volume, including after the Bluetooth link reconnects. Treble and bass edits
+are available in Custom mode.
+
+On binary MOTO receivers the Speaker feature enables amplifier buttons.
+Page A uses the vertical volume direction (`88bc` up); other pages use
+`88bd` up and also offer the speaker light key. WRS23ms has a second volume
+control in its main panel. The six WRS vibration pages use the reported mode
+and head, foot and sound vibration levels to choose their next level.
+
+<!-- generated:motosleep-sound -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| HHC sound mode | Treble | Bass | Sound vibration |
+|---|---|---|---|
+| Custom | 11 | 11 | 11 |
+| Vocal | 15 | 19 | 17 |
+| Cinema | 18 | 16 | 15 |
+| Entertainment | 10 | 5 | 5 |
+
+| MOTO speaker key | Frame after buffer clear |
+|---|---|
+| Treble up | `24 23 88 B8 00 00 30 41 0D` |
+| Treble down | `24 23 88 B9 00 00 31 41 0D` |
+| Bass up | `24 23 88 BA 00 00 32 41 0D` |
+| Bass down | `24 23 88 BB 00 00 33 41 0D` |
+| Sound vibration up | `24 23 88 BE 00 00 36 41 0D` |
+| Sound vibration down | `24 23 88 BF 00 00 37 41 0D` |
+| Toggle speaker power | `24 23 88 C0 00 00 48 41 0D` |
+| Pair speaker | `24 23 88 C1 00 00 49 41 0D` |
+| Pair speaker, double tap | `24 23 88 C3 00 00 4B 41 0D` |
+
+Speaker controls start with `24 23 81 29 00 00 A8 41 0D`.
+
+| WRS vibration control | First command in level bank |
+|---|---|
+| Head (DC motor) | `0x82dc` |
+| Foot (DC motor) | `0x8340` |
+| Head (vibrator) | `0x8408` |
+| Foot (vibrator) | `0x8412` |
+| Sound vibration | `0x8214` |
+<!-- /generated -->
+
+MOTO status reports provide headboard fan and light state, WRS vibration
+levels, and the configured alarm where available. No motor angles are reported.
+On toggle-only headboards, turning the light on or off requires power feedback
+from the current link. The explicit toggle is available as soon as the link is
+connected.
 
 ### Power Bob
 
@@ -2186,30 +2265,13 @@ Based on SS-Sleep 1.0.0. `tests/ss_sleep_vectors.py` holds its frames, and
 
 ## Notes
 
-- Audio-only code is deliberately excluded. `AUDIO`, `YbAudio`, `MotoAMP`,
-  speakers, music, and volume controls are not adjustable-bed functions in the
-  MotoSleep and Power Bob profiles. Physical bed swing/rocking commands remain
-  supported. MotoMotion's music controls are its own app's feature.
+The speaker controls address the entertainment hardware in the bed. The
+similarly named audio-only app screen has no effective Unbind action.
 
 ### Analysis provenance
 
-Based on MotoMotion 3.1.9 (`com.HHC.MotoMotion`), MotoSleep 5.1.5
+Based on MotoMotion 3.1.9 (`com.HHC.MotoMotion`), MotoSleep 5.1.5 and 5.1.7
 (`com.HHC.MotoSleep`) and Power Bob 2.0.3 (`com.HHC.PowerBob`).
-
-### Deferred user validation
-
-The MotoSleep and Power Bob app-selected bytes, frames, callsites, timing, and
-routing are checked against the app. The following need owners' beds or the app's runtime tables:
-
-- Assign product-facing lumbar/neck/tilt labels to every neutral HHC auxiliary
-  entity.
-- Bind every binary MOTO massage table member to a model-specific zone, mode,
-  intensity, and off label. The five exact command families are known, but the
-  generic callsite obtains their per-product mapping at runtime.
-- Confirm friendly units for RGB, alarm, bind, and sync notification fields.
-
-Until then, the integration does not guess these meanings.
-
 Based on Bedgear 2.0.1 (`2024031901`).
 
 ### Intellibed Sleep Genius (HHC)

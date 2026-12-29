@@ -3058,7 +3058,31 @@ def btvibro_cases() -> Iterator[Case]:
         yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
 
 
+def motosleep_cases() -> Iterator[Case]:
+    for route, rows in (
+        ("hhc_wr1140", {"neck up": "24232450520d", "neck down": "24232451520d"}),
+        ("hhc_j", {
+            "rocker 1 up": "24230002000002410d", "rocker 1 down": "24230001000001410d",
+            "rocker 2 up": "2423000a00000a410d", "rocker 2 down": "24230005000005410d",
+            "rocker 3 up": "24230008000008410d", "rocker 3 down": "24230004000004410d",
+        }),
+        ("moto_wr219", {
+            "head tilt up": "242390310000a1410d", "head tilt down": "242390320000a2410d",
+            "lift up": "242390330000a3410d", "lift down": "242390340000a4410d",
+            "foot tilt up": "242390350000a5410d", "foot tilt down": "242390360000a6410d",
+            "alternate release": "24239088000119410d",
+        }),
+        ("moto_lift_table", {"up": "24230008000008410d", "down": "24230004000004410d"}),
+        ("moto_wrc30mms", {"save flat": "2423811f00009e410d"}),
+    ):
+        yield Case(
+            "motosleep", route, scenario(f"motosleep:{route}"),
+            {key: bytes.fromhex(value) for key, value in rows.items()},
+        )
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    motosleep_cases,
     ibedflex_cases,
     btvibro_cases,
     richmat_early_cases,

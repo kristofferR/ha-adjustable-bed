@@ -1004,6 +1004,11 @@ async def create_controller(
         controller = registered
     else:
         raise ValueError(f"Unknown bed type: {bed_type}")
+    if bed_type == BED_TYPE_MOTOSLEEP:
+        from .beds.motosleep import MotoSleepController
+
+        if isinstance(controller, MotoSleepController):
+            protocol_variant = controller.profile.profile_id
     controller.static_traits = bed_traits(bed_type, protocol_variant)
     return controller
 

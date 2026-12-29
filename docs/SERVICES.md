@@ -50,6 +50,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ar_connect_mood`](#ar-connect) | Set mood colors | Sets five headboard colors, repeat and time per color. |
 | [`ar_connect_routine`](#ar-connect) | Manage local routine | Creates, edits, removes or refreshes headboard wake/sleep routines. |
 | [`rename`](#rename) | Rename Bluetooth name | Gives each selected bed a new Bluetooth name, on beds that support it. Every bed checks the name against its own rules before any name changes. This does not rename the device in Home Assistant. |
+| [`motosleep_configure_receiver`](#motosleep_configure_receiver) | Configure MotoSleep receiver | Writes the product settings encoded in one MOTO receiver's Bluetooth name. |
 | [`lower_to_flat`](#estimated-positions) | Lower to flat | Lowers the selected motors for their full travel time plus a margin. It does not mark the bed as flat: use Mark estimated position flat afterwards. |
 | [`estimate_save_position`](#estimated-positions) | Save estimated position | Saves the current estimated position under a name. Every included motor needs a known estimate. |
 | [`estimate_rename_position`](#estimated-positions) | Rename estimated position | Rename a saved position, and optionally show or hide its button entity. |
@@ -3289,6 +3290,17 @@ Use [`set_alarm`](#set_alarm) to add, update or disable alarms.
 | `dimensions` | Body measurements | Three numbers in order: height, buttocks height and knee height, in centimetres. |
 | `posture` | Posture | Upright, recline, TV or lay posture. One of `upright`, `recline`, `tv` or `lay` (Lie flat). |
 | `targets` | Posture positions | Position for each of the five motors (head, base, back, lumbar and tilt), within the app's slider range. |
+
+## MotoSleep
+
+### `motosleep_configure_receiver`
+
+Select one MOTO receiver and explicitly confirm the product settings. Supply
+the complete `name` with a numeric page and the fixed `NN0` ending. For
+example, `MOTOB0005DRNN0` encodes bed, serial 00, page 0, five motors, RGB
+light, delay and STOP. The receiver uses the name to choose its controls.
+Update the saved Bluetooth name in Home Assistant if the receiver starts
+advertising the new one.
 
 ## MPE Smart Bedding
 

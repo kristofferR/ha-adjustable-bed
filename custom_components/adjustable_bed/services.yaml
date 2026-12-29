@@ -8138,3 +8138,26 @@ stagehands_register_user:
       required: true
       selector:
         text:
+
+motosleep_configure_receiver:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options:
+            - left
+            - right
+            - both
+    name:
+      required: true
+      selector:
+        text:
+    confirmed:
+      required: true
+      selector:
+        boolean:

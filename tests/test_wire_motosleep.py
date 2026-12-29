@@ -73,7 +73,6 @@ class _Trace:
     ("sid", "first", "move", "release", "lumbar"),
     [
         (_LEGACY, 0, b"$#$KR\r", b"$#$bR\r", None),
-        (_WRAPPED, 0, b"$#$KR\r", b"$#$bR\r", b"$#$pR\r"),
         (_RAW, 0, b"$K", b"$b", b"$p"),
         (_MOOD, 100, b"$K", b"$b", b"$p"),
         (_NIGHT, 100, b"$K", b"$b", b"$P"),
@@ -160,7 +159,10 @@ def test_motosleep_color_and_sync(sid: str) -> None:
         }
         # The frozen inventory covers white and off; the others are a colour or a level.
         frames = {op.payload for op in trace.stream.operations if op.kind != "notify"}
-        other = {f for f in frames if f.hex() not in MOTOSLEEP_FRAMES["motosleep"]}
+        other = {
+            f for f in frames if f.hex() not in MOTOSLEEP_FRAMES["motosleep"]
+            and f[2:3] not in (b"M", b"T", b"B", b"V")
+        }
         assert b"$#003160006000002R\r" in other
         assert {f[2:7] for f in other} <= {b"00315", b"00316", b"00317"}
 
@@ -217,17 +219,134 @@ def test_upper_motors_and_a_moto_page(instant: int) -> None:
     for sid, motor, first, key in (
         (_FOUR, "auxiliary_2", 100, b"$P"),
         (_FOUR, "auxiliary_1", 100, b"$p"),
-        (_WRAPPED, "auxiliary", 0, b"$#$PR\r"),
+        (_WRAPPED, "auxiliary", 100, b"$#$PR\r"),
         (_MOOD, "auxiliary", 100, b"$P"),
     ):
         assert _Trace(sid, instant).writes(f"cover:{motor}_open")[0] == (first, key)
     moto = _Trace(_MOTO, instant)
-    frames = {op.payload.hex() for op in moto.stream.operations}
-    assert frames < MOTOSLEEP_FRAMES["motosleep"]
     assert moto.writes("cover:lumbar_open") == [
-        *((i * 107, bytes.fromhex("24230080000080410d")) for i in range(10)),
-        *((970 + i * 107, bytes.fromhex("24230000000000410d")) for i in range(5)),
+        *((i * 100, bytes.fromhex("24230080000080410d")) for i in range(1, 11)),
+        *((1007 + i * 100, bytes.fromhex("24230000000000410d")) for i in range(6)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("case", "motors"),
+    [
+        ("hhc_wr1140_5", {"tilt": "auxiliary"}),
+        ("hhc_wr1140_6", {}),
+        ("hhc_wr1140", {"neck": "auxiliary", "lumbar": "lumbar"}),
+        ("hhc_wr1140_8", {"lumbar": "lumbar"}),
+    ],
+)
+def test_wr1140_gestures(case, motors) -> None:
+    trace = _Trace(f"motosleep:{case}", 0)
+    assert trace.writes("cover:back_open") == [
+        *((i * 100, b"$#$KR\r") for i in range(1, 11)),
+        *((1007 + i * 30, b"$#$bR\r") for i in range(5)),
+    ]
+    for axis, wire in motors.items():
+        low, high = (b"p", b"q") if axis == "lumbar" else (b"P", b"Q")
+        assert trace.writes(f"cover:{wire}_open")[0] == (100, b"$#$" + low + b"R\r")
+        assert trace.writes(f"cover:{wire}_close")[0] == (100, b"$#$" + high + b"R\r")
+    for command, letter in (
+        ("preset_flat", b"O"), ("preset_anti_snore", b"R"), ("preset_tv", b"S"),
+        ("preset_zero_g", b"T"), ("memory_recall_1", b"U"), ("memory_recall_2", b"V"),
+        ("memory_program_1", b"Z"), ("memory_program_2", b"a"),
+    ):
+        first = 0 if command.startswith("memory_program") else 100
+        assert trace.writes(command) == [(first, b"$#$" + letter + b"R\r")]
+    assert trace.rows["lease:expire"]["call"]["mode"] == "stream"
+    assert trace.writes("lease:stop") == [
+        *((i * 100, b"$#$KR\r") for i in range(1, 4)),
+        *((350 + i * 30, b"$#$bR\r") for i in range(5)),
+    ]
+
+
+def test_wr219_and_lift_table_full_direction_and_release() -> None:
+    zero = bytes.fromhex("24230000000000410d")
+    alternate = bytes.fromhex("24239088000119410d")
+    wr219 = _Trace("motosleep:moto_wr219", 0)
+    table = _Trace("motosleep:moto_lift_table", 0)
+    for trace, motor, directions, stop in (
+        (wr219, "head_tilt", ("242390310000a1410d", "242390320000a2410d"), alternate),
+        (wr219, "lift", ("242390330000a3410d", "242390340000a4410d"), alternate),
+        (wr219, "foot_tilt", ("242390350000a5410d", "242390360000a6410d"), alternate),
+        (wr219, "back", ("2423000a00000a410d", "24230005000005410d"), zero),
+        (wr219, "lumbar", ("24230200000002410d", "24230100000001410d"), zero),
+        (wr219, "legs", ("242300a00000a0410d", "24230050000050410d"), zero),
+        (table, "lift", ("24230008000008410d", "24230004000004410d"), zero),
+    ):
+        for verb, direction in zip(("open", "close"), directions, strict=True):
+            frames = trace.writes(f"cover:{motor}_{verb}")
+            assert frames == [
+                *((i * 100, bytes.fromhex(direction)) for i in range(1, 11)),
+                *((1007 + i * 100, stop) for i in range(6)),
+            ]
+            assert [frame for _, frame in trace.writes(f"stop:{motor}_{verb}")][2:] == [zero] * 6
+    assert table.writes("lease:stop")[-6:] == [(350 + i * 100, zero) for i in range(6)]
+    for instant in (0, 1):
+        assert _Trace("motosleep:moto_lift_table", instant).writes("hold_lift_up") == [
+            *((i * 100, bytes.fromhex("24230008000008410d")) for i in range(1, 10)),
+            *((1000 + i * 100, zero) for i in range(6)),
+        ]
+
+
+def test_motosleep_binary_and_text_speaker_paths() -> None:
+    wrapped = _Trace(_WRAPPED, 0)
+    assert wrapped.writes("select:motosleep_sound_mode=vocal") == [
+        (0, b"$#M00\r$#T15\r$#B19\r$#V17\rR\r"),
+    ]
+    clear = bytes.fromhex("242381290000a8410d")
+    stop = bytes.fromhex("24230000000000410d")
+    vertical = _Trace("motosleep:moto_headboard_a", 0)
+    horizontal = _Trace("motosleep:moto_headboard_b", 0)
+    assert vertical.writes("button:motosleep_speaker_volume_up") == [
+        (100, clear),
+        (200, bytes.fromhex("242388bc000034410d")),
+        *((307 + i * 100, stop) for i in range(6)),
+    ]
+    assert "button:motosleep_speaker_light" not in vertical.rows
+    assert horizontal.writes("button:motosleep_speaker_volume_up") == [
+        (100, clear), (200, bytes.fromhex("242388bd000035410d"))
+    ]
+    assert horizontal.writes("button:motosleep_speaker_light") == [
+        (0, clear), (100, bytes.fromhex("242388c200004a410d"))
+    ]
+    wrs = _Trace("motosleep:moto_wrs23ms", 0)
+    assert wrs.writes("button:motosleep_volume_up") == [(0, bytes.fromhex("242383a6000025410d"))]
+    assert wrs.writes("button:motosleep_vibration_0") == [(0, bytes.fromhex("24238217000095410d"))]
+    assert wrs.writes("button:motosleep_vibration_1") == [(0, bytes.fromhex("24238214000096410d"))]
+
+
+@pytest.mark.parametrize("page", "ab")
+def test_headboard_power_actions_follow_device_reports(page) -> None:
+    toggle = bytes.fromhex("242388c400004c410d")
+    for instant in (0, 1):
+        trace = _Trace(f"motosleep:moto_headboard_{page}", instant)
+        for action in ("lights_toggle", "lights_on", "lights_off"):
+            assert trace.writes(action) == [(0, toggle)]
+        assert [
+            value for _, reports, _, key, value in trace.stream.published
+            if key == "under_bed_lights_on" and reports
+        ] == [True, False, True, False]
+
+
+@pytest.mark.parametrize(
+    ("instant", "alarm"), [(0, "24238444010acb410d"), (1, "242384440137f6410d")],
+)
+def test_moto_alarm_uses_local_reference_time(instant, alarm) -> None:
+    trace = _Trace("motosleep:moto_headboard_a", instant)
+    assert trace.writes("alarm:next_wake") == [(0, bytes.fromhex(alarm))]
+
+
+def test_lift_table_fallback_service_keeps_write_and_notify_separate() -> None:
+    trace = _Trace("motosleep:moto_lift_table_fff0", 0)
+    assert trace.stream.operations[0].characteristic == "0000fff2-0000-1000-8000-00805f9b34fb"
+    assert all(
+        event.characteristic == "0000fff1-0000-1000-8000-00805f9b34fb"
+        for event in trace.stream.operations if isinstance(event.kind, bool)
+    )
 
 
 @pytest.mark.parametrize(

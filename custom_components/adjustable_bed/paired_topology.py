@@ -1198,8 +1198,18 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     child.commit_prepared_command(handle)
                 committed = True
 
+                async def wait_linked_result(child: BedChild, handle: CommandHandle) -> None:
+                    try:
+                        await child.async_wait_prepared_command_result(handle)
+                    except PreparedCommandInvalidated:
+                        if handle.outcome is not CommandOutcome.RELEASED:
+                            raise
+                        # An ordinary touch-up ends the lease after its cleanup settles.
+                        if error := handle.context.release_error or handle.context.hold_cleanup_error:
+                            raise error from None
+
                 result_tasks = {
-                    side: asyncio.create_task(child.async_wait_prepared_command_result(handle))
+                    side: asyncio.create_task(wait_linked_result(child, handle))
                     for side, (child, handle) in prepared.items()
                 }
                 try:

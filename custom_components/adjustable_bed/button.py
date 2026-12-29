@@ -42,6 +42,7 @@ from .const import (
     BED_TYPE_AVOCADO_2,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_MOTION_BED,
+    BED_TYPE_MOTOSLEEP,
     BED_TYPE_OCTO,
     BED_TYPE_TIMOTION_AHF,
     DOMAIN,
@@ -971,7 +972,8 @@ def _has_dynamic_buttons(runtime: EntityRuntime) -> bool:
     controller = runtime.capability_controller
     return (
         controller.has_dynamic_buttons if controller is not None
-        else runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax"
+        else runtime.bed_type == BED_TYPE_MOTOSLEEP
+        or (runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax")
     )
 
 
@@ -2147,6 +2149,8 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         # Translation key from spec.translation_key (preserves controller-specific
         # label overrides); unique_id stays on the stable spec.key.
         self._attr_translation_key = f"{spec.translation_key}_{direction}"
+        if spec.translation_placeholders:
+            self._attr_translation_placeholders = dict(spec.translation_placeholders)
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{spec.key}_{direction}_both")
         self._attr_entity_registry_enabled_default = spec.entity_registry_enabled_default
         self._no_direction = direction == "down" and spec.opens_only

@@ -683,7 +683,7 @@ def plan_commands(
         # after the receiver reports its current state.
         feedback_power = (
             name in {"lights_on", "lights_off"}
-            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave"}
+            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "motosleep"}
             and controller.supports_light_state_feedback
         )
         flag = ACTION_FLAGS.get(name)
@@ -825,6 +825,8 @@ def plan_commands(
         }.get(bed_type, STOP_AFTER_S)
         if bed_type == "bedtech" and controller.supports_single_address_pairing:
             # Preserve the app's synchronous head-down refusal before STOP.
+            scheduled = True
+        if bed_type == "motosleep" and spec.hold is not None:
             scheduled = True
         if svenson:
             scheduled, after_s = True, 0.22
