@@ -1031,6 +1031,77 @@ async def test_bluez_properties_changes_prove_fields_independently_of_rssi(
         unregister()
 
 
+@pytest.mark.parametrize("owner_changed", (False, True))
+async def test_bluez_recovers_for_loaded_entries_after_bus_failure(hass, monkeypatch, owner_changed):
+    from dbus_fast.errors import AuthError
+
+    from custom_components.adjustable_bed.beds import smartoffice_bluez
+
+    first, second = MagicMock(), MagicMock()
+    dropped = asyncio.Event()
+    ready = asyncio.Event()
+    for bus, owner in ((first, ":1.40"), (second, ":1.41")):
+        bus.connect = AsyncMock()
+        bus.call = AsyncMock(return_value=SimpleNamespace(message_type=MessageType.METHOD_RETURN, body=[owner]))
+
+    async def connected(event):
+        ready.set()
+        await event.wait()
+
+    first.wait_for_disconnect = lambda: connected(dropped)
+    second.wait_for_disconnect = lambda: connected(asyncio.Event())
+    path = f"/org/bluez/hci0/dev_{ADDRESS.replace(':', '_')}"
+    signal = Message.new_signal(path, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as", [
+        "org.bluez.Device1", {"Name": Variant("s", "Desk_BT_100")}, [],
+    ])
+    signal.sender = ":1.41"
+
+    async def subscribe(message):
+        receive = second.add_message_handler.call_args.args[0]
+        if message.member == "GetNameOwner" and owner_changed:
+            change = Message.new_signal(
+                "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                "sss", ["org.bluez", ":1.40", ":1.41"],
+            )
+            change.sender = "org.freedesktop.DBus"
+            receive(change)
+        if message.member == "AddMatch" and "PropertiesChanged" in message.body[0]:
+            receive(signal)
+        return SimpleNamespace(message_type=MessageType.METHOD_RETURN, body=[":1.40" if owner_changed else ":1.41"])
+
+    second.call = subscribe
+    interrupted = MagicMock()
+    failure = EOFError() if owner_changed else AuthError("bus closed during authentication")
+    interrupted.connect = AsyncMock(side_effect=failure)
+    connect = MagicMock(side_effect=[first, OSError("bus temporarily unavailable"), interrupted, second])
+    monkeypatch.setattr(smartoffice_bluez, "MessageBus", connect)
+    monkeypatch.setattr(smartoffice_bluez, "_RETRY_SECONDS", 0.01)
+    reports = []
+    unsubscribe = smartoffice_bluez.watch_device_fields(hass, ADDRESS, reports.append)
+    try:
+        await asyncio.wait_for(ready.wait(), 1)
+        ready.clear()
+        dropped.set()
+        await asyncio.wait_for(ready.wait(), 1)
+        first.disconnect.assert_called_once()
+        interrupted.disconnect.assert_called_once()
+        first.remove_message_handler.assert_called_once_with(first.add_message_handler.call_args.args[0])
+        assert reports[0] is None
+        assert reports[-1].changed["Name"].value == "Desk_BT_100"
+        reports.clear()
+        first.add_message_handler.call_args.args[0](signal)
+        assert not reports
+        second.add_message_handler.call_args.args[0](signal)
+        assert reports[-1].changed["Name"].value == "Desk_BT_100"
+    finally:
+        unsubscribe()
+    await asyncio.sleep(0)
+    second.disconnect.assert_called_once()
+    size = len(reports)
+    second.add_message_handler.call_args.args[0](signal)
+    assert len(reports) == size
+
+
 @pytest.mark.parametrize("variant,name", (("desk_bt", "Desk_BT_100"), ("cb24", "SMARTBEDx"), ("topsky_73p", "TopSky-73P100")))
 @pytest.mark.parametrize("initial", (True, False), ids=("interfaces_added", "repeated_properties"))
 async def test_local_startup_uses_explicit_bluez_signals(

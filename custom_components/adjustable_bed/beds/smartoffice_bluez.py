@@ -10,22 +10,24 @@ from typing import TYPE_CHECKING, Final
 
 from dbus_fast import BusType, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
-from dbus_fast.errors import DBusError
+from dbus_fast.errors import AuthError, DBusError
 from homeassistant.util.hass_dict import HassKey
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
+_RETRY_SECONDS: Final = 1.0
+_MAX_RETRY_SECONDS: Final = 60.0
 _BLUEZ = "org.bluez"
 _DEVICE = "org.bluez.Device1"
 _OBJECT_MANAGER = "org.freedesktop.DBus.ObjectManager"
 _PROPERTIES = "org.freedesktop.DBus.Properties"
 _DBUS = "org.freedesktop.DBus"
-_MATCH_RULES: Final = (
+_OWNER_RULE: Final = f"type='signal',sender='{_DBUS}',interface='{_DBUS}',member='NameOwnerChanged',arg0='{_BLUEZ}'"
+_DEVICE_RULES: Final = (
     f"type='signal',sender='{_BLUEZ}',interface='{_OBJECT_MANAGER}'",
     f"type='signal',sender='{_BLUEZ}',interface='{_PROPERTIES}',member='PropertiesChanged',arg0='{_DEVICE}'",
-    f"type='signal',sender='{_DBUS}',interface='{_DBUS}',member='NameOwnerChanged',arg0='{_BLUEZ}'",
 )
 _MONITOR: Final[HassKey[_DeviceMonitor]] = HassKey("adjustable_bed_smartoffice_bluez")
 
@@ -43,19 +45,30 @@ class DeviceFields:
 type Receiver = Callable[[DeviceFields | None], None]
 
 
+async def _add_match(bus: MessageBus, rule: str) -> bool:
+    response = await bus.call(Message(
+        destination=_DBUS, path="/org/freedesktop/DBus", interface=_DBUS,
+        member="AddMatch", signature="s", body=[rule],
+    ))
+    return response is not None and response.message_type is MessageType.METHOD_RETURN
+
+
 class _DeviceMonitor:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.receivers: dict[str, set[Receiver]] = {}
         self.task: asyncio.Task[None] | None = None
         self.owner: str | None = None
+        self._owner_revision = 0
 
     def subscribe(self, address: str, receive: Receiver) -> Callable[[], None]:
         path_tail = "dev_" + address.replace(":", "_")
         receivers = self.receivers.setdefault(path_tail, set())
         receivers.add(receive)
         if self.task is None:
-            self.task = self.hass.async_create_background_task(self.run(), "SmartOffice BlueZ Device1 signals")
+            self.task = self.hass.async_create_background_task(
+                self.run(), "SmartOffice BlueZ Device1 signals", eager_start=False,
+            )
 
         def release() -> None:
             receivers.discard(receive)
@@ -78,6 +91,7 @@ class _DeviceMonitor:
             return
         if message.sender == _DBUS and message.interface == _DBUS and message.member == "NameOwnerChanged":
             if message.body[0] == _BLUEZ:
+                self._owner_revision += 1
                 self.owner = message.body[2] or None
                 self.reset()
             return
@@ -116,39 +130,67 @@ class _DeviceMonitor:
             receive(event)
 
     async def run(self) -> None:
+        delay = _RETRY_SECONDS
+        task = asyncio.current_task()
+        try:
+            while self.task is task and self.receivers:
+                try:
+                    await self._listen()
+                except (AuthError, DBusError, OSError, EOFError):
+                    _LOGGER.debug("SmartOffice BlueZ signal observation unavailable", exc_info=True)
+                if self.task is not task:
+                    return
+                if self.owner is not None:
+                    delay = _RETRY_SECONDS
+                self.owner = None
+                self.reset()
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, _MAX_RETRY_SECONDS)
+        finally:
+            if self.task is task:
+                self.task = None
+                self.owner = None
+                self.reset()
+
+    async def _listen(self) -> None:
         bus = None
         listening = False
+        task = asyncio.current_task()
+
+        def receive(message: Message) -> None:
+            if listening and self.task is task:
+                self.message(message)
+
         try:
             async with asyncio.timeout(2):
                 bus = MessageBus(bus_type=BusType.SYSTEM)
                 await bus.connect()
-                bus.add_message_handler(self.message)
+                bus.add_message_handler(receive)
                 listening = True
-                for rule in _MATCH_RULES:
-                    response = await bus.call(Message(
-                        destination=_DBUS, path="/org/freedesktop/DBus", interface=_DBUS,
-                        member="AddMatch", signature="s", body=[rule],
-                    ))
-                    if response is None or response.message_type is not MessageType.METHOD_RETURN:
-                        return
+                # Know the sender before a Device1 match can deliver its first signal.
+                if not await _add_match(bus, _OWNER_RULE):
+                    return
+                revision = self._owner_revision
                 response = await bus.call(Message(
                     destination=_DBUS, path="/org/freedesktop/DBus", interface=_DBUS,
                     member="GetNameOwner", signature="s", body=[_BLUEZ],
                 ))
-                if response is not None and response.message_type is MessageType.METHOD_RETURN:
+                # A newer NameOwnerChanged may already have arrived with the reply.
+                if (
+                    self.task is task and self._owner_revision == revision
+                    and response is not None and response.message_type is MessageType.METHOD_RETURN
+                ):
                     self.owner = response.body[0]
+                for rule in _DEVICE_RULES:
+                    if not await _add_match(bus, rule):
+                        return
             await bus.wait_for_disconnect()
-        except (DBusError, OSError, EOFError):
-            _LOGGER.debug("SmartOffice BlueZ signal observation unavailable", exc_info=True)
         finally:
             if bus is not None:
                 if listening:
-                    bus.remove_message_handler(self.message)
+                    listening = False
+                    bus.remove_message_handler(receive)
                 bus.disconnect()
-            if self.task is asyncio.current_task():
-                self.task = None
-                self.owner = None
-                self.reset()
 
 
 def watch_device_fields(hass: HomeAssistant, address: str, receive: Receiver) -> Callable[[], None]:
