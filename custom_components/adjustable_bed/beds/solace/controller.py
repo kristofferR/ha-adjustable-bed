@@ -64,6 +64,7 @@ if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
+    from ...controller_state import ControllerState
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -180,9 +181,13 @@ _MOTION_FLEX_PRESET_QUERIES: Final = dict(zip(
     strict=True,
 ))
 _MOTION_FLEX_SAVE_CONFIRMATION: Final = "solace_confirm_save_or_clear"
-_LIGHT_TIMER_DEADLINE: Final = StateKey[float]("solace_light_timer_deadline")
-_MASSAGE_TIMER_DEADLINE: Final = StateKey[float]("solace_massage_timer_deadline")
+_LIGHT_TIMER_DEADLINE: Final = StateKey[float | None]("solace_light_timer_deadline")
+_MASSAGE_TIMER_DEADLINE: Final = StateKey[float | None]("solace_massage_timer_deadline")
 _LIGHT_TIMER_SECONDS: Final = {"10 min": 600, "8 hours": 28800, "10 hours": 36000}
+_TIMER_EXPIRY: Final = {
+    _LIGHT_TIMER_DEADLINE: LIGHT_TIMER_OPTION("Off"),
+    _MASSAGE_TIMER_DEADLINE: MASSAGE_TIMER_MINUTES(0),
+}
 
 
 def _has_speaker(controller: BedController) -> bool:
@@ -680,7 +685,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             level = data[7]
             updates.append(LIGHT_LEVEL(level if level <= self.light_level_max else None))
             if level == 0:
-                updates.append(LIGHT_TIMER_OPTION("Off"))
+                updates.extend(self._light_timer_off())
         for key, replies in zip(_MASSAGE_KEYS, MOTION_FLEX_MASSAGE_REPLIES, strict=True):
             if replies[0][:8] not in data:
                 continue
@@ -956,7 +961,10 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     @property
     def command_capability_session(self) -> object | None:
-        return self._notification_token
+        # Legacy routes can retain a checked connection without subscribing to FFE1.
+        if self._motion_flex:
+            return self._notification_token
+        return super().command_capability_session
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -1134,8 +1142,12 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         await self._send_preset(command)
 
     async def preset_relaxing_bedtime(self) -> None:
-        """Run the MotionFlex relaxing-bedtime preset."""
-        await self._write_audio(SolaceCommands.PRESET_RELAXING_BEDTIME)
+        """Run the relaxing-bedtime preset through the selected profile."""
+        frame = SolaceCommands.PRESET_RELAXING_BEDTIME
+        if self._motion_flex:
+            await self._write_motion_flex_audio(frame)
+        else:
+            await self._send_preset(frame)
 
     async def _write_motion_flex_audio(self, frame: bytes) -> None:
         if not self._motion_flex:
@@ -1526,9 +1538,14 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     async def _write_light_level(self, level: int) -> None:
         updates = [LIGHT_LEVEL(level)]
         if self._motion_flex and level == 0:
-            updates.append(LIGHT_TIMER_OPTION("Off"))
+            updates.extend(self._light_timer_off())
         with self.sent_state(*updates):
             await self.write_command(SolaceCommands.LIGHT_LEVELS[level])
+
+    def _light_timer_off(self) -> tuple[StateUpdate, ...]:
+        if self._coordinator.controller_state.get(_LIGHT_TIMER_DEADLINE) is not None:
+            return LIGHT_TIMER_OPTION("Off"), _LIGHT_TIMER_DEADLINE(None)
+        return (LIGHT_TIMER_OPTION("Off"),)
 
     # Light timer control
     @property
@@ -1619,20 +1636,49 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Return available timer durations in minutes."""
         return [10, 20, 30]
 
-    def _timer_is_running(self, deadline: StateKey[float]) -> bool:
+    def _timer_is_running(self, deadline: StateKey[float | None]) -> bool:
         end = self._coordinator.controller_state.get(deadline)
         return end is not None and end > asyncio.get_running_loop().time()
 
     async def _set_timer(
-        self, frame: bytes, deadline: StateKey[float], seconds: int, *updates: StateUpdate,
+        self, frame: bytes, deadline: StateKey[float | None], seconds: int, *updates: StateUpdate,
     ) -> None:
         def record(result: Delivery) -> None:
             if result is Delivery.SENT:
                 end = asyncio.get_running_loop().time() + seconds if seconds else None
-                self.forward_controller_state_updates(*updates, StateUpdate(deadline, end))
+                self.forward_controller_state_updates(*updates, deadline(end))
+                if end is not None:
+                    self._schedule_timer_expiry(deadline, end)
 
         with delivered(record):
             await self.write_command(frame)
+
+    def _schedule_timer_expiry(self, deadline: StateKey[float | None], end: float) -> None:
+        """Expire the last commanded timer across BLE disconnects, without a write."""
+        coordinator = self._coordinator
+
+        async def expire() -> None:
+            task = asyncio.current_task()
+            assert task is not None
+
+            def cancel_superseded(state: ControllerState) -> None:
+                if state.get(deadline) != end:
+                    task.cancel()
+
+            if coordinator.controller_state.get(deadline) != end:
+                return
+            unregister = coordinator.register_controller_state_callback(cancel_superseded)
+            try:
+                await asyncio.sleep(max(0, end - asyncio.get_running_loop().time()))
+            finally:
+                unregister()
+            if coordinator.controller_state.get(deadline) == end:
+                coordinator.handle_controller_state_updates(_TIMER_EXPIRY[deadline], deadline(None))
+
+        copy_context_without_command().run(
+            coordinator.entry.async_create_background_task,
+            coordinator.hass, expire(), "Expire MotionFlex timer", eager_start=False,
+        )
 
     async def set_massage_timer(self, minutes: int) -> None:
         """Set massage auto-off timer (0=off, 10/20/30 minutes)."""

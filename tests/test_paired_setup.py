@@ -1309,6 +1309,19 @@ class TestPairedSetup:
         callbacks = {}
         clients = {}
         initial_slots: dict[str, bytes] = {}
+        offline: set[str] = set()
+        names = dict.fromkeys(speakers, "SealyMF")
+        variants = dict.fromkeys(speakers, "motion_flex")
+        case = getattr(request, "param", None)
+        if case == "legacy":
+            names[RIGHT_ADDR] = "S4-Y-192-461000AD"
+            variants[RIGHT_ADDR] = "homekobo"
+        elif case == "common":
+            names[RIGHT_ADDR] = "QMS2"
+            variants[RIGHT_ADDR] = "auto"
+        elif case in {"sophie", "sleep_sophie"}:
+            names[RIGHT_ADDR] = "QMS-MQ-1520" if case == "sophie" else "KQ-MQ"
+            variants[RIGHT_ADDR] = case
 
         def report(address):
             payload = "FFFFFFFF0100030B" + ("01" if speakers[address] else "00")
@@ -1317,6 +1330,17 @@ class TestPairedSetup:
         for address in speakers:
             client = MagicMock(spec=BleakClient, is_connected=True, services=mock_bleak_client.services)
             client.address = address
+            if variants[address] in {"sophie", "sleep_sophie"}:
+                service_uuid = "12340000-0000-1000-8000-00805f9b34fb"
+                char = MagicMock(
+                    uuid=SOLACE_CHAR_UUID, service_uuid=service_uuid, handle=15,
+                    properties=["write", "notify"], descriptors=[],
+                )
+                service = MagicMock(uuid=service_uuid, characteristics=[char])
+                client.services = MagicMock()
+                client.services.__iter__.side_effect = lambda service=service: iter([service])
+                client.services.__len__.return_value = 1
+                client.services.get_characteristic.return_value = char
 
             async def start_notify(char, callback, *, address=address):
                 callbacks[address] = callback
@@ -1332,7 +1356,9 @@ class TestPairedSetup:
             clients[address] = client
 
         def device(_hass, address, **kwargs):
-            return SimpleNamespace(address=address, name="SealyMF", details={"source": "local"})
+            if address in offline:
+                return None
+            return SimpleNamespace(address=address, name=names[address], details={"source": "local"})
 
         async def connect(_client_class, device, *args, **kwargs):
             client = clients[device.address]
@@ -1346,15 +1372,15 @@ class TestPairedSetup:
             {
                 **child,
                 CONF_BED_TYPE: BED_TYPE_SOLACE,
-                CONF_PROTOCOL_VARIANT: "motion_flex",
-                CONF_BLE_DEVICE_NAME: "SealyMF",
+                CONF_PROTOCOL_VARIANT: variants[child[CONF_ADDRESS]],
+                CONF_BLE_DEVICE_NAME: names[child[CONF_ADDRESS]],
             }
             for child in entry.data[CONF_PAIR_CHILDREN]
         ]
         hass.config_entries.async_update_entry(entry, data={
             **entry.data, CONF_BED_TYPE: BED_TYPE_SOLACE, CONF_PAIR_CHILDREN: children,
         })
-        if getattr(request, "param", False):
+        if case is True:
             registry = er.async_get(hass)
             for address in clients:
                 registry.async_get_or_create(
@@ -1364,8 +1390,145 @@ class TestPairedSetup:
         await hass.async_block_till_done()
         return SimpleNamespace(
             pair=entry_runtime(hass, entry.entry_id), speakers=speakers, callbacks=callbacks,
-            clients=clients, initial_slots=initial_slots, report=report,
+            clients=clients, initial_slots=initial_slots, report=report, names=names, offline=offline,
         )
+
+    @pytest.mark.parametrize(
+        ("motionflex_pair", "path"),
+        [("sophie", "button-offline"), ("sophie", "action-offline"),
+         ("sophie", "drop-before-write"), ("sophie", "reconnect"), ("sleep_sophie", "reconnect")],
+        indirect=["motionflex_pair"],
+    )
+    async def test_motionflex_mixed_both_requires_sophie_link(
+        self, hass, motionflex_pair, monkeypatch, path,
+    ):
+        from homeassistant.exceptions import HomeAssistantError
+
+        from custom_components.adjustable_bed.beds.solace.sophie import SophieControls
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        registry = er.async_get(hass)
+        button = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert button is not None and hass.states.get(button).state != "unavailable"
+        left, right = pair.children[SIDE_LEFT], pair.children[SIDE_RIGHT]
+        assert left.is_connected and right.is_connected
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0306000A"))
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        prepare_static = AsyncMock(side_effect=AssertionError("Sophie needs no slot preflight"))
+        monkeypatch.setattr(SophieControls, "prepare_memory_programming", prepare_static)
+        dropped = asyncio.Event()
+        if path == "drop-before-write":
+            write = left.controller._write_gatt_with_retry
+            program = right.controller.program_memory
+
+            async def drop_peer(char, frame, **kwargs):
+                if frame.hex() == clear:
+                    motionflex_pair.clients[RIGHT_ADDR].is_connected = False
+                    motionflex_pair.offline.add(RIGHT_ADDR)
+                    dropped.set()
+                await write(char, frame, **kwargs)
+
+            async def wait_to_save(slot):
+                await asyncio.wait_for(dropped.wait(), 1)
+                await program(slot)
+
+            monkeypatch.setattr(left.controller, "_write_gatt_with_retry", drop_peer)
+            monkeypatch.setattr(right.controller, "program_memory", wait_to_save)
+        else:
+            await right.async_disconnect(serialize_with_commands=True)
+            assert not right.is_connected and hass.states.get(button).state != "unavailable"
+            if path.endswith("offline"):
+                motionflex_pair.offline.add(RIGHT_ADDR)
+        if path == "action-offline":
+            press = hass.services.async_call(
+                DOMAIN, "save_preset",
+                {"device_id": registry.async_get(button).device_id, "preset": 1, "confirmed": True},
+                blocking=True,
+            )
+        else:
+            press = hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True,
+            )
+        if path != "reconnect":
+            with pytest.raises(HomeAssistantError, match="[Rr]ight|connect|reach|changed"):
+                await press
+        else:
+            await press
+        if path == "drop-before-write":
+            assert dropped.is_set()
+        prepare_static.assert_not_awaited()
+        written = {
+            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                      if call.args[1].hex() in {save, clear}]
+            for address, client in motionflex_pair.clients.items()
+        }
+        expected = {LEFT_ADDR: [clear], RIGHT_ADDR: [save]} if path == "reconnect" else {
+            LEFT_ADDR: [], RIGHT_ADDR: [],
+        }
+        assert written == expected
+
+    @pytest.mark.parametrize(
+        ("motionflex_pair", "path"),
+        [("legacy", "action"), ("legacy", "button"), ("common", "button"),
+         ("common", "reroute"), ("common", "no-status"), ("common", "stop")],
+        indirect=["motionflex_pair"],
+    )
+    async def test_motionflex_mixed_memory_saves(
+        self, hass, hass_admin_user, monkeypatch, motionflex_pair, path,
+    ):
+        from custom_components.adjustable_bed.const import SOLACE_CHAR_UUID
+
+        pair = motionflex_pair.pair
+        registry = er.async_get(hass)
+        row = registry.async_get_entity_id("button", DOMAIN, f"{PAIR_ID}_program_memory_1_both")
+        assert row is not None and hass.states.get(row).state != "unavailable"
+        right = pair.children[SIDE_RIGHT]
+        if right.controller.profile.key == "legacy_s4_y":
+            motionflex_pair.clients[RIGHT_ADDR].start_notify.assert_not_awaited()
+        mark = bytes.fromhex("FFFFFFFF0306000A")
+        motionflex_pair.callbacks[LEFT_ADDR](SOLACE_CHAR_UUID, bytearray(mark))
+        if path in {"reroute", "no-status"}:
+            await right.async_disconnect(serialize_with_commands=True)
+            motionflex_pair.names[RIGHT_ADDR] = "SealyMF"
+            if path == "reroute":
+                motionflex_pair.initial_slots[RIGHT_ADDR] = mark
+        if path == "stop":
+            get_user = hass.auth.async_get_user
+
+            async def stop_during_authorization(user_id):
+                await pair.async_stop_command(side=SIDE_RIGHT)
+                return await get_user(user_id)
+
+            monkeypatch.setattr(hass.auth, "async_get_user", stop_during_authorization)
+
+        if path == "action":
+            await hass.services.async_call(
+                DOMAIN, "save_preset",
+                {"device_id": registry.async_get(row).device_id, "preset": 1, "confirmed": True},
+                blocking=True,
+            )
+        else:
+            press = hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": row, "confirmed": True},
+                context=Context(user_id=hass_admin_user.id), blocking=True,
+            )
+            if path in {"no-status", "stop"}:
+                expected = "has not reported whether" if path == "no-status" else "stopped"
+                with pytest.raises(ServiceValidationError, match=expected):
+                    await press
+            else:
+                await press
+        save, clear = "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"
+        sent = {
+            address: [call.args[1].hex() for call in client.write_gatt_char.await_args_list
+                      if call.args[1].hex() in {save, clear}]
+            for address, client in motionflex_pair.clients.items()
+        }
+        if path in {"no-status", "stop"}:
+            assert sent == {LEFT_ADDR: [], RIGHT_ADDR: []}
+        else:
+            assert sent == {LEFT_ADDR: [clear], RIGHT_ADDR: [clear if path == "reroute" else save]}
 
     @pytest.mark.parametrize("motionflex_pair", [True], indirect=True, ids=["explicit-saves"])
     @pytest.mark.parametrize("target", ["mixed-buttons", "label"])

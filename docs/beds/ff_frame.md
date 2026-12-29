@@ -590,7 +590,9 @@ observed Bluetooth name. Detection is limited to names beginning with the values
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
   Selecting an active MotionFlex light timer again clears its displayed
-  selection.
+  selection. Home Assistant shows **Off** when the last commanded light or
+  massage timer elapses. The countdown is local and works between Bluetooth
+  connections. Light brightness and massage levels still use their own state.
 - MotionFlex: relaxing bedtime, **Music** and **Music off** buttons, a
   **Music track** select (tracks 1-5) showing the track last sent, and a
   **Speaker** media player that sets the volume (levels 1-5) and shows the

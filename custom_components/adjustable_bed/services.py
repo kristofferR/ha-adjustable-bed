@@ -1025,6 +1025,15 @@ class _Selection:
             current = _call_targets(call)
             if self.primary_feature is not None:
                 current = _primary_app_targets(current, self.primary_feature)
+        except ServiceValidationError as err:
+            raise _bed_changed() from err
+        self.require_targets(current, check_mode=check_mode)
+
+    def require_targets(
+        self, current: Sequence[tuple[BedTarget, str]], *, check_mode: bool = True,
+    ) -> None:
+        """Confirm the destination sides and topology still match the original selection."""
+        try:
             children = [tuple(_command_targets(parent, side)) for parent, side in current]
         except ServiceValidationError as err:
             raise _bed_changed() from err
@@ -1261,6 +1270,7 @@ async def async_save_preset(
     *,
     confirmed: bool,
     call: ServiceCall | None = None,
+    button_selection: _Selection | None = None,
 ) -> None:
     """Preflight and save a standard slot for actions and combined buttons."""
     from .beds.limoss.remote_services import (
@@ -1270,7 +1280,7 @@ async def async_save_preset(
 
     targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
-    selection = _Selection.capture(targets, primary_feature="favorites")
+    selection = button_selection or _Selection.capture(targets, primary_feature="favorites")
     multi_receiver = len({child.operation_identity for group in selection.children for child in group}) > 1
 
     def can_reroute(child: BedChild) -> bool:
@@ -1278,20 +1288,31 @@ async def async_save_preset(
             None, "auto", SOLACE_VARIANT_HOMEKOBO,
         )
 
-    # A cached Common route can become MotionFlex as soon as it reconnects.
-    routed = {
-        child: parent for (parent, _), group in zip(targets, selection.children, strict=True)
-        for child in group if multi_receiver and can_reroute(child)
-    }
-    linked = {child for child, parent in routed.items() if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL}
-    may_save_motionflex = any(
-        can_reroute(child) or (
+    def may_save_motionflex(child: BedChild) -> bool:
+        return can_reroute(child) or (
             child.bed_type == BED_TYPE_SOLACE
             and child.entry.data.get(CONF_PROTOCOL_VARIANT) == SOLACE_VARIANT_MOTION_FLEX
         )
-        for group in selection.children for child in group
-    )
-    guard_selection = may_save_motionflex and (
+
+    target_groups = tuple(zip(targets, selection.children, strict=True))
+    # A cached Common route can become MotionFlex as soon as it reconnects.
+    routed = {
+        child: parent for (parent, _), group in target_groups
+        for child in group if multi_receiver and can_reroute(child)
+    }
+    linked = {child for child, parent in routed.items() if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL}
+    for (parent, _), group in target_groups:
+        if (
+            confirmed and _pair_mode(parent) == PAIR_CONNECTION_MODE_CONCURRENT
+            and len({child.operation_identity for child in group}) > 1
+            and any(may_save_motionflex(child) for child in group)
+        ):
+            # Both writers must be connected before either side can save or clear.
+            linked.update(group)
+    verify_receivers = routed.keys() | linked
+    guard_selection = button_selection is not None or any(
+        may_save_motionflex(child) for group in selection.children for child in group
+    ) and (
         multi_receiver or confirmed and any(isinstance(parent, PairedBedCoordinator) for parent, _ in targets)
     )
 
@@ -1299,6 +1320,8 @@ async def async_save_preset(
         selection.require_running()
         if call is not None:
             selection.require_unchanged(call)
+        elif button_selection is not None:
+            selection.require_targets(targets)
 
     def check(target: BedChild, controller: BedController) -> None:
         if not controller.supports_memory_programming:
@@ -1317,6 +1340,8 @@ async def async_save_preset(
         ):
             raise ValueError("This remote cannot save to that memory position. Choose another position")
 
+    if button_selection is not None:
+        check_selection()
     async with _limoss_remote_reload_transaction(targets):
         await _preflight_live_limoss_remote(targets, validate_remote_slot)
 
@@ -1344,7 +1369,7 @@ async def async_save_preset(
 
         preflighted = await _preflight_each(
             targets, preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
-            verify_receiver=routed.__contains__,
+            verify_receiver=verify_receivers.__contains__,
         )
 
         async def save(controller: BedController) -> None:

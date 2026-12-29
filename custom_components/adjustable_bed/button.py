@@ -2383,18 +2383,21 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         spec = self._spec
         if confirmed is not True or spec is None or not spec.requires_confirmation:
             raise invalid("button_confirmation_required")
-        if (slot := spec.save_preset_slot) is not None:
-            from .services import async_save_preset
-
-            if not self.available:
-                raise invalid("not_supported_by_bed", feature=spec.name)
-            await async_save_preset([(self._coordinator, SIDE_BOTH)], slot, confirmed=True)
-            return
         selection = selection or self.capture_confirmed_stop()
         if selection is not None:
             if selection.targets != ((self._coordinator, SIDE_BOTH),):
                 raise BedNotConnectedError
             selection.require_running()
+        # A mixed pair keeps the standard numbered button's description.
+        if (slot := spec.save_preset_slot or self.entity_description.memory_slot) is not None:
+            from .services import async_save_preset
+
+            if not self.available:
+                raise invalid("not_supported_by_bed", feature=spec.name)
+            await async_save_preset(
+                [(self._coordinator, SIDE_BOTH)], slot, confirmed=True, button_selection=selection,
+            )
+            return
         await self._async_press(selection=selection)
 
     async def async_press(self) -> None:

@@ -723,11 +723,13 @@
 [104646,42,"state","solace_light_timer_deadline",704.6460000000006],
 [104653,42,"state","light_level",0],
 [104653,42,"state","light_timer_option","Off"],
+[104653,42,"state","solace_light_timer_deadline",null],
 [104660,42,"state","light_level",5],
 [104667,42,"state","light_timer_option","8 hours"],
 [104667,42,"state","solace_light_timer_deadline",28904.667],
 [104674,42,"state","light_level",0],
-[104674,42,"state","light_timer_option","Off"]
+[104674,42,"state","light_timer_option","Off"],
+[104674,42,"state","solace_light_timer_deadline",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify",{"wait_ms":4000}]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0],[300,"0000ffe1",true,"ffffffff01000111030405052601024904",1,0],[307,"0000ffe1",true,"ffffffff03002800039f09",1,0],[814,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1321,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1828,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2335,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[2842,"0000ffe1",true,"ffffffff050005ff23c728",1,0],[3349,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]},
@@ -1831,11 +1833,13 @@
 [106146,36,"state","solace_light_timer_deadline",706.1460000000006],
 [106153,36,"state","light_level",0],
 [106153,36,"state","light_timer_option","Off"],
+[106153,36,"state","solace_light_timer_deadline",null],
 [106160,36,"state","light_level",5],
 [106167,36,"state","light_timer_option","8 hours"],
 [106167,36,"state","solace_light_timer_deadline",28906.167],
 [106174,36,"state","light_level",0],
-[106174,36,"state","light_timer_option","Off"]
+[106174,36,"state","light_timer_option","Off"],
+[106174,36,"state","solace_light_timer_deadline",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify",{"wait_ms":4000}]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0],[300,"0000ffe1",true,"ffffffff01000111030405052601024904",1,0],[307,"0000ffe1",true,"ffffffff03002800039f09",1,0],[814,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1321,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1828,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2335,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[2842,"0000ffe1",true,"ffffffff050005ff23c728",1,0],[3349,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]},
@@ -2136,11 +2140,13 @@
 [105978,30,"state","solace_light_timer_deadline",705.9780000000005],
 [105985,30,"state","light_level",0],
 [105985,30,"state","light_timer_option","Off"],
+[105985,30,"state","solace_light_timer_deadline",null],
 [105992,30,"state","light_level",5],
 [105999,30,"state","light_timer_option","8 hours"],
 [105999,30,"state","solace_light_timer_deadline",28905.999],
 [106006,30,"state","light_level",0],
-[106006,30,"state","light_timer_option","Off"]
+[106006,30,"state","light_timer_option","Off"],
+[106006,30,"state","solace_light_timer_deadline",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify",{"wait_ms":4000}]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0],[300,"0000ffe1",true,"ffffffff01000111030405052601024904",1,0],[307,"0000ffe1",true,"ffffffff03002800039f09",1,0],[814,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1321,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1828,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2335,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[2842,"0000ffe1",true,"ffffffff050005ff23c728",1,0]]},
@@ -2456,11 +2462,13 @@
 [106146,36,"state","solace_light_timer_deadline",706.1460000000006],
 [106153,36,"state","light_level",0],
 [106153,36,"state","light_timer_option","Off"],
+[106153,36,"state","solace_light_timer_deadline",null],
 [106160,36,"state","light_level",5],
 [106167,36,"state","light_timer_option","8 hours"],
 [106167,36,"state","solace_light_timer_deadline",28906.167],
 [106174,36,"state","light_level",0],
-[106174,36,"state","light_timer_option","Off"]
+[106174,36,"state","light_timer_option","Off"],
+[106174,36,"state","solace_light_timer_deadline",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify",{"wait_ms":4000}]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",2,0],[300,"0000ffe1",true,"ffffffff01000111030405052601024904",1,0],[307,"0000ffe1",true,"ffffffff03002800039f09",1,0],[814,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1321,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1828,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2335,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[2842,"0000ffe1",true,"ffffffff050005ff23c728",1,0],[3349,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]},

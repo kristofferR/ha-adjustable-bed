@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -11,7 +11,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.adjustable_bed.beds.base import controller_as
 from custom_components.adjustable_bed.beds.family_actions import YogaPresetActions
@@ -102,8 +102,10 @@ class TestSolaceController:
 )
 async def test_sealy_motionflex_controls_use_the_setup_profile(
     hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
-    mock_bleak_client, enable_custom_integrations, variant, name, has_audio,
+    mock_bleak_client, enable_custom_integrations, monkeypatch, variant, name, has_audio,
 ):
+    # This test injects its own reports. Startup reads have separate coverage.
+    monkeypatch.setattr(SolaceController, "_async_query_preset_states", AsyncMock())
     mock_async_ble_device_from_address.return_value.name = name
     hass.config_entries.async_update_entry(
         mock_solace_config_entry,
@@ -233,7 +235,7 @@ async def test_sealy_motionflex_controls_use_the_setup_profile(
 )
 async def test_motionflex_timer_restarts_expired_duration(
     hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
-    mock_bleak_client, enable_custom_integrations, monkeypatch, key, frame,
+    mock_bleak_client, enable_custom_integrations, key, frame,
 ):
     mock_async_ble_device_from_address.return_value.name = "SealyMF"
     assert await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
@@ -245,15 +247,51 @@ async def test_motionflex_timer_restarts_expired_duration(
     data = {"entity_id": entity, "option": "10 min"}
     await hass.services.async_call("select", "select_option", data, blocking=True)
     await coordinator.async_disconnect(serialize_with_commands=True)
+    await hass.async_block_till_done()
+    mock_bleak_client.write_gatt_char.reset_mock()
 
-    loop = asyncio.get_running_loop()
-    loop_time = loop.time
-    with monkeypatch.context() as clock:
-        clock.setattr(loop, "time", lambda: loop_time() + 11 * 60)
-        await hass.services.async_call("select", "select_option", data, blocking=True)
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=11))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "Off"
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
 
+    await hass.services.async_call("select", "select_option", data, blocking=True)
     assert mock_bleak_client.write_gatt_char.await_args.args[1] == frame
     assert hass.states.get(entity).state == "10 min"
+
+
+async def test_motionflex_timer_replacement_and_unload_cancel_expiry(
+    hass, mock_solace_config_entry, mock_coordinator_connected, mock_async_ble_device_from_address,
+    mock_bleak_client, enable_custom_integrations,
+):
+    from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
+
+    mock_async_ble_device_from_address.return_value.name = "SealyMF"
+    entry_id = mock_solace_config_entry.entry_id
+    assert await hass.config_entries.async_setup(entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, entry_id)
+    assert isinstance(coordinator, AdjustableBedCoordinator)
+    entity = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, "AA:BB:CC:DD:EE:FF_massage_timer",
+    )
+    assert entity is not None
+    for option in ("10 min", "20 min"):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": entity, "option": option}, blocking=True,
+        )
+    await hass.async_block_till_done()
+    mock_bleak_client.write_gatt_char.reset_mock()
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=11))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "20 min"
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+    assert await hass.config_entries.async_unload(entry_id)
+    before = coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+    async_fire_time_changed(hass, datetime.now(UTC) + timedelta(minutes=21))
+    await hass.async_block_till_done()
+    assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == before
 
 
 @pytest.mark.parametrize(
@@ -770,6 +808,7 @@ class TestSolaceProfiles:
     async def test_motionflex_light_writes_publish_selected_level(self) -> None:
         coordinator = MagicMock()
         coordinator.ble_device_name = "SealyMF Base"
+        coordinator.controller_state = {"solace_light_timer_deadline": 600.0}
         controller = SolaceController(coordinator)
         controller.write_command = AsyncMock()
 
@@ -784,6 +823,7 @@ class TestSolaceProfiles:
         assert published(*coordinator.handle_controller_state_updates.call_args.args) == {
             "light_level": 0,
             "light_timer_option": "Off",
+            "solace_light_timer_deadline": None,
         }
 
     def test_motionflex_notification_parser_tracks_audio_and_alarm(self) -> None:
