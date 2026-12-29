@@ -1,6 +1,8 @@
-"""Capture model for the Medeli and Lace Smart Bed iPhone command sets."""
+"""Medeli and Lace iPhone receivers with synthetic travel, state and packet loss."""
 
 from __future__ import annotations
+
+from collections.abc import Iterable
 
 from scripts.wire_calls import Description, method, set_value
 
@@ -47,9 +49,11 @@ def reply(group: int, data: bytes) -> bytes:
 
 
 class Bed:
-    def __init__(self, app: str, motors: int) -> None:
+    def __init__(self, app: str, motors: int, *, report_limits: Iterable[int | None] = ()) -> None:
         self.motors = motors
         self.lace = app == "lace_smart_bed"
+        self.report_limits = iter(report_limits)
+        self.split_next_reply = False
         self.axes = MOTORS | (LUMBAR if motors == 3 else {})
         self.position = {"head": 25, "legs": 25, "lumbar": 25}
         self.light = False
@@ -77,7 +81,16 @@ class Bed:
         fields = data[14:-1]
         feedback = self._write(group, fields)
         if feedback is not None:
-            notify(NOTIFY, reply(group, feedback))
+            frame = reply(group, feedback)
+            if group == 0x23 and (limit := next(self.report_limits, None)) is not None:
+                frame = frame[:limit]
+                self.split_next_reply = True
+            elif self.split_next_reply:
+                # A key echo or status can start with a lone preamble byte.
+                notify(NOTIFY, frame[:1])
+                frame = frame[1:]
+                self.split_next_reply = False
+            notify(NOTIFY, frame)
         return b""
 
     def _write(self, group: int, fields: bytes) -> bytes | None:
@@ -189,16 +202,16 @@ def build(route: Route) -> Recipe | None:
                 "massage:back_2": set_value("number", "back_massage_level", 2),
             }
         )
-    # Keep history enabled through a light change, a second report and the
-    # following status poll. The receiver only reports the light on status.
+    # After a lost report, capture both status recovery and a complete retry.
+    limits = route.receiver_options.get("report_limits", ())
     extra["history:start"] = set_value("switch", "medeli_lace_report", True)
     extra["history:light"] = method("lights_on")
     extra["history:stop"] = {
         **set_value("switch", "medeli_lace_report", False),
-        "before": {"wait_ms": 13_000},
+        "before": {"wait_ms": 21_000 if limits else 13_000},
     }
     return Recipe(
-        Bed(route.bed_type, route.entry_data["motor_count"]),
+        Bed(route.bed_type, route.entry_data["motor_count"], report_limits=limits),
         extra=extra,
         renew=(600, 300),
         stop_ms=550,

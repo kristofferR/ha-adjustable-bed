@@ -26,6 +26,7 @@
     },
     "medeli:lumbar": {
       "bed_type": "medeli",
+      "receiver_options": {"report_limits": [null, 17, 6]},
       "environment": {"motor_count": 3},
       "entry_data": {"motor_count": 3, "disable_angle_sensing": true, "has_massage": true},
       "layout_id": "medeli_lace",
@@ -39,6 +40,7 @@
     },
     "lace_smart_bed:lumbar": {
       "bed_type": "lace_smart_bed",
+      "receiver_options": {"report_limits": [null, null, 1]},
       "environment": {"motor_count": 3},
       "entry_data": {"motor_count": 3, "disable_angle_sensing": true, "has_massage": true},
       "layout_id": "medeli_lace",

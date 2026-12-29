@@ -120,10 +120,6 @@ class _ReplyBuffer:
             self._before_report -= min(end, self._before_report) - min(start, self._before_report)
         del self._pending[start:end]
 
-    @property
-    def _may_have_stale_report(self) -> bool:
-        return self._tracks_report_queries and self._before_report != 0
-
     def _take(self, start: int, data: bytes) -> ReceivedFrame:
         frame = ReceivedFrame(
             data,
@@ -153,9 +149,9 @@ class MedeliBuffer(_ReplyBuffer):
             if not 16 <= size <= 256:
                 self._discard(0, 2)
                 continue
-            if self._may_have_stale_report:
-                # A report can expire before its group arrives. A second
-                # preamble and length here cannot be part of the fixed header.
+            if self._tracks_report_queries:
+                # A key echo can interrupt a report before its group arrives.
+                # A second preamble and length cannot be part of this header.
                 restart = pending.find(_MAGIC, 3, 11)
                 if (
                     restart >= 0
@@ -164,11 +160,12 @@ class MedeliBuffer(_ReplyBuffer):
                     self._discard(0, restart)
                     continue
                 if pending[8:10] == b"\x00\x23":
-                    boundary = self._stale_report_end(size)
+                    boundary = self._report_end(size)
                     if boundary is None:
                         break
-                    self._discard(0, boundary)
-                    continue
+                    if boundary < size or self._before_report != 0:
+                        self._discard(0, boundary)
+                        continue
             if len(pending) < size:
                 break
             frames.append(self._take(0, bytes(pending[:size])))
@@ -176,23 +173,37 @@ class MedeliBuffer(_ReplyBuffer):
             self.clear()
         return frames
 
-    def _stale_report_end(self, size: int) -> int | None:
-        """Skip a stale report without consuming the next notification's header."""
+    def _is_reply_header(self, start: int) -> bool:
+        pending = self._pending
+        length = int.from_bytes(pending[start + 2 : start + 4], "big")
+        payload_length = int.from_bytes(pending[start + 12 : start + 14], "big")
+        return (
+            16 <= length <= 256
+            and pending[start + 4 : start + 8] == b"\x02\x00\x00\x03"
+            and pending[start + 10 : start + 12] == b"\x00\x01"
+            and payload_length <= length - _OVERHEAD
+        )
+
+    def _report_end(self, size: int) -> int | None:
+        """Locate the next reply without reading its bytes as snore minutes."""
         pending = self._pending
         intact = len(pending) >= size and _sum8(pending[: size - 1]) == pending[size - 1]
         # An intact report can contain a matching preamble in its bitmap. A
         # header crossing its end, though, can be the start of the next frame.
         search_from = max(10, size - _HEADER_LENGTH + 1) if intact else 10
+        if self._before_report == 0:
+            # For a live report only a new command's submission boundary
+            # can interrupt the bitmap. Preserve other split reports.
+            start = self._before_submission
+            if not search_from <= start < size or not _MAGIC.startswith(pending[start : start + 2]):
+                return size
+            if len(pending) < start + _HEADER_LENGTH:
+                return None
+            return start if self._is_reply_header(start) else size
+
         start = pending.find(_MAGIC, search_from, size + 1)
         while 0 <= start < size and len(pending) >= start + _HEADER_LENGTH:
-            length = int.from_bytes(pending[start + 2 : start + 4], "big")
-            payload_length = int.from_bytes(pending[start + 12 : start + 14], "big")
-            if (
-                16 <= length <= 256
-                and pending[start + 4 : start + 8] == b"\x02\x00\x00\x03"
-                and pending[start + 10 : start + 12] == b"\x00\x01"
-                and payload_length <= length - _OVERHEAD
-            ):
+            if self._is_reply_header(start):
                 return start
             start = pending.find(_MAGIC, start + 1, size + 1)
         if intact:
@@ -213,7 +224,7 @@ class LaceBuffer(_ReplyBuffer):
         # Two consecutive preamble starts cannot belong to the same report.
         # Retire the old byte before Lace discards both as leading noise.
         if (
-            self._may_have_stale_report
+            self._tracks_report_queries
             and pending == _MAGIC[:1]
             and chunk.startswith(_MAGIC[:1])
         ):

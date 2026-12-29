@@ -1114,6 +1114,45 @@ async def test_bed_feedback_continues_between_reports(hass, receiver, monkeypatc
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("cut", [6, 17, 23])
+async def test_light_echo_after_interrupted_report(hass, receiver, monkeypatch, cut):
+    """A new key reply can arrive before the history transfer times out."""
+    monkeypatch.setattr(app, "REPORT_START", 0.001)
+    monkeypatch.setattr(app, "ECHO_TIMEOUT", 0.02)
+    entry, runtime, link = await setup(hass, MEDELI_TYPE, 2, receiver)
+    publish = link.publish
+
+    def interrupt_history(uuid, frame):
+        if frame[8:10] == b"\x00\x23":
+            publish(uuid, frame[:cut])
+        elif frame[8:10] == b"\x00\x01":
+            publish(uuid, frame[:1])
+            publish(uuid, frame[1:])
+        else:
+            publish(uuid, frame)
+
+    link.publish = interrupt_history
+    await act(hass, "switch", "turn_on", "medeli_lace_report")
+    await act(hass, "light", "turn_on", "under_bed_lights")
+    assert link.groups[-1] == Group.KEY
+    assert runtime.controller_state.get(SNORE_TOTAL) is None
+    assert hass.states.get(entity(hass, "light", "under_bed_lights")).state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_intact_history_can_contain_a_key_header_at_submission():
+    echo = reply(Group.KEY, b"\x28")
+    history = reply(Group.SNORE_HISTORY, bytes(3) + echo + bytes(89))
+    buffer = app.MEDELI.buffer()
+    buffer.mark_report_query()
+    assert not buffer.push(history[:17])
+    buffer.mark_submission()
+    frames = buffer.push(history[17:] + echo)
+    assert [(f.data, f.began_before_submission) for f in frames] == [
+        (history, True), (echo, False),
+    ]
+
+
 @pytest.mark.parametrize("route", [MEDELI_TYPE, LACE_TYPE])
 async def test_incomplete_report_only_pauses_status_until_timeout(hass, receiver, monkeypatch, route):
     entry, runtime, link = await setup(hass, route, 2, receiver)
