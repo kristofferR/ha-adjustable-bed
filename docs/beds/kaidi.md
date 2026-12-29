@@ -34,7 +34,7 @@
 | ✅ | [Rize](https://play.google.com/store/apps/details?id=com.kaidi_test4.rize) 1.3.0 | `com.kaidi_test4.rize` | [Seat profiles](#seat-profiles) |
 | ✅ | [Floyd Home](https://play.google.com/store/apps/details?id=com.kaidi_test4.floyd) 1.0.7 (7) | `com.kaidi_test4.floyd` | [Floyd Home](#floyd-home) |
 | ✅ | [ISleep](https://play.google.com/store/apps/details?id=com.kaidi_test4) 1.6.3 (45) | `com.kaidi_test4` | [ISleep](#isleep) |
-| ✅ | [KomfyD](https://play.google.com/store/apps/details?id=com.pairlink.kaidi.komfyD) 1.0.9 (8) | `com.pairlink.kaidi.komfyD` | [KomfyD](#komfyd-and-comfyds) |
+| ✅ | [KomfyD](https://play.google.com/store/apps/details?id=com.pairlink.kaidi.komfyD) 1.0.9 (8), 1.1.0 (10) | `com.pairlink.kaidi.komfyD` | [KomfyD](#komfyd-and-comfyds) |
 | ✅ | [ComfyDS](https://play.google.com/store/apps/details?id=com.pairlink.kaidi.ComfyDS) 1.0.0 (1) | `com.pairlink.kaidi.ComfyDS` | [ComfyDS](#comfyds) |
 
 - The original Rize/Floyd/ISleep apps use only the Seat command values; the legacy Bed values in the
@@ -1055,7 +1055,7 @@ table. How the bed responds still needs testing by owners.
 
 ### KomfyD and ComfyDS
 
-**App:** [KomfyD](https://play.google.com/store/apps/details?id=com.pairlink.kaidi.komfyD) 1.0.9 (8), `com.pairlink.kaidi.komfyD`
+**App:** [KomfyD](https://play.google.com/store/apps/details?id=com.pairlink.kaidi.komfyD) 1.0.9 (8) and 1.1.0 (10), `com.pairlink.kaidi.komfyD`
 
 **Status:** Not yet tested
 
@@ -1085,12 +1085,12 @@ Foot and All motors. The app has no text on the third key and calls it the waist
 in its code, but draws the whole body on it. The `timed_move` action takes
 `lumbar` for it. These names do not validate motor wiring, count, travel, angles
 or feedback. A nonzero high capability nibble
-enables the four Save buttons. Product130 offers native Left/Both/Right and
-single-address pairing. It restores the local side record, with first selected
-for a new record; Home Assistant has no entity for that app screen choice, so
-use single-address pairing or the `comfy_control` action's `side` field. Lock
+enables the four Save buttons. On product 130, enable **Add Left, Right and Both
+controls** to address either side. In `comfy_control`, target the Left or Right
+device for that side, or the parent device for the whole bed. Lock
 and the local timer are switches (Control lock, Timer); the lock query runs on
-connect. Choosing a duration while the timer runs restarts its countdown
+connect. KomfyD clears the saved lock owner when the bed reports it is unlocked.
+Choosing a duration while the timer runs restarts its countdown
 from the new duration, as in the app. The source's missing-record fallbacks are feature-specific:
 movement/presets right, light both, timer first, lock both. The shared lock
 handler also reads that record on 129/131 while normal controls stay first.
@@ -1327,5 +1327,5 @@ No hardware confirmation or app equivalence is claimed.
 ### Analysis provenance
 
 Based on Floyd Home 1.0.7 (`com.kaidi_test4.floyd`), ISleep 1.6.3
-(`com.kaidi_test4`), Rize Beds 1.4.2 (`com.kaidi_test4.rize`), KomfyD 1.0.9
+(`com.kaidi_test4`), Rize Beds 1.4.2 (`com.kaidi_test4.rize`), KomfyD 1.0.9 and 1.1.0
 (`com.pairlink.kaidi.komfyD`) and ComfyDS 1.0.0 (`com.pairlink.kaidi.ComfyDS`).

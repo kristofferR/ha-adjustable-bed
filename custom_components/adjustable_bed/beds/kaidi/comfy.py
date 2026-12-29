@@ -26,6 +26,7 @@ from ...command_scheduler import (
     note_frame_written,
 )
 from ...controller_state import StateKey, sided
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...profiles.comfy import (
     COMFY_ACTIONS,
@@ -66,7 +67,7 @@ class ComfySource:
 
     own: int = 0
 
-type _Release = tuple[BleakClient | None, int | None, int | None, int]
+type _Release = tuple[BleakClient | None, MeshRoute, int]
 
 
 class ComfyController(KaidiAppController):
@@ -76,11 +77,10 @@ class ComfyController(KaidiAppController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, validate_comfy_profile(coordinator.entry.data))
-        # The movement that sent the last release, and that release: its link,
-        # target, own address and opcode.
+        # The movement that sent the last release, with its link, mesh route and opcode.
         self._last_release: tuple[CommandContext, _Release] | None = None
-        # ComfyDS explicitly starts with zero and retains the installed source
-        # across reconnect. KomfyD's initial source is unestablished: await it.
+        # ComfyDS starts at zero and retains the installed source across reconnects.
+        # For KomfyD, wait for the live own-address reply before sending controls.
         self._source = app_session(
             coordinator.hass,
             coordinator.address,
@@ -391,7 +391,17 @@ class ComfyController(KaidiAppController):
         *,
         required_route: MeshRoute | None = None,
     ) -> None:
-        """Capture bytes/link before pacing; never retry or replay on a new session."""
+        """A control can complete only while its connection still owns the write."""
+        if not await self._write_frame(command, cancel_event, required_route):
+            raise BedNotConnectedError
+
+    async def _write_frame(
+        self,
+        command: bytes,
+        cancel_event: asyncio.Event | None,
+        required_route: MeshRoute | None,
+    ) -> bool:
+        """Send a frame on its captured link and return whether that link is still current."""
         client, generation = self.client, self._generation
         cancel = cancel_event or self._coordinator.cancel_command
         async with self._write_lane:
@@ -417,7 +427,14 @@ class ComfyController(KaidiAppController):
                 self._record_command_trace(codec.WRITE_CHAR_UUID, command, response=True)
                 await client.write_gatt_char(codec.WRITE_CHAR_UUID, command, response=True)
                 note_frame_written(cancel)
+                if (
+                    generation != self._generation
+                    or client is not self.client
+                    or not client.is_connected
+                ):
+                    return False
                 self._next_write_at = time.monotonic() + self.profile.write_spacing_s
+                return True
 
     async def _ensure_session(self) -> None:
         async with self._session_lock:
@@ -483,6 +500,8 @@ class ComfyController(KaidiAppController):
                     self._lock_status = "local"
                     self._save_local()
                 elif command == 70:
+                    if value == 0 and self.profile.key == "komfyd":
+                        self._lock_owner = 0
                     self._lock_status = (
                         "unlocked"
                         if value == 0
@@ -595,6 +614,8 @@ class ComfyController(KaidiAppController):
                 await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration)
             except TimeoutError:
                 pass
+        except BedNotConnectedError as err:
+            raise BedNotConnectedError("bed_lost_during_movement") from err
         finally:
             if (
                 client is self.client
@@ -605,15 +626,29 @@ class ComfyController(KaidiAppController):
                 await self._settle_release(self._send_release(target, own, release, context))
 
     async def _send_release(
-        self, target: int, own: int, release: int, context: CommandContext | None
+        self,
+        target: int,
+        own: int,
+        release: int,
+        context: CommandContext | None,
+        *,
+        required_route: MeshRoute | None = None,
     ) -> None:
         client = self.client
-        await self.write_command(
-            codec.control(wire_target(target), own, release), cancel_event=asyncio.Event()
+        route = (self._generation, own, target)
+        stop_session = (
+            (self._coordinator.connection_generation, self.stop_session_token)
+            if context is not None else None
+        )
+        current = await self._write_frame(
+            codec.control(wire_target(target), own, release), asyncio.Event(), required_route
         )
         if context is not None:
+            # The original command keeps its receipt after the link closes.
             context.cleanup_stop_sent = True
-            self._last_release = (context, (client, target, own, release))
+            context.cleanup_stop_session = stop_session
+            if current:
+                self._last_release = (context, (client, route, release))
 
     def _released_by_preempted(self, axis: str) -> bool:
         """Whether the movement this STOP ended has just sent this very release."""
@@ -622,7 +657,7 @@ class ComfyController(KaidiAppController):
             return False
         owner, released = self._last_release
         return released == (
-            self.client, self._target, self._own, self._opcode(axis + "_stop")
+            self.client, self._mesh_route, self._opcode(axis + "_stop")
         ) and any(owner is ended for ended in context.preempted_contexts)
 
     async def _stop(self, axis: str) -> None:
@@ -631,9 +666,8 @@ class ComfyController(KaidiAppController):
             return
         if self._ready and self._target is not None and self._own is not None:
             self._ordinary_guard(release=True)
-            await self._send_opcode(
-                self._opcode(axis + "_stop"),
-                cancel=asyncio.Event(),
+            await self._send_release(
+                self._target, self._own, self._opcode(axis + "_stop"), None,
                 required_route=self._mesh_route,
             )
 
