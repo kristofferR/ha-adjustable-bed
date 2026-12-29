@@ -434,11 +434,16 @@ async def test_19_schedule_actions_and_feedback_reach_each_layout(hass, native, 
                    mode=49, mode_type=0, program_hex="310100050000")
     initial = {"mode": 49, "mode_type": None, "program_hex": "310100070000"}
     schedule_collection("310100050000")
-    hex_match = {"mode": 50, "mode_type": 2, "program_hex": " 310100050000 "}
+    hex_match = {"mode": 50, "mode_type": 2, "program_hex": " 31 01 00 05 00 00 "}
     id_match = {"mode": 49, "mode_type": 2, "program_hex": "310100060000"}
     await schedule(2, kind="reported", mode_type=1, catalog=[hex_match, id_match])
     assert frames(client)[-1] == "55aa000400102900000c03029215250131010006000026ea"
     await schedule(2, kind="reported", mode_type=1, catalog=[hex_match])
+    assert frames(client)[-1] == "55aa000400102900000c030292152501310100050000261a"
+    await schedule(2, kind="diy", hour=21, minute=37, weekdays=["sunday", "wednesday", "saturday"],
+                   mode_type=None, program_hex="31 01 00 05 00 00", catalog=[
+                       {"mode": 49, "mode_type": 0, "program_hex": "310100050000"},
+                   ])
     assert frames(client)[-1] == "55aa000400102900000c030292152501310100050000261a"
     await schedule(2, kind="reported", catalog=[initial])
     assert frames(client)[-1] == "55aa000400102900000c030292152501310100070000e6bb"
@@ -519,6 +524,11 @@ async def test_19_program_playback_and_massage_feedback_reach_each_layout(hass, 
         assert timer.extra_state_attributes["ergobq_program"]["total_seconds"] == 258
         notify("55aa000500083d0000040c040010e360")
         assert timer.native_value == 2
+        # A different unrecognized mode preserves the display only. A global
+        # stop needs matching feedback again.
+        await program(11)
+        assert frames(client)[-1] == "55aa000400083d0000040b0000006625"
+        notify("55aa000500083d0000040b0200029b01")
         await program(11)
         assert frames(client)[-1] == "55aa000400083d000004030000000627"
         notify("55aa000500053d00000103b5dc")
@@ -662,7 +672,16 @@ async def test_unidentified_saved_countdown_is_visible_and_cannot_toggle(hass, n
 
 
 @pytest.mark.parametrize("native", [True], indirect=True)
-async def test_failed_final_program_chunk_restores_the_running_countdown(hass, native, service_device):
+@pytest.mark.parametrize(
+    ("delay", "new_report", "remaining"),
+    [
+        (0, None, 5), (1.1, None, 4), (1.1, "03000000", 0), (1.1, "3102000a", 10),
+        (1.1, "0d010000", 4), (0, "0d010002", 5),
+    ],
+)
+async def test_failed_final_program_chunk_restores_the_running_countdown(
+    hass, native, service_device, delay, new_report, remaining
+):
     co, controller, client, receive = native
     initial = bytes.fromhex("310100050000")
     upload = bytes.fromhex("3201003c8002210502aabb990000")
@@ -680,13 +699,18 @@ async def test_failed_final_program_chunk_restores_the_running_countdown(hass, n
 
         async def reject_final(_characteristic, chunk, **_kwargs):
             if not chunk.startswith(b"\x55\xaa"):
-                report(receive, codec.raw(61, bytes.fromhex("32030008")))
+                report(receive, codec.raw(61, bytes.fromhex("32030001")))
+                await asyncio.sleep(delay)
+                if new_report:
+                    report(receive, codec.raw(61, bytes.fromhex(new_report)))
                 raise BleakError("Final chunk rejected")
 
         client.write_gatt_char.side_effect = reject_final
         with raises_key("bluetooth_command_failed"):
             await run(50, upload)
-        assert co.controller_state[DIY_REMAINING] == 5
+        assert co.controller_state[DIY_REMAINING] == remaining
+        if new_report and new_report.startswith("0d"):
+            assert controller.diy_reselection(49, initial) is None
         client.mtu_size = 247
         client.write_gatt_char.side_effect = None
         await run(50, upload)
@@ -1000,7 +1024,24 @@ async def test_zero_remaining_cannot_arm_a_saved_program_stop(hass, native, serv
 
 
 @pytest.mark.parametrize("native", [True], indirect=True)
-@pytest.mark.parametrize("last_report", ["0b020004", "0c000000"])
+async def test_conflicting_saved_report_during_upload_cannot_arm_a_stop(hass, native, service_device):
+    co, _, client, receive = native
+    data = {"device_id": service_device.id, "mode": 11}
+
+    async def notify(*_args, **_kwargs):
+        report(receive, codec.raw(61, bytes.fromhex("0b020006")))
+        report(receive, codec.raw(61, bytes.fromhex("0d010002")))
+
+    client.write_gatt_char.side_effect = notify
+    await hass.services.async_call(const.DOMAIN, "ergobq_diy", data, blocking=True)
+    assert co.controller_state[DIY_REMAINING] == 6
+    client.write_gatt_char.side_effect = None
+    await hass.services.async_call(const.DOMAIN, "ergobq_diy", data, blocking=True)
+    assert frames(client) == ["55aa000400083d0000040b0000006625"] * 2
+
+
+@pytest.mark.parametrize("native", [True], indirect=True)
+@pytest.mark.parametrize("last_report", ["0b020004", "0c000000", "0d010002"])
 async def test_conflicting_playback_feedback_invalidates_a_queued_termination(hass, native, service_device, last_report):
     _, controller, client, receive = native
 

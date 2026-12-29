@@ -29,6 +29,7 @@ class PlaybackState:
 @dataclass(slots=True)
 class _PendingSelection:
     choice: ProgramSelection
+    confirmed: bool = False
     previous: PlaybackState | None = None
     previous_active: ProgramSelection | None = None
     next_tick: float | None = None
@@ -59,8 +60,7 @@ class Playback:
         # An accepted start supersedes the old playback even before the bed
         # reports the new countdown. Keep displaying the last observed time.
         self.selection_epoch += 1
-        confirmed = pending.previous is not None and self.state.selection == selection and self.state.remaining > 0
-        self.active_selection = selection if confirmed else None
+        self.active_selection = selection if pending.confirmed and self.state.remaining > 0 else None
         self._requested = selection
         if selection.saved:
             self._saved[selection.mode] = selection
@@ -69,7 +69,7 @@ class Playback:
 
     def discard(self) -> None:
         pending, self._pending = self._pending, None
-        if pending is None or pending.previous is None or self.state.selection != pending.choice:
+        if pending is None or pending.previous is None:
             return
         previous, next_tick = pending.previous, pending.next_tick
         now = asyncio.get_running_loop().time()
@@ -84,15 +84,21 @@ class Playback:
         self._update(previous, next_tick=next_tick)
 
     def report(self, report: PlaybackReport) -> None:
+        pending = self._pending
+        saved = 11 <= report.command <= 30
+        if report.command != 3 and not saved and report.seconds <= 0:
+            return
         if report.command == 3:
+            if pending is not None:
+                pending.confirmed = False
+                pending.previous = None
             self._requested = None
             if self.state.segment >= 0:
                 self._set_active(None)
                 self._update(PlaybackState())
             return
-        pending = self._pending
-        saved = 11 <= report.command <= 30
-        if pending is not None and report.command == pending.choice.mode and (saved or report.seconds > 0):
+        if pending is not None and report.command == pending.choice.mode:
+            pending.confirmed = report.seconds > 0
             if pending.previous is None:
                 pending.previous = self.state
                 pending.previous_active = self.active_selection
@@ -101,15 +107,25 @@ class Playback:
             active = None
         elif saved:
             active = selection = self._saved.get(report.command)
-        elif report.seconds > 0:
+            if selection is None:
+                # An unknown mode can invalidate a stop without replacing
+                # either the displayed countdown or its rollback snapshot.
+                if pending is not None:
+                    pending.confirmed = False
+                    pending.previous_active = None
+                self._set_active(None)
+                if self.state.selection is not None or report.seconds == 0:
+                    return
+        else:
             selection = self._requested
             if selection is None or selection.saved:
                 selection = self._cached
+            if selection is None:
+                return
             active = selection
-        else:
-            return
-        if selection is None and (not saved or self.state.selection is not None or report.seconds == 0):
-            return
+        if pending is not None and selection is not pending.choice:
+            pending.confirmed = False
+            pending.previous = None
         mode = selection.mode if selection is not None else report.command
         total = (
             self.state.total

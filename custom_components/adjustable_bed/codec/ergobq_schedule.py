@@ -41,17 +41,17 @@ class DiyMetadata:
     mode_type: int | None
     program_hex: str | None
 
+    @property
+    def _digits(self) -> str:
+        return "".join((self.program_hex or "").split()).lower()
+
     def catalog_match(self, catalog: tuple[DiyMetadata, ...]) -> DiyMetadata | None:
         if self.mode is not None:
             match = next((entry for entry in catalog if entry.mode == self.mode), None)
             if match is not None:
                 return match
-        if normalized := (self.program_hex or "").strip().lower():
-            return next(
-                (entry for entry in catalog
-                 if (entry.program_hex or "").strip().lower() == normalized),
-                None,
-            )
+        if normalized := self._digits:
+            return next((entry for entry in catalog if entry._digits == normalized), None)
         return None
 
     def with_catalog(
@@ -71,11 +71,10 @@ class DiyMetadata:
 
     def encode(self, task: int, status: int, repeat: int, hour: int, minute: int) -> bytes:
         header = schedule_header(task, status, repeat, hour, minute)
-        program_hex = (self.program_hex or "").strip()
-        if self.mode_type != 1 and program_hex and (status == 0 or self.mode_type is not None):
+        digits = self._digits
+        if self.mode_type != 1 and digits and (status == 0 or self.mode_type is not None):
             # The editor forwards its selected bytes, including full programs
             # recovered from a malformed schedule suffix.
-            digits = "".join(program_hex.split())
             program = bytes.fromhex(digits[:len(digits) - len(digits) % 2])
             if program:
                 return header + b"\x01" + program
