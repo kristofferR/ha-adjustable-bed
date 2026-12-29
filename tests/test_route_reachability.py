@@ -3122,7 +3122,47 @@ def sleep_spa_cases() -> Iterator[Case]:
         yield Case("sleep_spa", sid.removeprefix("sleep_spa:"), scenario(sid), rows)
 
 
+def smartoffice_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles import smartoffice as app
+
+    for variant, model in app.OFFICE_MODELS.items():
+        sid = "smartoffice" if variant == "dot_desk" else f"smartoffice:{variant}"
+        movement = app.DESK_MOVE if model.desk else app.TV_MOVE
+        rows = {
+            f"{axis}:{direction}": frame
+            for axis, frames in movement.items()
+            if axis != "rotation" or model.rotates
+            for direction, frame in zip(("up", "down"), frames, strict=True)
+        }
+        commands: dict[str, tuple[bytes, ...]]
+        if model.desk:
+            commands = {
+                "stop": (app.DESK_STOP,),
+                "reset": app.DESK_RESET,
+                **{f"recall {slot}": frames for slot, frames in app.DESK_RECALL.items()},
+                **{f"save {slot}": frames for slot, frames in app.DESK_SAVE.items()},
+                **{f"units {unit}": frames for unit, frames in app.DESK_UNITS.items()},
+            }
+            if variant == "desk_bt":
+                commands["start"] = app.DESK_START
+        else:
+            commands = {
+                "stop": (app.TV_STOP,),
+                "change mode": app.TV_MODE,
+                "home": app.TV_HOME,
+                "calibrate": (app.TV_CALIBRATE, app.TV_END_CALIBRATION),
+                **{f"recall {slot}": frames for slot, frames in app.TV_RECALL.items()},
+                **{f"save {slot}": frames for slot, frames in app.TV_SAVE.items()},
+            }
+        for command, frames in commands.items():
+            rows.update(
+                {f"{command}:{index}": frame for index, frame in enumerate(dict.fromkeys(frames))}
+            )
+        yield Case("smartoffice", variant, scenario(sid), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    smartoffice_cases,
     sleep_spa_cases,
     ibedflex_cases,
     btvibro_cases,

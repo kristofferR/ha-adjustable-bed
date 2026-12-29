@@ -851,6 +851,7 @@ BED_TYPE_BEVMARKS: Final = "bevmarks"
 BED_TYPE_DIAMOND_MATTRESS: Final = "diamond_mattress"
 BED_TYPE_BEDFLEX: Final = "bedflex"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
+BED_TYPE_SMARTOFFICE: Final = "smartoffice"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
 COMFORT_ENHANCEMENTS_VARIANTS: Final = {
@@ -915,6 +916,7 @@ BED_TYPE_STAGEHANDS: Final = "stagehands"  # Stagehands (Ceily / Wally) P1 + P2 
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ERGOMOTION_SYNC,
+        BED_TYPE_SMARTOFFICE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
@@ -1443,6 +1445,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_BEDFLEX,
     BED_TYPE_GHOSTBED,
+    BED_TYPE_SMARTOFFICE,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_SYMPHONY,
@@ -2935,6 +2938,8 @@ OKIN_RECEIVER_PULSE_DEFAULTS: Final = (7, 150)
 
 # Detection signals that name the variant of the bed type they detected.
 VARIANT_SIGNALS: Final = {
+    **{f"name:smartoffice_{variant}": (BED_TYPE_SMARTOFFICE, variant)
+       for variant in ("dot_desk", "desk_bt", "topsky", "topsky_73p", "dot_tv")},
     "name:ergomotion": (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
     "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
     "name:stagehands_ceily": (BED_TYPE_STAGEHANDS, "ceily"),

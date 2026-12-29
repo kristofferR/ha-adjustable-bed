@@ -67,6 +67,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
     settle_writes = False
     write_timeout: float | None = None
     require_movement_write = False
+    require_release_delivery = False
     require_subscription_for_writes = False
     skip_busy_ticks = False
     release_unwritten_hold = False
@@ -336,12 +337,14 @@ class OkinUartController(RunningPosition, OkinNFrameController):
         stop_at: float | None = None,
     ) -> None:
         if not self._is_current(link):
+            if self.require_release_delivery:
+                raise BedNotConnectedError()
             return
         try:
             await self._stop_link(link, track=False, on_submit=on_submit, stop_at=stop_at)
         except BedNotConnectedError:
             # The link can drop during the release delay.
-            if self._is_current(link):
+            if self.require_release_delivery or self._is_current(link):
                 raise
             return
         if self._link is link and (context := current_command_context()) is not None:

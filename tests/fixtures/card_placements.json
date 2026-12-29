@@ -5058,6 +5058,36 @@
  "button:smartlife_split": {
   "card_section": "utility"
  },
+ "button:smartoffice_height_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "smartoffice_height"
+ },
+ "button:smartoffice_height_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "smartoffice_height"
+ },
+ "button:smartoffice_rotation_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "smartoffice_rotation"
+ },
+ "button:smartoffice_rotation_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "smartoffice_rotation"
+ },
+ "button:smartoffice_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "smartoffice_tilt"
+ },
+ "button:smartoffice_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "smartoffice_tilt"
+ },
  "button:smartrest_all_sections_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6738,6 +6768,18 @@
  "cover:smartbed_right": {
   "card_section": "motors",
   "card_motor": "smartbed_right"
+ },
+ "cover:smartoffice_height": {
+  "card_section": "motors",
+  "card_motor": "smartoffice_height"
+ },
+ "cover:smartoffice_rotation": {
+  "card_section": "motors",
+  "card_motor": "smartoffice_rotation"
+ },
+ "cover:smartoffice_tilt": {
+  "card_section": "motors",
+  "card_motor": "smartoffice_tilt"
  },
  "cover:smartrest_all_sections": {
   "card_section": "motors",
@@ -9366,6 +9408,9 @@
   "card_section": "utility"
  },
  "select:smartlife_right_relief": {
+  "card_section": "utility"
+ },
+ "select:smartoffice_desk_unit": {
   "card_section": "utility"
  },
  "select:softide_335_massage_mode": {
@@ -12000,6 +12045,15 @@
   "card_section": "hidden"
  },
  "sensor:smartlife_right_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartoffice_desk_status": {
+  "card_section": "hidden"
+ },
+ "sensor:smartoffice_tv_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:smartoffice_tv_status": {
   "card_section": "hidden"
  },
  "sensor:sofasis_firmware": {
