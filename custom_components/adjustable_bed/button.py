@@ -1825,10 +1825,15 @@ async def _press_confirmed_buttons(
             authorized = set(filter_entity_ids_by_permission(user, missing, POLICY_CONTROL))
             missing_memory &= authorized
             missing_buttons &= authorized
-    if missing_memory or (memory_buttons and explicit - eligible) or (missing_buttons and not explicit_save):
+    if missing_memory or (memory_buttons and explicit - eligible):
         raise invalid("confirmed_live_button_unavailable")
     if explicit_save and (len(eligible) != 1 or missing_buttons):
         raise invalid("confirmed_live_button_targets")
+    if missing_buttons:
+        # An area or device can include ordinary controls as well as a disabled Save.
+        if len(memory_buttons) != len(entities):
+            raise invalid("confirmed_live_button_targets")
+        raise invalid("confirmed_live_button_unavailable")
     for button in memory_buttons:
         if button not in selections:
             raise BedNotConnectedError
