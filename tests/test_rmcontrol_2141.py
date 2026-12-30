@@ -249,6 +249,7 @@ async def receivers(hass, monkeypatch):
             )
             coordinator._position_connection_generation += 1
             await coordinator.controller.start_notify()
+            coordinator._link_ready = True
             client.write_gatt_char.reset_mock()
             return client
 

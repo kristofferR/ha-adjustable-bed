@@ -1653,25 +1653,22 @@ async def async_save_preset(
     # Sequential links cannot be held together. Solace checks its peer's route
     # separately so switching sides does not discard the selected-slot report.
     probe: set[BedChild] = set()
-    if confirmed and multi_receiver and button_selection is None:
-        for (parent, _), group in target_groups:
-            if any(may_save_motionflex(child) for child in group):
-                continue
-            if _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL:
-                probe.update(group)
-            else:
-                linked.update(group)
+    motionflex = False
+    batch = confirmed and multi_receiver and button_selection is None
     for (parent, _), group in target_groups:
-        if (
-            confirmed and _pair_mode(parent) == PAIR_CONNECTION_MODE_CONCURRENT
-            and len({child.operation_identity for child in group}) > 1
-            and any(may_save_motionflex(child) for child in group)
-        ):
-            # Both writers must be connected before either side can save or clear.
+        mode = _pair_mode(parent)
+        if any(may_save_motionflex(child) for child in group):
+            motionflex = True
+            if (
+                confirmed and mode == PAIR_CONNECTION_MODE_CONCURRENT
+                and len({child.operation_identity for child in group}) > 1
+            ):
+                linked.update(group)
+        elif batch and mode == PAIR_CONNECTION_MODE_SEQUENTIAL:
+            probe.update(group)
+        elif batch:
             linked.update(group)
-    guard_selection = button_selection is not None or confirmed and multi_receiver or any(
-        may_save_motionflex(child) for group in selection.children for child in group
-    ) and (
+    guard_selection = button_selection is not None or batch or motionflex and (
         multi_receiver or confirmed and any(isinstance(parent, PairedBedCoordinator) for parent, _ in targets)
     )
 
@@ -1747,6 +1744,11 @@ async def async_save_preset(
             else:
                 await controller.program_memory(preset)
 
+        # A Stop during ordinary save_preset preflight cancels the whole call
+        # without starting a writer. Save-or-clear and button calls report it.
+        if batch and not motionflex and selection.stopped():
+            _resume_unwritten(_operation_marks(preflighted))
+            return
         program = live.command(targets, save)
         # Every target validated - now program them. Release any
         # still-connected preflighted bed that never ran if one fails.
