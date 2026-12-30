@@ -597,7 +597,11 @@ async def test_reconfigure_reviews_proxy_bonded_model_change_without_pairing(has
         assert result["step_id"] == "migration_confirm"
         assert entry.data == saved
         result = await manager.async_configure(flow_id, {"action": "apply"})
+        await hass.async_block_till_done()
     assert result["reason"] == "migration_applied"
+    controller = entry_runtime(hass, entry.entry_id).capability_controller
+    assert isinstance(controller, AdaptiqController)
+    assert controller.profile is (app.ADAPTIQ_V2 if variant else app.ADAPTIQ)
     assert entry.data["protocol_variant"] == (variant or "auto")
     assert {key: entry.data.get(key) for key in RUNTIME_BOND_KEYS} == {
         key: saved.get(key) for key in RUNTIME_BOND_KEYS
