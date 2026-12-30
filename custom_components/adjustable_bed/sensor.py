@@ -267,6 +267,7 @@ class AdjustableBedAngleSensor(AdjustableBedEntity, SensorEntity):
 class AdjustableBedMassageSensor(AdjustableBedEntity, SensorEntity):
     """Sensor entity for Adjustable Bed massage state feedback."""
 
+    _attr_should_poll = False
     entity_description: AdjustableBedMassageSensorEntityDescription
 
     def __init__(
@@ -279,20 +280,20 @@ class AdjustableBedMassageSensor(AdjustableBedEntity, SensorEntity):
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
-        self._unregister_callback: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
         """Run when entity is added to hass."""
         await super().async_added_to_hass()
-        self._unregister_callback = self._coordinator.register_controller_state_callback(
-            self._handle_state_update
+        self.async_on_remove(
+            self._coordinator.register_controller_state_callback(self._handle_state_update)
         )
-
-    async def async_will_remove_from_hass(self) -> None:
-        """Run when entity is removed from hass."""
-        if self._unregister_callback:
-            self._unregister_callback()
-        await super().async_will_remove_from_hass()
+        # Without a first level report, only a connected bed shows zero.
+        if self.entity_description.state_key != MASSAGE_TIMER_MINUTES:
+            self.async_on_remove(
+                self._coordinator.register_connection_state_callback(
+                    lambda _connected: self.async_write_ha_state()
+                )
+            )
 
     @callback
     def _handle_state_update(self, _state: ControllerState) -> None:
@@ -319,6 +320,8 @@ class AdjustableBedMassageSensor(AdjustableBedEntity, SensorEntity):
 
 class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
     """Diagnostic sensor backed by typed controller-published state."""
+
+    _attr_should_poll = False
 
     def __init__(
         self,

@@ -792,6 +792,9 @@ async def test_massage_timer_updates_running_state(hass, taly_action_device, cho
     await call("taly_bed_comfort", "massage_timer", timer=choice)
     assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
     assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == choice * 10
+    timer = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}_massage_timer_mode")
+    assert timer is not None
+    assert hass.states.get(timer).state == str(choice * 10)
     emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
     assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
 
@@ -1567,14 +1570,19 @@ async def test_massage_timer_entity_survives_delayed_features_on_reconnect(hass,
     registry = er.async_get(hass)
     timer = registry.async_get_entity_id("select", DOMAIN, f"{ADDRESS}_massage_timer")
     assert timer is not None
+    level = registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}_massage_head_level")
+    assert level is not None
+    assert hass.states.get(level).state == "0"
     (entry,) = hass.config_entries.async_entries(DOMAIN)
     coordinator = entry_runtime(hass, entry.entry_id)
     await coordinator.async_disconnect()
+    assert hass.states.get(level).state == "unknown"
     client.write_gatt_char.side_effect = _gatt_reply(
         client, "TL-B-A1234567", features_on_setup=False
     )
     with virtual_clock():
         assert await coordinator.async_connect()
+    assert hass.states.get(level).state == "0"
     emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
     await hass.async_block_till_done()
     assert registry.async_get_entity_id("select", DOMAIN, f"{ADDRESS}_massage_timer") == timer
@@ -1649,6 +1657,8 @@ async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
 @pytest.mark.parametrize("taly_action_device", ["C1-1-B0112345"], indirect=True)
 async def test_temperature_switch_uses_stock_start_stop_and_live_feedback(hass, taly_action_device):
     client, scope, _ = taly_action_device
+    temperature = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}_water_temperature")
+    assert temperature is not None
     power = er.async_get(hass).async_get_entity_id(
         "switch", DOMAIN, f"{ADDRESS}_controller_switch_temperature_power"
     )
@@ -1662,6 +1672,7 @@ async def test_temperature_switch_uses_stock_start_stop_and_live_feedback(hass, 
         if data[7] == 0:
             report = bytearray(scope + RX["temp-info-reply"][4:])
             report[9] = 2 if running else 0
+            report[15] = 24 if running else 23
             emit(client, report)
 
     client.write_gatt_char.side_effect = write
@@ -1671,6 +1682,7 @@ async def test_temperature_switch_uses_stock_start_stop_and_live_feedback(hass, 
                 "switch", "turn_on" if enabled else "turn_off", {"entity_id": power}, blocking=True
             )
             assert hass.states.get(power).state == ("on" if enabled else "off")
+            assert hass.states.get(temperature).state == ("24.5" if enabled else "23.5")
     assert frames(client) == [
         wire.temperature(0x13, b"\0\0\1", length=20),
         wire.temperature(0),
