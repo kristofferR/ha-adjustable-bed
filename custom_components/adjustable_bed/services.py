@@ -1606,6 +1606,22 @@ async def _check_sequential_solace_save(
         raise invalid("option_unavailable")
 
 
+@contextlib.asynccontextmanager
+async def _hold_save_connections(
+    targets: Sequence[tuple[BedTarget, str]],
+) -> AsyncGenerator[set[BedChild]]:
+    """Keep checked links through the last save, even when another operation finishes."""
+    # Sequential pairs switch under their own one-link guard.
+    retained = {
+        child for parent, side in targets if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL
+        for child in _command_targets(parent, side)
+    }
+    with contextlib.ExitStack() as held:
+        for child in retained:
+            held.enter_context(child.hold_command_connection())
+        yield retained
+
+
 async def async_save_preset(
     targets: list[tuple[BedTarget, str]],
     preset: int,
@@ -1703,6 +1719,7 @@ async def async_save_preset(
     async with (
         _limoss_remote_reload_transaction(targets),
         _defer_target_capability_reloads(targets) if guard_selection else contextlib.nullcontext(),
+        _hold_save_connections(targets) if batch else contextlib.nullcontext(),
     ):
         await _preflight_live_limoss_remote(targets, validate_remote_slot)
 
@@ -1851,27 +1868,23 @@ async def async_confirmed_save_batch(
             selection.require_running()
             selection.require_targets(selection.targets)
 
-    # A sequential pair can only be checked one link at a time. Keep every
-    # other receiver on its checked connection until the saves are sent.
-    retained = {
-        child for parent, side in targets if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL
-        for child in _command_targets(parent, side)
-    }
-    links = _LiveCommandChecks(
-        targets, lambda _: False, lambda _child, _controller: None,
-        linked_receivers=retained, validate_selection=check_selection,
-    )
     check_selection()
-    preflighted = await _preflight_each(
-        targets, links.record, inspection=True, linked_receivers=receivers,
-        admit_retained_link=check_selection, use_ready_link=True,
-    )
-    marks = _operation_marks(preflighted)
-    try:
-        links.require_current()
-        yield links.require_current
-    finally:
-        _resume_unwritten(marks)
+    async with _hold_save_connections(targets) as retained:
+        links = _LiveCommandChecks(
+            targets, lambda _: False, lambda _child, _controller: None,
+            linked_receivers=retained, validate_selection=check_selection,
+        )
+        preflighted = await _preflight_each(
+            targets, links.record, inspection=True, linked_receivers=receivers,
+            admit_retained_link=check_selection, use_ready_link=True,
+        )
+        # A ready sequential side can have its timer paused without a hold.
+        marks = _operation_marks([item for item in preflighted if item[1] not in retained])
+        try:
+            links.require_current()
+            yield links.require_current
+        finally:
+            _resume_unwritten(marks)
 
 
 async def async_press_prepared_buttons(

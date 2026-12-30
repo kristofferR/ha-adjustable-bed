@@ -2380,6 +2380,28 @@ class TestDisconnectCommandSerialization:
 
         await coordinator.async_disconnect()
 
+    @pytest.mark.parametrize("activity", ["hold", "rearmed", "hydration"])
+    async def test_idle_disconnect_rechecks_after_waiting_for_connection_lock(
+        self, hass: HomeAssistant, mock_config_entry, mock_coordinator_connected, activity,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        await coordinator.async_connect()
+        coordinator.pause_disconnect_timer()
+        with contextlib.ExitStack() as scope:
+            async with coordinator._lock:
+                idle = asyncio.create_task(coordinator._async_idle_disconnect())
+                await asyncio.sleep(0)
+                assert coordinator._command_lock.locked()
+                if activity == "hold":
+                    scope.enter_context(coordinator.hold_command_connection())
+                elif activity == "rearmed":
+                    coordinator.resume_disconnect_timer()
+                else:
+                    scope.enter_context(patch.object(coordinator, "_position_hydration_running", True))
+            await idle
+            assert coordinator.is_connected
+        await coordinator.async_disconnect()
+
     async def test_idle_disconnect_skipped_during_position_hydration(
         self,
         hass: HomeAssistant,

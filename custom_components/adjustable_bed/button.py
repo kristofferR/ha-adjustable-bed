@@ -1834,10 +1834,18 @@ async def _press_confirmed_buttons(
         if len(memory_buttons) != len(entities):
             raise invalid("confirmed_live_button_targets")
         raise invalid("confirmed_live_button_unavailable")
+    # A combined button can own both sides. Do not let another button in
+    # the same call overwrite either slot or replace an in-progress hold.
+    receivers: set[int] = set()
     for button in memory_buttons:
         if button not in selections:
             raise BedNotConnectedError
-        selections[button].require_running()
+        selection = selections[button]
+        selection.require_running()
+        selected = {child.operation_identity for group in selection.children for child in group}
+        if not receivers.isdisjoint(selected):
+            raise invalid("confirmed_live_button_targets")
+        receivers.update(selected)
     if len(entities) > 1 and any(_requires_memory_preparation(button._spec) for button in memory_buttons):
         from .services import async_press_prepared_buttons
 
@@ -1850,6 +1858,8 @@ async def _press_confirmed_buttons(
         await async_press_prepared_buttons(actions, [selections[entity] for entity in children])
         return
 
+    from .services import _command_targets, async_confirmed_save_batch
+
     # Reject a mixed selection before any valid overwrite can start.
     buttons: list[ControllerActionButton | PairedBedCombinedButton] = []
     for entity in entities:
@@ -1858,9 +1868,15 @@ async def _press_confirmed_buttons(
         spec = entity._current_spec() if isinstance(entity, ControllerActionButton) else entity._spec
         if spec is None or not spec.requires_confirmation:
             raise invalid("button_confirmation_required")
+        if receivers and entity not in selections:
+            children = (
+                _command_targets(*entity._confirmation_target())
+                if isinstance(entity, ControllerActionButton)
+                else entity._coordinator.children.values()
+            )
+            if any(child.operation_identity in receivers for child in children):
+                raise invalid("confirmed_live_button_targets")
         buttons.append(entity)
-
-    from .services import async_confirmed_save_batch
 
     async def press(entity: ControllerActionButton | PairedBedCombinedButton) -> None:
         selection = selections.get(entity)

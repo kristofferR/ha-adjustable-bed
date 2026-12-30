@@ -109,6 +109,7 @@ def entry_for(
     *,
     address: str = ADDRESS,
     variant: str = "auto",
+    connection_mode: str = const.CONNECTION_MODE_IDLE,
 ) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=const.DOMAIN,
@@ -124,7 +125,7 @@ def entry_for(
             const.CONF_PRODUCT_TYPE: product,
             const.CONF_PROTOCOL_VARIANT: variant,
             const.CONF_MOTOR_COUNT: 3 if product == "s5000" else 4,
-            const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+            const.CONF_CONNECTION_MODE: connection_mode,
             const.CONF_MOTOR_PULSE_COUNT: 2,
         },
     )
@@ -1196,10 +1197,10 @@ async def test_alarm_disable_preserves_report_received_while_waiting_for_gatt(
     assert alarm_frames(client) == [query, setting, query]
 
 
-@pytest.fixture(params=(const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL))
-async def sleep_spa_pair(
+@pytest.fixture
+def spa_receivers(
     hass, mock_coordinator_connected, mock_establish_connection,
-    mock_async_ble_device_from_address, enable_custom_integrations, receiver, request,
+    mock_async_ble_device_from_address, enable_custom_integrations, receiver,
 ):
     right_address = "AA:BB:CC:DD:EE:52"
     left = receiver()
@@ -1233,6 +1234,15 @@ async def sleep_spa_pair(
 
     mock_async_ble_device_from_address.side_effect = advertised
     mock_establish_connection.side_effect = establish
+    return SimpleNamespace(
+        names=names, clients=clients, right=right_address, reports=reports, writes=writes,
+    )
+
+
+@pytest.fixture(params=(const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL))
+async def sleep_spa_pair(hass, spa_receivers, request):
+    names = spa_receivers.names
+    right_address = spa_receivers.right
 
     def side(address: str) -> dict:
         return {
@@ -1251,9 +1261,120 @@ async def sleep_spa_pair(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    return SimpleNamespace(
-        entry=entry, clients=clients, right=right_address, reports=reports, writes=writes,
+    spa_receivers.entry = entry
+    return spa_receivers
+
+
+@pytest.fixture
+async def release_receivers(hass, spa_receivers):
+    buttons = []
+    beds = []
+    for address, name in spa_receivers.names.items():
+        entry = entry_for(
+            hass, name, "s9000", address=address, connection_mode=const.CONNECTION_MODE_RELEASE,
+        )
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        beds.append(loaded_runtime(hass, entry.entry_id))
+        buttons.append(er.async_get(hass).async_get_entity_id(
+            "button", const.DOMAIN, f"{address}_program_memory_1",
+        ))
+
+    spa_receivers.writes.clear()
+    return beds, buttons
+
+
+async def test_confirmed_save_keeps_early_receiver_until_last_button_finishes(
+    hass, monkeypatch, spa_receivers, release_receivers,
+):
+    from custom_components.adjustable_bed.button import ControllerActionButton
+
+    beds, buttons = release_receivers
+    first_done = asyncio.Event()
+    released = asyncio.Event()
+    first = spa_receivers.clients[ADDRESS]
+    disconnect = first.disconnect
+
+    async def handoff():
+        await disconnect()
+        released.set()
+
+    monkeypatch.setattr(first, "disconnect", handoff)
+    press = ControllerActionButton.async_press_confirmed
+
+    async def staggered(button, confirmed, **kwargs):
+        if button.entity_id == buttons[0]:
+            # Let the normal handoff expire before the other receiver can write.
+            monkeypatch.setattr(beds[0], "_idle_disconnect_delay", lambda: 0)
+            try:
+                await press(button, confirmed, **kwargs)
+            finally:
+                first_done.set()
+        else:
+            await first_done.wait()
+            for _ in range(10):
+                await asyncio.sleep(0)
+            await press(button, confirmed, **kwargs)
+
+    monkeypatch.setattr(ControllerActionButton, "async_press_confirmed", staggered)
+    await hass.services.async_call(
+        const.DOMAIN, "press_confirmed", {"entity_id": buttons, "confirmed": True}, blocking=True,
     )
+    assert (ADDRESS, "5a0103103094a5") in spa_receivers.writes
+    assert (spa_receivers.right, "05020801000000") in spa_receivers.writes
+    async with asyncio.timeout(2):
+        await released.wait()
+    assert not beds[0].is_connected
+
+
+async def test_pending_preset_keeps_its_link_when_an_older_batch_finishes(
+    hass, monkeypatch, release_receivers,
+):
+    from custom_components.adjustable_bed import services
+
+    beds, buttons = release_receivers
+    registry = er.async_get(hass)
+    devices = [registry.async_get(button).device_id for button in buttons]
+    with ExitStack() as older:
+        older.enter_context(beds[1].hold_command_connection())
+
+        async def after_preflight(*args, **kwargs):
+            older.close()
+            assert beds[1].is_connected and beds[1]._disconnect_timer is None
+            raise asyncio.CancelledError
+
+        monkeypatch.setattr(services, "_execute_preflighted", after_preflight)
+        with pytest.raises(asyncio.CancelledError):
+            await hass.services.async_call(
+                const.DOMAIN, "save_preset",
+                {"device_id": devices, "preset": 1, "confirmed": True}, blocking=True,
+            )
+    assert all(runtime._disconnect_timer is not None for runtime in beds)
+
+
+@pytest.mark.parametrize("sleep_spa_pair", [const.PAIR_CONNECTION_MODE_SEQUENTIAL], indirect=True)
+async def test_cancelled_save_releases_ready_sequential_side(hass, sleep_spa_pair, receiver):
+    from custom_components.adjustable_bed.services import _Selection, async_confirmed_save_batch
+
+    pair = loaded_runtime(hass, sleep_spa_pair.entry.entry_id)
+    child = pair.children[const.SIDE_LEFT]
+    address = "AA:BB:CC:DD:EE:54"
+    sleep_spa_pair.names[address] = "STAR254257"
+    sleep_spa_pair.clients[address] = receiver(client=MagicMock(is_connected=False, disconnect=AsyncMock()))
+    entry = entry_for(hass, "STAR254257", "s9000", address=address)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    other = loaded_runtime(hass, entry.entry_id)
+
+    async with pair.async_own_link(child):
+        assert await child.async_ensure_connected()
+    selection = _Selection.capture([(pair, const.SIDE_LEFT), (other, const.SIDE_BOTH)])
+    with pytest.raises(asyncio.CancelledError):
+        async with async_confirmed_save_batch([selection]):
+            assert child.is_connected and other.is_connected
+            assert child._disconnect_timer is None
+            raise asyncio.CancelledError
+    for runtime in (child, other):
+        timer = runtime._disconnect_timer
+        assert timer is not None and not timer.cancelled()
 
 
 @pytest.mark.parametrize("target", ["left", "both", "children", "tv"])
