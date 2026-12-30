@@ -554,6 +554,9 @@
  "binary_sensor:sinca_anti_snore": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleep_assist_pro_recording": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sleep_assist_pro_sleep_routine": {
   "card_section": "hidden"
  },
@@ -4710,6 +4713,9 @@
   "card_role": "timer"
  },
  "button:sleep_assist_pro_refresh_info": {
+  "card_section": "hidden"
+ },
+ "button:sleep_assist_pro_refresh_recording": {
   "card_section": "hidden"
  },
  "button:sleep_assist_pro_refresh_status": {
