@@ -25,6 +25,7 @@ from ...profiles.easy_rest import AlarmStatus, Receiver, status_fields
 from ...profiles.easy_rest_feedback import cb37_feedback
 from ...state_keys import LIGHT_LEVEL, MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController
+from ..catalog_buttons import confirmed_memory_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -198,6 +199,14 @@ class SleepSpaFeatures(RunningPosition):
     @property
     def memory_slot_count(self) -> int:
         return 2 if self.supports_memory_presets else 0
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1))
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset(f"program_memory_{slot}" for slot in self.memory_slots_programmed_by_presets)
 
     async def _set_light_power(self, enabled: bool) -> None:
         with self.sent_state(UNDER_BED_LIGHTS_ON(enabled)):
@@ -632,6 +641,7 @@ class SleepSpaFeatures(RunningPosition):
             return ()
         if self.receiver.cb25:
             buttons += (
+                *(confirmed_memory_button(slot) for slot in sorted(self.memory_slots_programmed_by_presets)),
                 ControllerButtonSpec(
                     "sleep_spa_reading",
                     "Reading",

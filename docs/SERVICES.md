@@ -472,6 +472,12 @@ set `confirmed: true` only after you have acknowledged the action. The dashboard
 card does this after its confirmation dialog. An ordinary `button.press` cannot
 change the wired or wireless synchronization mode of a VivaSleep or Dreams by Hollywood bed.
 
+When saving positions on several beds, select one Save button per receiver.
+A Both sides button includes every receiver in the pair. If another button
+in the same call targets a receiver you selected for a Save, the integration
+rejects the entire request before writing. To save two slots on one bed,
+confirm them separately.
+
 ### `hold_control`
 
 

@@ -416,6 +416,14 @@ async def test_numbered_save_requires_confirmation_in_ha_services(hass):
         action = {"device_id": device, "preset": 2}
         with raises_key("button_confirmation_required"):
             await hass.services.async_call(const.DOMAIN, "save_preset", action, blocking=True)
+        other = registry.async_get_entity_id(
+            "button", const.DOMAIN, coordinator.entity_unique_id("adjustable_bed_save_memory_2")
+        )
+        assert other is not None
+        with virtual_clock(), raises_key("confirmed_live_button_targets"):
+            await hass.services.async_call(
+                const.DOMAIN, "press_confirmed", {"entity_id": [save, other], "confirmed": True}, blocking=True,
+            )
         client.write_gatt_char.assert_not_awaited()
 
         with virtual_clock():

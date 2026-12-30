@@ -3917,6 +3917,19 @@ class CoordinatorConnectionMixin:
             self._reset_disconnect_timer()
             _LOGGER.debug("Disconnect timer resumed for %s", self._address)
 
+    def _idle_disconnect_superseded(self: AdjustableBedCoordinator) -> bool:
+        """A batch, a position read or a fresh timer now owns the connection."""
+        if self._command_connection_holds:
+            return True
+        if self._position_hydration_running:
+            # The last hydration attempt starts a fresh timer.
+            _LOGGER.debug("Skipping idle disconnect during position hydration for %s", self._address)
+            return True
+        if self._disconnect_timer is not None:
+            _LOGGER.debug("Skipping stale idle disconnect for %s: the timer was re-armed", self._address)
+            return True
+        return False
+
     async def _async_idle_disconnect(self: AdjustableBedCoordinator) -> None:
         """Disconnect after idle timeout."""
         # Expected for non-persistent beds: we drop the link so the physical remote
@@ -3930,25 +3943,12 @@ class CoordinatorConnectionMixin:
         if self._disconnect_timer is None:
             self._interrupt_diagnostic_poll()
         async with self._command_lock:
-            if self._command_connection_holds:
-                return
-            if self._position_hydration_running:
-                # Commands may re-arm the timer between hydration attempts.
-                # The final hydration cleanup starts a fresh timer.
-                _LOGGER.debug(
-                    "Skipping idle disconnect during position hydration for %s",
-                    self._address,
-                )
-                return
-            if self._disconnect_timer is not None:
-                # A command ran while this firing waited for the command lock and
-                # re-armed the timer, so the bed is no longer idle.
-                _LOGGER.debug(
-                    "Skipping stale idle disconnect for %s: the timer was re-armed",
-                    self._address,
-                )
+            if self._idle_disconnect_superseded():
                 return
             async with self._lock:
+                # Save preflight can reserve a ready link while we wait here.
+                if self._idle_disconnect_superseded():
+                    return
                 if self._command_scheduler.has_pending_stop:
                     # STOP may be admitted while teardown waits for either lock.
                     self._reset_disconnect_timer()

@@ -1616,6 +1616,10 @@ requires the UART writer and subscribes when the receive characteristic is prese
 | CB25Star and CB254202 | Individual movement and position targets, Flat and named presets, two programmable memory slots and RGB light. S5000 uses normal massage. S9000/S9000AI have sonic massage whose intensity steps use the receiver's latest reported levels. |
 | F23, J47 and kneading | The CB25 position and preset controls, with direct sonic intensity on S9000/S9000AI. These layouts add USB, Bluetooth input, held speaker volume, white noise and equalizer settings. The Bluetooth input button checks the current input before exiting USB or noise. |
 
+To overwrite memory 1 or 2, select **Save** on the card and confirm. In an
+automation, use [`adjustable_bed.save_preset`](../SERVICES.md#movement-and-memory)
+with `confirmed: true`. Recalling a saved position needs no confirmation.
+
 CB25Star and CB254202 read the current sonic massage levels when needed and
 refresh them before reusing a level after an adjustment. For CB37 brightness,
 use **Refresh light** while the bed displays a custom color. After choosing a
