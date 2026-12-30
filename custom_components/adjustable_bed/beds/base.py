@@ -1178,6 +1178,11 @@ class BedController(GattWriter):
         """Return True when saving requires an explicit acknowledgement."""
         return False
 
+    @property
+    def memory_confirmation_target(self) -> str | None:
+        """Live selector a confirmed overwrite depends on, if not pinned at admission."""
+        return None
+
     async def prepare_memory_programming(self, memory_num: int) -> Callable[[], None] | None:
         """Get any live slot prerequisite the shared save action must retain."""
         return None

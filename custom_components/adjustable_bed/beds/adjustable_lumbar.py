@@ -1351,11 +1351,20 @@ class AdjustableBedAppController(_AdjustableAppController):
         return self.layout in ("massage", "split")
 
     @property
-    def _selected_side(self) -> int | None:
-        if not self._split:
-            return None
+    def memory_confirmation_target(self) -> str:
         selection = self._coordinator.controller_state.get(SIDE)
-        return app.SIDES["right"] if selection == "Right" else app.SIDES["left"]
+        # After a timed-out read the offline table is provisional. Retain a
+        # known selection for reconnect, then require the live table to match.
+        if self._split or (
+            self.layout == "split" and selection is not None
+            and self._manufacturer is None and not self._coordinator.is_connected
+        ):
+            return "right" if selection == "Right" else "left"
+        return "unsided"
+
+    @property
+    def _selected_side(self) -> int | None:
+        return app.SIDES[self.memory_confirmation_target] if self._split else None
 
     def _session_is_current(self, session: ControllerSession | None) -> bool:
         return session is not None and self._session is session and session.is_current()
@@ -2010,6 +2019,7 @@ class AdjustableBedAppController(_AdjustableAppController):
             buttons.append(replace(
                 spec, key=f"adjustable_bed_{action}",
                 enforce_confirmation=spec.requires_confirmation,
+                confirm_selected_target=spec.requires_confirmation,
                 confirmed_press_fn=spec.press_fn if spec.requires_confirmation else None,
             ))
         if self.profile and "check_state" in self.profile.frames:
@@ -2019,6 +2029,7 @@ class AdjustableBedAppController(_AdjustableAppController):
                 replace(
                     _button(action, f"Save memory {slot}", save=True),
                     card=memory_card(slot, save=True),
+                    confirm_selected_target=True,
                 )
                 for slot, action in enumerate(_SAVE_NUMBERED, start=1)
             )
@@ -2043,7 +2054,10 @@ class AdjustableBedAppController(_AdjustableAppController):
                 (
                     _button("light_up", "Increase light brightness", card=CARD_LIGHTING),
                     _button("light_down", "Decrease light brightness", card=CARD_LIGHTING),
-                    _button("reset_memory", "Reset saved positions", save=True),
+                    replace(
+                        _button("reset_memory", "Reset saved positions", save=True),
+                        confirm_selected_target=True,
+                    ),
                 )
             )
         if self._short and self._shared_massage:
