@@ -439,6 +439,33 @@ async def test_numbered_save_requires_confirmation_in_ha_services(hass):
         await coordinator.async_shutdown()
 
 
+async def test_massage_memory_tiles_use_the_touch_save_not_the_voice_shortcut(hass):
+    coordinator, _, client, _, _ = await _connected(hass, _data("Star252202", "massage"), b"STAR")
+    try:
+        buttons = {entity.unique_id: entity for entity in _button_entities_for(hass, coordinator)}
+        for slot, frame in ((1, "5a0103103094a5"), (2, "5a0103103095a5")):
+            touch = buttons[coordinator.entity_unique_id(f"adjustable_bed_save_memory_{slot}")]
+            voice = buttons[coordinator.entity_unique_id(f"adjustable_bed_voice_save_memory_{slot}")]
+            touch.hass = voice.hass = hass
+            assert touch.capability_attributes["card_slot"] == slot
+            assert touch.capability_attributes["card_role"] == "save"
+            assert voice.capability_attributes["card_section"] == "presets"
+            assert voice.capability_attributes["card_role"] == "save"
+            for entity, expected in (
+                (touch, [frame] * 60 + ["5a010310300fa5"] * 2),
+                (voice, ["5a010310301fa5", frame, frame]),
+            ):
+                client.write_gatt_char.reset_mock()
+                with raises_key("button_confirmation_required"):
+                    await entity.async_press()
+                client.write_gatt_char.assert_not_awaited()
+                with virtual_clock():
+                    await entity.async_press_confirmed(True)
+                assert _writes(client) == expected
+    finally:
+        await coordinator.async_shutdown()
+
+
 def _writes(client) -> list[str]:
     return [row.args[1].hex() for row in client.write_gatt_char.await_args_list]
 
