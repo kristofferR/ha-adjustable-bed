@@ -12,6 +12,7 @@
   },
   "scenarios": {
     "leggett_gen2": {"bed_type": "leggett_gen2", "factory_kwargs": {"manufacturer_data": {"2349": "585007000000"}}, "environment": {"motor_count": 4}},
+    "leggett_gen2:split_head": {"bed_type": "leggett_gen2", "layout_id": "leggett_gen2", "factory_kwargs": {"manufacturer_data": {"2349": "585007000000"}}, "entry_data": {"leggett_gen2_product_id": 7, "leggett_gen2_split_head": true}, "environment": {"motor_count": 4}, "receiver_options": {"split_head": true}},
     "leggett_lp_legacy": {"bed_type": "leggett_lp_legacy", "entry_data": {"lp_legacy_model": "6BRM", "lp_legacy_mode": "legacy", "lp_legacy_write_uuid": "11111111-2222-3333-4444-555555555555"}},
     "leggett_okin": {"bed_type": "leggett_okin", "environment": {"motor_count": 4}, "receiver_options": {"withhold_light_status": true}},
     "leggett_okin:lp_control": {"bed_type": "leggett_okin", "entry_data": {"leggett_app_profile": "lp_control"}, "environment": {"motor_count": 4}},

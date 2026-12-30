@@ -344,6 +344,8 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
 class AdjustableBedControllerSelect(AdjustableBedEntity, SelectEntity):
     """A declared product option, unknown until the controller publishes state."""
 
+    _attr_should_poll = False
+
     def __init__(self, coordinator: EntityRuntime, spec: ControllerSelectSpec) -> None:
         super().__init__(coordinator, spec.card)
         self._spec = spec
@@ -356,17 +358,21 @@ class AdjustableBedControllerSelect(AdjustableBedEntity, SelectEntity):
         self._attr_unique_id = coordinator.entity_unique_id(self.entity_description.key)
         self._attr_translation_key = spec.translation_key
         self._attr_options = list(spec.options)
-        self._unregister_callback: Callable[[], None] | None = None
+        self._unregister_callbacks: list[Callable[[], None]] = []
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self._unregister_callback = self._coordinator.register_controller_state_callback(
-            self._handle_controller_state_update
-        )
+        self._unregister_callbacks = [
+            self._coordinator.register_controller_state_callback(self._handle_controller_state_update),
+            self._coordinator.register_connection_state_callback(
+                lambda _connected: self.async_write_ha_state()
+            ),
+        ]
 
     async def async_will_remove_from_hass(self) -> None:
-        if self._unregister_callback is not None:
-            self._unregister_callback()
+        for unregister in self._unregister_callbacks:
+            unregister()
+        self._unregister_callbacks.clear()
         await super().async_will_remove_from_hass()
 
     def _live_spec(self) -> ControllerSelectSpec | None:

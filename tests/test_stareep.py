@@ -15,6 +15,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
@@ -40,6 +41,7 @@ from custom_components.adjustable_bed.profile_id import with_profile_ids
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import stareep as app
 from custom_components.adjustable_bed.profiles import stareep_106 as app106
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import SERVICE_STOP_ALL, async_register_services
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
@@ -1349,6 +1351,31 @@ async def test_fi_sleep_massage_switch_writes_and_reads_back(hass):
     assert _writes(client) == [
         "ffffffff01001a146f0000000000000000009a04", "ffffffff01001a140a0000000000000000003504",
     ]
+
+
+async def test_fi_snore_sensitivity_follows_the_current_link(
+    hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations
+):
+    client = _client()
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = client
+    entry = MockConfigEntry(domain=const.DOMAIN, data=_entry("fi21"), unique_id=ADDRESS)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    sensitivity = er.async_get(hass).async_get_entity_id(
+        "select", const.DOMAIN, f"{ADDRESS}_controller_select_stareep_snore_sensitivity"
+    )
+    coordinator = entry_runtime(hass, entry.entry_id)
+    assert await coordinator.async_connect()
+    _notify(client, ff_frame.summed(1, 0x2C, bytes.fromhex("fe010013000000")))
+    assert hass.states.get(sensitivity).state == "unavailable"
+    await coordinator.async_disconnect()
+    assert hass.states.get(sensitivity).state == "unknown"
+    client.is_connected = True
+    assert await coordinator.async_connect()
+    _notify(client, ff_frame.summed(1, 0x2C, bytes.fromhex("ff010013000000")))
+    assert hass.states.get(sensitivity).state == "high"
 
 
 @pytest.mark.parametrize("variant", ["fi11", "fi12", "fi21"])

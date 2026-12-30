@@ -52,6 +52,7 @@ from custom_components.adjustable_bed.const import (
     CONF_RICHMAT_REMOTE,
     DOMAIN,
     KAIDI_VARIANT_SEAT_1,
+    KAIDI_VARIANT_SEAT_1_2,
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
     LINAK_POSITION_MASK_UUID,
@@ -61,6 +62,8 @@ from custom_components.adjustable_bed.const import (
     OCTO_VARIANT_STANDARD,
     SLEEP_NUMBER_VARIANT_LEFT,
 )
+from custom_components.adjustable_bed.pairing import build_single_address_pair_entry_data
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 
 
 def _configure_linak_advanced(client: MagicMock, *, actuator_mask: int = 0xC0) -> None:
@@ -598,6 +601,44 @@ class TestCoverEntities:
 
 class TestNumberEntities:
     """Test number entities."""
+
+    @pytest.mark.parametrize("paired", [False, True])
+    async def test_massage_strength_follows_the_link(
+        self, hass, mock_coordinator_connected, enable_custom_integrations, paired
+    ):
+        from homeassistant.helpers import entity_registry as er
+
+        address = "AA:BB:CC:DD:EE:FF"
+        data = {
+            CONF_ADDRESS: address,
+            CONF_NAME: "Kaidi",
+            CONF_BED_TYPE: BED_TYPE_KAIDI,
+            CONF_PROTOCOL_VARIANT: KAIDI_VARIANT_SEAT_1_2,
+            CONF_KAIDI_PRODUCT_ID: 134,
+            CONF_DISABLE_ANGLE_SENSING: False,
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+        }
+        if paired:
+            data = build_single_address_pair_entry_data(data, name="Kaidi")
+        entry = MockConfigEntry(domain=DOMAIN, unique_id=address, data=data)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        coordinator = entry_runtime(hass, entry.entry_id)
+        levels = [
+            er.async_get(hass).async_get_entity_id(
+                "number", DOMAIN, f"{address}_massage_head_intensity{suffix}"
+            )
+            for suffix in (("_left", "_right", "_both") if paired else ("",))
+        ]
+        assert all(levels)
+        assert await coordinator.async_connect()
+        assert all(hass.states.is_state(level, "0.0") for level in levels)
+        await coordinator.async_disconnect()
+        assert all(hass.states.is_state(level, "unknown") for level in levels)
+        assert await coordinator.async_connect()
+        assert all(hass.states.is_state(level, "0.0") for level in levels)
 
     async def test_sleepstar_number_entities_follow_custom_motor_specs(
         self,

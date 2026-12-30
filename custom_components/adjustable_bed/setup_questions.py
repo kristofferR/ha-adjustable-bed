@@ -43,6 +43,7 @@ from .beds.gmmotor.profiles import load_profile as load_gmmotor_profile
 from .beds.gmmotor.profiles import profile_choices as gmmotor_profile_choices
 from .beds.goodvibe.catalog import PROFILE_CHOICES as GOODVIBE_PROFILES
 from .beds.hjbed.catalog import PROFILE_CHOICES as HJBED_PROFILES
+from .beds.leggett.gen2_profiles import compute_product_id, configured_product_id
 from .beds.leggett.lp_legacy_profiles import LP_LEGACY_PROFILE_CODES
 from .beds.richmat_app.catalog import ALL_CHOICES as RICHMAT_APP_PRODUCTS
 from .beds.richmat_app.sleep_profiles import CHOICES as RICHMAT_SLEEP_CHOICES
@@ -173,6 +174,7 @@ from .const import (
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LEISI,
@@ -380,6 +382,8 @@ from .const import (
     CONF_KOMFYD_SEATING_CONFIGURED,
     CONF_KOMFYD_SEATING_RECEIVER,
     CONF_LATTOFLEX_RECEIVER,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_LINAK_SUPPORT_ENTRY,
     CONF_LOGICDATA_APP_FAMILY,
     CONF_LOGICDATA_APP_LAYOUT,
@@ -1536,6 +1540,29 @@ def _furnimove_table(data: Mapping[str, Any]) -> Mapping[str, Any]:
         CONF_MOTOR_COUNT: profile.motor_count,
         CONF_HAS_MASSAGE: bool(profile.by_type("massage-function")),
     }
+
+
+def _leggett_gen2_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Keep the split-head choice attached to the advertised product of this receiver."""
+    from homeassistant.components import bluetooth
+
+    seeded = dict(data)
+    address = data.get(CONF_ADDRESS)
+    if not isinstance(address, str):
+        return seeded
+    latest = bluetooth.async_last_service_info(hass, address, connectable=False)
+    if latest is None and discovered is not None and discovered.address.upper() == address.upper():
+        latest = discovered
+    if latest is None or (product := compute_product_id(latest.manufacturer_data)) is None:
+        return seeded
+    if product != seeded.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+        seeded.pop(CONF_LEGGETT_GEN2_SPLIT_HEAD, None)
+    seeded[CONF_LEGGETT_GEN2_PRODUCT_ID] = product
+    if configured_product_id(seeded) is None:
+        seeded.pop(CONF_LEGGETT_GEN2_PRODUCT_ID, None)
+    return seeded
 
 
 _LP_LEGACY_MODES: Final[Mapping[Any, str]] = {"legacy": "Legacy", "framed": "Framed"}
@@ -6091,6 +6118,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_COUNT: 4,
             CONF_MOTOR_PULSE_DELAY_MS: 250,
         },
+    ),
+    BED_TYPE_LEGGETT_GEN2: SetupProfile(
+        questions=(Question(CONF_LEGGETT_GEN2_SPLIT_HEAD, default=False),),
+        seed=_leggett_gen2_seed,
     ),
     # The legacy app's model code, protocol mode and confirmed characteristics.
     BED_TYPE_LEGGETT_LP_LEGACY: _asking(

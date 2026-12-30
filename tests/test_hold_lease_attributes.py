@@ -26,7 +26,9 @@ def _spec(key: str = "back") -> MotorControlSpec:
 
 
 STREAM = SimpleNamespace(
-    execution=ExecutionCapabilities(hold="stream"), motor_control_specs=(_spec(),)
+    execution=ExecutionCapabilities(hold="stream"),
+    motor_control_specs=(_spec(),),
+    live_withdrawal_entity_keys=frozenset(),
 )
 LATCHED = SimpleNamespace(execution=ExecutionCapabilities(hold="latched"))
 NO_HOLD = SimpleNamespace(execution=NO_EXECUTION_CAPABILITIES)

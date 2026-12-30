@@ -493,6 +493,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
 
 def leases(
     controller: Any, finite: FiniteProbe | None, *, timed: bool = False, control: str | None = None,
+    motor_key: str | None = None,
     up: bool = False,
     pulse: bool = False,
 ) -> dict[str, Description]:
@@ -529,11 +530,13 @@ def leases(
     motor_stop = None
     extra = {}
     motors = controller.motor_control_specs
-    back = next((s for s in motors if s.key == "back"), None)
+    preferred = next((s for s in motors if s.key == (motor_key or "back")), None)
+    if motor_key is not None and preferred is None:
+        raise ValueError(f"no renewable cover for {motor_key!r}")
     # Prefer a named hold over a cover that may offer finite pulses only.
-    if not timed and not pulse and (
+    if motor_key is None and not timed and not pulse and (
         control is not None or "back_up" in options or execution.hold_controls is not None
-        or (back is None and options)
+        or (preferred is None and options)
     ):
         selected: str = control or (
             "back_up"
@@ -554,7 +557,7 @@ def leases(
         action = "up" if up else "down"
         if not motors:
             raise ValueError("no renewable control or motor on this layout")
-        motor = back or motors[0]
+        motor = preferred or motors[0]
         if timed:
             if motor.timed_move_fn is None:
                 raise ValueError(f"{motor.key} has no native timed move")

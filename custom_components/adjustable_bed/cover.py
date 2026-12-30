@@ -348,8 +348,13 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         """Initialize the cover."""
         translation_key = description.translation_key or description.key
         placeholders = description.name_placeholders
+        controller = coordinator.capability_controller
+        withdrawable = controller is not None and ("cover", description.key) in controller.live_withdrawal_entity_keys
         super().__init__(
-            coordinator, motor_card(translation_key if placeholders is None else description.key)
+            coordinator, motor_card(
+                translation_key if placeholders is None else description.key,
+                requires_live_entity=withdrawable,
+            )
         )
         self.entity_description = description
         if placeholders is not None:

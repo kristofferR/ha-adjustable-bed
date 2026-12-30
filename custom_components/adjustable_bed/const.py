@@ -147,6 +147,8 @@ VIBRADORM_APP_CONFIG_KEYS: Final = frozenset({
     CONF_VIBRADORM_VMAT_REMOTE,
 })
 CONF_LEGGETT_APP_PROFILE: Final = "leggett_app_profile"
+CONF_LEGGETT_GEN2_PRODUCT_ID: Final = "leggett_gen2_product_id"
+CONF_LEGGETT_GEN2_SPLIT_HEAD: Final = "leggett_gen2_split_head"
 LEGGETT_APP_DEFAULT_PROFILE: Final = "prodigy4"
 LEGGETT_APP_PROFILES: Final = {
     "prodigy2l": "Prodigy 2L (back, feet, lumbar)",

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.malouf.controller import (
@@ -24,6 +27,7 @@ from custom_components.adjustable_bed.const import (
     CONF_MALOUF_LAYOUT,
     CONF_MALOUF_MEMORY_SLOTS,
     CONF_MOTOR_COUNT,
+    CONF_MOTOR_PULSE_DELAY_MS,
     CONF_PREFERRED_ADAPTER,
     DOMAIN,
     MALOUF_LAYOUT_FOUR_MOTOR,
@@ -95,6 +99,38 @@ def mock_malouf_legacy_config_entry(
     )
     entry.add_to_hass(hass)
     return entry
+
+
+@pytest.mark.parametrize("acknowledge_move", [True, False])
+async def test_timed_move_recovers_a_transient_release_failure(
+    hass, mock_malouf_new_config_entry, mock_coordinator_connected,
+    mock_bleak_client, enable_custom_integrations, acknowledge_move,
+):
+    entry = mock_malouf_new_config_entry
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_MOTOR_PULSE_DELAY_MS: 250},
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    head = _new_okin_frame(MaloufCommands.HEAD_UP)
+    stop = _new_okin_frame(MaloufCommands.STOP)
+    attempts = []
+
+    async def receive(_char, packet, **_kwargs):
+        attempts.append(packet)
+        if packet == head and not acknowledge_move:
+            await asyncio.Event().wait()
+        if attempts == [head, stop]:
+            raise BleakError("first release failed")
+
+    mock_bleak_client.write_gatt_char.side_effect = receive
+    await hass.services.async_call(
+        DOMAIN, "timed_move",
+        {"device_id": device.id, "motor": "back", "direction": "up", "duration_ms": 150},
+        blocking=True,
+    )
+    assert attempts == [head, stop, stop]
 
 
 class TestMaloufCommands:

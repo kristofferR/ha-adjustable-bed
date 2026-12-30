@@ -12,6 +12,7 @@ from homeassistant.config_entries import (
     SOURCE_BLUETOOTH,
     ConfigEntry,
     ConfigEntryState,
+    UpdateListenerType,
 )
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import CoreState, HomeAssistant, callback
@@ -72,6 +73,8 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_IDLE_DISCONNECT_SECONDS,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
@@ -82,6 +85,7 @@ from .const import (
     CONF_PAIR_MODE,
     CONF_PRODUCT_TYPE,
     CONF_PROFILE_MIGRATION,
+    CONF_PROFILE_REVIEW_KEPT,
     CONF_PROFILE_REVIEW_PENDING,
     CONF_PROTOCOL_VARIANT,
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
@@ -3127,7 +3131,12 @@ async def _async_setup_standalone_entry(
     # Register the reload listener only after the first successful connect.
     # Setup-time connection logic may persist inferred bond state onto the entry,
     # and we do not want that one-time migration to trigger an immediate reload.
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    listener = (
+        _gen2_entry_update_listener(entry, coordinator)
+        if coordinator.bed_type == BED_TYPE_LEGGETT_GEN2
+        else _async_update_listener
+    )
+    entry.async_on_unload(entry.add_update_listener(listener))
     _LOGGER.info("Successfully connected to bed at %s", entry.data.get(CONF_ADDRESS))
     # Keep the proven layout available to the combine wizard after idle disconnect.
     coordinator.cache_capability_controller()
@@ -3213,6 +3222,59 @@ def _entry_addresses(entry: ConfigEntry) -> list[str]:
     if isinstance(address, str):
         addresses.append(address.upper())
     return addresses
+
+
+def _gen2_entry_update_listener(
+    entry: ConfigEntry, coordinator: AdjustableBedCoordinator,
+) -> UpdateListenerType:
+    """Handle layout changes and app review decisions on the proven link."""
+    from .beds.leggett.gen2 import LeggettGen2Controller
+
+    def snapshot(
+        entry: ConfigEntry,
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+        settings = entry.as_dict()
+        settings.pop("modified_at")
+        data = settings.pop("data")
+        options = settings.pop("options")
+        review = {
+            key: data.pop(key)
+            for key in (CONF_PROFILE_REVIEW_KEPT, CONF_PROFILE_REVIEW_PENDING)
+            if key in data
+        }
+        return settings, data, options, review
+
+    saved = snapshot(entry)
+
+    async def update(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        nonlocal saved
+        previous, saved = saved, snapshot(entry)
+        settings, data, options, review = saved
+        old_settings, old_data, old_options, old_review = previous
+        same_settings = settings == old_settings
+        if same_settings and data == old_data and options == old_options and review != old_review:
+            return
+        # Reconfigure also copies carried options into data. Compare the settings it runs.
+        before = {**old_data, **old_options}
+        after = {**data, **options}
+        changed = before.keys() ^ after.keys()
+        changed.update(key for key in before.keys() & after.keys() if before[key] != after[key])
+        if not same_settings or not changed or changed - {CONF_LEGGETT_GEN2_PRODUCT_ID, CONF_LEGGETT_GEN2_SPLIT_HEAD}:
+            await _async_update_listener(hass, entry)
+            return
+        async with coordinator.async_command_operation_guard():
+            if (
+                loaded_runtime(hass, entry.entry_id) is coordinator
+                and entry.state is ConfigEntryState.LOADED
+                and entry.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+                and isinstance(controller := coordinator.capability_controller, LeggettGen2Controller)
+            ):
+                try:
+                    await controller.async_apply_saved_layout()
+                finally:
+                    coordinator.async_reconcile_capability_entities()
+
+    return update
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:

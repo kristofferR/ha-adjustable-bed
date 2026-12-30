@@ -891,6 +891,7 @@ class PairedBedCombinedMassageNumber(RenamesInPlace, PlacedInCard, NumberEntity)
     """A 'both sides' massage strength slider on the paired parent device."""
 
     _attr_has_entity_name = True
+    _attr_should_poll = False
     entity_description: AdjustableBedMassageNumberEntityDescription
 
     def __init__(
@@ -911,11 +912,14 @@ class PairedBedCombinedMassageNumber(RenamesInPlace, PlacedInCard, NumberEntity)
     async def async_added_to_hass(self) -> None:
         """Follow the strength of every side."""
         await super().async_added_to_hass()
+        self.async_on_remove(
+            self._coordinator.register_connection_state_callback(self._handle_state)
+        )
         for child in self._coordinator.children.values():
             self.async_on_remove(child.register_controller_state_callback(self._handle_state))
 
     @callback
-    def _handle_state(self, _state: ControllerState) -> None:
+    def _handle_state(self, _state: ControllerState | bool) -> None:
         self.async_write_ha_state()
 
     @property
@@ -939,6 +943,7 @@ class PairedBedCombinedMassageNumber(RenamesInPlace, PlacedInCard, NumberEntity)
 class AdjustableBedMassageNumber(AdjustableBedEntity, NumberEntity):
     """Number entity for Adjustable Bed massage intensity control."""
 
+    _attr_should_poll = False
     entity_description: AdjustableBedMassageNumberEntityDescription
 
     def __init__(
@@ -951,17 +956,21 @@ class AdjustableBedMassageNumber(AdjustableBedEntity, NumberEntity):
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
-        self._unregister_callback: Callable[[], None] | None = None
+        self._unregister_callbacks: list[Callable[[], None]] = []
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self._unregister_callback = self._coordinator.register_controller_state_callback(
-            self._handle_controller_state_update
-        )
+        self._unregister_callbacks = [
+            self._coordinator.register_controller_state_callback(self._handle_controller_state_update),
+            self._coordinator.register_connection_state_callback(
+                lambda _connected: self.async_write_ha_state()
+            ),
+        ]
 
     async def async_will_remove_from_hass(self) -> None:
-        if self._unregister_callback:
-            self._unregister_callback()
+        for unregister in self._unregister_callbacks:
+            unregister()
+        self._unregister_callbacks.clear()
         await super().async_will_remove_from_hass()
 
     @property

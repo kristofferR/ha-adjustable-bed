@@ -2537,7 +2537,7 @@ class TestOctoRGBWILightEntity:
                     "light_intensity": None,
                 }
             )
-        assert light.supported_color_modes == set()
+        assert light.capability_attributes["supported_color_modes"] == ["rgb", "rgbw"]
         assert light.color_mode is None
         assert light.available is False
 

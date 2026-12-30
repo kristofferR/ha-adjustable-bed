@@ -460,6 +460,8 @@ from .const import (
     CONF_KAIDI_RESOLVED_VARIANT,
     CONF_LATTOFLEX_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_LEGS_MAX_ANGLE,
     CONF_LIMOSS_REMOTE_STATE,
     CONF_LIMOSS_REMOTE_THEME,
@@ -1521,6 +1523,8 @@ _RECEIVER_OWN_KEYS: Final = frozenset(
         CONF_JENSEN_PIN,
         CONF_TEC_MOON_UNIT_ID,
         CONF_KAIDI_RESOLVED_VARIANT,
+        CONF_LEGGETT_GEN2_PRODUCT_ID,
+        CONF_LEGGETT_GEN2_SPLIT_HEAD,
         CONF_LIMOSS_REMOTE_STATE,
         "capabilities",
         *RUNTIME_BOND_KEYS,
@@ -2556,6 +2560,8 @@ def _configure_questions(
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT, BED_TYPE_SIMMONS_PLUS,
+        # Setup and Reconfigure identify the Gen2 receiver before offering split head.
+        BED_TYPE_LEGGETT_GEN2,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):
@@ -4475,6 +4481,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = dict(self._pending_entry)
         data.pop(CONF_PROFILE_REVIEW_PENDING, None)
         options = migration_options(data, migration_options(self._migration.data, entry.options))
+        if (
+            self._pair_mode is None
+            and data[CONF_BED_TYPE] == self._migration.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+            and CONF_NAME not in self._migration.data
+            and CONF_NAME not in self._migration.options
+        ):
+            # The wizard's title fallback is for display. Keep this layout change
+            # from also changing an older entry's configured name.
+            data.pop(CONF_NAME, None)
         for key in (
             *VIBRADORM_APP_CONFIG_KEYS,
             *VMATBASIC_CONFIG_KEYS,
@@ -4563,6 +4578,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for _side, _saved, staged in receivers:
             self._record_selected_app_intent(dict(staged))
         current, selection = self._migration_review_labels(receivers[0][2])
+        if self._pair_mode is None and data[CONF_BED_TYPE] == BED_TYPE_LEGGETT_GEN2:
+            profile = setup_profile_for(data)
+            assert profile is not None and profile.seed is not None
+            latest = profile.seed(self.hass, data, self._discovery_info)
+            if latest.get(CONF_LEGGETT_GEN2_PRODUCT_ID) != data.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+                self._manual_data = latest
+                return await self.async_step_profile_questions()
         self.hass.config_entries.async_update_entry(entry, data=data, options=options)
         # The setup this change leaves is what Reconfigure switches back to.
         try:
@@ -5444,7 +5466,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         asking = self._asking
         profile = asking[0] if asking is not None else setup_profile_for(data)
         assert profile is not None and profile.questions
+        gen2_setup = asking is None and data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+        if gen2_setup and self._pair_mode is not None:
+            return await self._async_finish_family_route()
         await async_import_profile(self.hass, profile)
+        displayed_product = data.get(CONF_LEGGETT_GEN2_PRODUCT_ID)
         if profile.seed is not None:
             # Relax Motion's older page reads a different advertisement byte.
             # Apply the submitted page before suggesting its numeric identity.
@@ -5453,6 +5479,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 from .setup_questions import relax_motion_seed_input
                 seed_data = relax_motion_seed_input(data, user_input, self._discovery_info)
             self._manual_data = data = profile.seed(self.hass, seed_data, self._discovery_info)
+        if gen2_setup:
+            from .beds.leggett.gen2_profiles import configured_split_head_product
+
+            if configured_split_head_product(data) is None:
+                return await self._async_finish_family_route()
+            if displayed_product != data.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+                # A submitted answer belongs to the product shown on the form.
+                user_input = None
         context = FlowContext(self.hass, verifiable=self._verification_possible())
         if data.get(CONF_BED_TYPE) == "relax_motion" and user_input is not None:
             user_input = {**user_input, CONF_PRODUCT_TYPE: data.get(CONF_PRODUCT_TYPE)}
