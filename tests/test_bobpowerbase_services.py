@@ -616,8 +616,14 @@ async def test_public_preset_save_buttons_require_confirmation_and_keep_existing
                 child.client.write_gatt_char.reset_mock()
             with raises_key("button_confirmation_required", ServiceValidationError):
                 await call("button", "press", owner, "goodvibe_memory_1_long_both")
+            # A connected client can still be setting up its notifications.
+            physical[0]._link_ready = True
+            physical[1]._link_ready = False
+            with raises_key("bed_changed", ServiceValidationError):
+                await call(DOMAIN, "press_confirmed", owner, "goodvibe_memory_1_long_both", confirmed=True)
             for child in physical:
                 child.client.write_gatt_char.assert_not_awaited()
+            physical[1]._link_ready = True
             await call(DOMAIN, "press_confirmed", owner, "goodvibe_memory_1_long_both", confirmed=True)
             for child in physical:
                 assert [item.args[1].hex() for item in child.client.write_gatt_char.await_args_list] == [

@@ -14,7 +14,7 @@ from bleak.exc import BleakError
 from bluetooth_data_tools import monotonic_time_coarse
 from homeassistant.components import bluetooth
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -832,6 +832,38 @@ async def test_light_and_confirmed_memory_use_fixed_or_active_frames(
     assert frames(client) == ["05020800400000"] * 55 + [BITMAP_STOP]
 
 
+@pytest.mark.parametrize(("maker", "saves", "stop"), [
+    (b"STAR", ("5a0103103094a5", "5a0103103095a5"), STAR_STOP),
+    (b"DOT", ("05020801000000", "05020804000000"), BITMAP_STOP),
+])
+async def test_numbered_memory_buttons_confirm_before_writing(
+    hass, mock_coordinator_connected, enable_custom_integrations, receiver, maker, saves, stop
+):
+    client = receiver(maker=maker)
+    entry = entry_for(hass, "STAR254257", "s5000")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    target = loaded_runtime(hass, entry.entry_id)
+    assert target is not None and await target.async_connect()
+    await hass.async_block_till_done()
+    for slot, frame in enumerate(saves, 1):
+        save = entity_id(hass, "button", f"program_memory_{slot}")
+        state = hass.states.get(save)
+        assert state is not None and state.attributes.get("requires_confirmation") is True
+        assert state.attributes["card_slot"] == slot
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError) as err:
+            await call(hass, "button", "press", save)
+        assert err.value.translation_key == "button_confirmation_required"
+        assert not frames(client)
+        await call(hass, const.DOMAIN, "press_confirmed", save, confirmed=True)
+        # A pending position read may run before the save, never during it.
+        query = "5ad000a5" if maker == b"STAR" else "00d0"
+        expected = [frame] * 55 + [stop]
+        sent = frames(client)
+        assert all(packet == query for packet in sent[:-len(expected)])
+        assert sent[-len(expected):] == expected
+
+
 @pytest.mark.parametrize(("reported_position", "replace"), ((29, False), (31, True)))
 async def test_same_axis_target_checks_threshold_after_releasing_pending_work(
     hass,
@@ -1164,10 +1196,10 @@ async def test_alarm_disable_preserves_report_received_while_waiting_for_gatt(
     assert alarm_frames(client) == [query, setting, query]
 
 
-@pytest.mark.parametrize("mode", (const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL))
-async def test_paired_alarm_queries_each_receiver_before_writing(
+@pytest.fixture(params=(const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL))
+async def sleep_spa_pair(
     hass, mock_coordinator_connected, mock_establish_connection,
-    mock_async_ble_device_from_address, enable_custom_integrations, receiver, mode,
+    mock_async_ble_device_from_address, enable_custom_integrations, receiver, request,
 ):
     right_address = "AA:BB:CC:DD:EE:52"
     left = receiver()
@@ -1211,7 +1243,7 @@ async def test_paired_alarm_queries_each_receiver_before_writing(
         }
 
     data = build_pair_entry_data(side(ADDRESS), side(right_address), name="Pair")
-    data[CONF_PAIR_CONNECTION_MODE] = mode
+    data[CONF_PAIR_CONNECTION_MODE] = request.param
     entry = MockConfigEntry(
         domain=const.DOMAIN, title="Pair", version=5, minor_version=14, data=data,
         unique_id=data[const.CONF_PAIR_ID],
@@ -1219,8 +1251,151 @@ async def test_paired_alarm_queries_each_receiver_before_writing(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    return SimpleNamespace(
+        entry=entry, clients=clients, right=right_address, reports=reports, writes=writes,
+    )
+
+
+@pytest.mark.parametrize("target", ["left", "both", "children", "tv"])
+async def test_stop_during_authorization_cancels_save(
+    hass, hass_admin_user, monkeypatch, sleep_spa_pair, target,
+):
+    entry = sleep_spa_pair.entry
+    pair = loaded_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    left = f"{ADDRESS}_program_memory_1"
+    keys = {
+        "left": [left],
+        "both": [f"{entry.unique_id}_program_memory_1_both"],
+        "children": [left, f"{sleep_spa_pair.right}_program_memory_1"],
+        "tv": [f"{ADDRESS}_sleep_spa_save_tv"],
+    }
+    registry = er.async_get(hass)
+    saves = [registry.async_get_entity_id("button", const.DOMAIN, key) for key in keys[target]]
+    for save in saves:
+        assert save is not None and hass.states.get(save).attributes["requires_confirmation"]
+    get_user = hass.auth.async_get_user
+
+    async def stop_during_authorization(user_id):
+        await pair.async_stop_command(side=const.SIDE_LEFT)
+        return await get_user(user_id)
+
+    monkeypatch.setattr(hass.auth, "async_get_user", stop_during_authorization)
+    sleep_spa_pair.writes.clear()
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": saves, "confirmed": True},
+            context=Context(user_id=hass_admin_user.id), blocking=True,
+        )
+    assert err.value.translation_key == "action_stopped"
+    save_frames = {"5a0103103094a5", "05020801000000", "5a0103103092a5", "05020800400000"}
+    assert not any(frame in save_frames for _, frame in sleep_spa_pair.writes)
+
+
+@pytest.mark.parametrize("invalid_target", [False, True])
+async def test_rejected_confirmation_never_starts_the_other_save(
+    hass, monkeypatch, sleep_spa_pair, invalid_target,
+):
+    from custom_components.adjustable_bed.button import ControllerActionButton
+    from custom_components.adjustable_bed.paired_topology import PairedSideError
+
+    entry = sleep_spa_pair.entry
+    pair = loaded_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    right = "preset_flat" if invalid_target else "program_memory_1"
+    registry = er.async_get(hass)
+    buttons = [
+        registry.async_get_entity_id("button", const.DOMAIN, key)
+        for key in (f"{ADDRESS}_program_memory_1", f"{sleep_spa_pair.right}_{right}")
+    ]
+    assert all(buttons)
+    if not invalid_target:
+        # Both buttons passed dispatch. Stop the left before either gets its link.
+        press = ControllerActionButton._async_press
+        ready = asyncio.Barrier(2)
+        stopped = asyncio.Event()
+
+        async def wait_for_stop(button, press_fn):
+            if await asyncio.wait_for(ready.wait(), 2) == 0:
+                await pair.async_stop_command(side=const.SIDE_LEFT)
+                stopped.set()
+            await asyncio.wait_for(stopped.wait(), 2)
+            await press(button, press_fn)
+
+        monkeypatch.setattr(ControllerActionButton, "_async_press", wait_for_stop)
+    sleep_spa_pair.writes.clear()
+    with pytest.raises((ServiceValidationError, PairedSideError)) as err:
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": buttons, "confirmed": True}, blocking=True,
+        )
+    expected = "button_confirmation_required" if invalid_target else "action_stopped"
+    errors = err.value.side_errors.values() if isinstance(err.value, PairedSideError) else [err.value]
+    assert {getattr(error, "translation_key", None) for error in errors} == {expected}
+    assert not any(frame in {"5a0103103094a5", "05020801000000"} for _, frame in sleep_spa_pair.writes)
+
+
+@pytest.mark.parametrize("key", ["program_memory_1", "sleep_spa_save_tv"])
+async def test_a_disabled_label_target_blocks_both_saves(hass, sleep_spa_pair, key):
+    from homeassistant.helpers import label_registry as lr
+
+    label = lr.async_get(hass).async_create("Save both sides").label_id
+    registry = er.async_get(hass)
+    left, right = [
+        registry.async_get_entity_id("button", const.DOMAIN, f"{address}_{key}")
+        for address in (ADDRESS, sleep_spa_pair.right)
+    ]
+    registry.async_update_entity(left, labels={label})
+    registry.async_update_entity(right, labels={label}, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert hass.states.get(right) is None
+    sleep_spa_pair.writes.clear()
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"label_id": label, "confirmed": True}, blocking=True,
+        )
+    assert err.value.translation_key == "confirmed_live_button_unavailable"
+    assert not any(frame in {"5a0103103094a5", "5a0103103092a5"} for _, frame in sleep_spa_pair.writes)
+
+
+@pytest.mark.parametrize("target", ["both", "children", "save_preset"])
+async def test_unreachable_receiver_blocks_both_saves(
+    hass, sleep_spa_pair, mock_establish_connection, target,
+):
+    from homeassistant.exceptions import HomeAssistantError
+
+    entry = sleep_spa_pair.entry
+    pair = loaded_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    right = sleep_spa_pair.right
+    keys = [f"{ADDRESS}_program_memory_1", f"{right}_program_memory_1"]
+    if target == "both":
+        keys = [f"{entry.unique_id}_program_memory_1_both"]
+    registry = er.async_get(hass)
+    buttons = [registry.async_get_entity_id("button", const.DOMAIN, key) for key in keys]
+    establish = mock_establish_connection.side_effect
+
+    async def offline(_class, device, name, **kwargs):
+        if device.address == right:
+            raise BleakError("Right receiver is out of range")
+        return await establish(_class, device, name, **kwargs)
+
+    mock_establish_connection.side_effect = offline
+    await pair.children[const.SIDE_RIGHT].async_disconnect()
+    sleep_spa_pair.writes.clear()
+    device = dr.async_get(hass).async_get_device_by_identifier((const.DOMAIN, entry.unique_id), entry.entry_id)
+    assert device is not None
+    action = "save_preset" if target == "save_preset" else "press_confirmed"
+    data = {"device_id": device.id, "preset": 1} if target == "save_preset" else {"entity_id": buttons}
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(const.DOMAIN, action, {**data, "confirmed": True}, blocking=True)
+    assert not any(frame in {"5a0103103094a5", "05020801000000"} for _, frame in sleep_spa_pair.writes)
+
+
+async def test_paired_alarm_queries_each_receiver_before_writing(hass, sleep_spa_pair):
+    entry, clients, right_address = sleep_spa_pair.entry, sleep_spa_pair.clients, sleep_spa_pair.right
+    reports, writes = sleep_spa_pair.reports, sleep_spa_pair.writes
     pair = dr.async_get(hass).async_get_device_by_identifier(
-        (const.DOMAIN, data[const.CONF_PAIR_ID]), entry.entry_id,
+        (const.DOMAIN, entry.unique_id), entry.entry_id,
     )
     assert pair is not None
 

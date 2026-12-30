@@ -1738,9 +1738,16 @@ def _is_motionflex_memory_button(translation_key: str | None) -> bool:
     return (translation_key or "").startswith(("solace_program_", "solace_save_"))
 
 
-def _needs_confirmed_stop_check(spec: ControllerButtonSpec | None) -> bool:
+def _requires_memory_preparation(spec: ControllerButtonSpec | None) -> bool:
     return spec is not None and spec.requires_confirmation and (
         spec.prepare_combined_fn is not None or _is_motionflex_memory_button(spec.translation_key)
+    )
+
+
+def _needs_confirmed_stop_check(spec: ControllerButtonSpec | None) -> bool:
+    return _requires_memory_preparation(spec) or (
+        spec is not None and spec.requires_confirmation
+        and (spec.save_preset_slot is not None or spec.card.role is CardRole.SAVE)
     )
 
 
@@ -1810,7 +1817,7 @@ async def _press_confirmed_buttons(
         for button in memory_buttons
     )
     # Disabled buttons can still be selected by label without a loaded entity.
-    missing_buttons = (missing & registered.keys()) | missing_entries.keys() if explicit_save else set()
+    missing_buttons = (missing & registered.keys()) | missing_entries.keys() if memory_buttons else set()
     missing = missing_memory | missing_buttons
     if missing and call.data.get("entity_id") == ENTITY_MATCH_ALL and (user_id := call.context.user_id):
         # HA's wildcard dispatch only targets entities this user can control.
@@ -1818,13 +1825,15 @@ async def _press_confirmed_buttons(
             authorized = set(filter_entity_ids_by_permission(user, missing, POLICY_CONTROL))
             missing_memory &= authorized
             missing_buttons &= authorized
-    if missing_memory or (memory_buttons and explicit - eligible):
+    if missing_memory or (memory_buttons and explicit - eligible) or (missing_buttons and not explicit_save):
         raise invalid("confirmed_live_button_unavailable")
     if explicit_save and (len(eligible) != 1 or missing_buttons):
         raise invalid("confirmed_live_button_targets")
-    if any(button not in selections for button in memory_buttons):
-        raise BedNotConnectedError
-    if memory_buttons and len(entities) > 1:
+    for button in memory_buttons:
+        if button not in selections:
+            raise BedNotConnectedError
+        selections[button].require_running()
+    if len(entities) > 1 and any(_requires_memory_preparation(button._spec) for button in memory_buttons):
         from .services import async_press_prepared_buttons
 
         children = [entity for entity in entities if isinstance(entity, ControllerActionButton)]
@@ -1836,17 +1845,43 @@ async def _press_confirmed_buttons(
         await async_press_prepared_buttons(actions, [selections[entity] for entity in children])
         return
 
-    async def press(entity: Entity) -> None:
+    # Reject a mixed selection before any valid overwrite can start.
+    buttons: list[ControllerActionButton | PairedBedCombinedButton] = []
+    for entity in entities:
         if not isinstance(entity, ControllerActionButton | PairedBedCombinedButton):
             raise invalid("button_confirmation_required")
+        spec = entity._current_spec() if isinstance(entity, ControllerActionButton) else entity._spec
+        if spec is None or not spec.requires_confirmation:
+            raise invalid("button_confirmation_required")
+        buttons.append(entity)
+
+    from .services import async_confirmed_save_batch
+
+    async def press(entity: ControllerActionButton | PairedBedCombinedButton) -> None:
+        selection = selections.get(entity)
+        if selection is not None and check_batch is not None:
+            selection = replace(selection, check_batch=check_batch)
         entity.async_set_context(call.context)
         await entity.async_request_call(
-            entity.async_press_confirmed(call.data["confirmed"], selection=selections.get(entity))
+            entity.async_press_confirmed(call.data["confirmed"], selection=selection)
         )
 
-    for result in await asyncio.gather(*(press(entity) for entity in entities), return_exceptions=True):
-        if isinstance(result, BaseException):
-            raise result
+    async with async_confirmed_save_batch([selections[button] for button in memory_buttons]) as check_batch:
+        for result in await asyncio.gather(*(press(entity) for entity in buttons), return_exceptions=True):
+            if isinstance(result, BaseException):
+                raise result
+
+
+def _guard_save(
+    press: Callable[[BedController], Coroutine[Any, Any, None]], selection: _Selection,
+) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+    """Give each writer its own final check, even when both sides share one button."""
+    async def guarded(controller: BedController) -> None:
+        selection.require_running()
+        with check_first_frame(selection.require_running):
+            await press(controller)
+
+    return guarded
 
 
 def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec) -> None:
@@ -1945,20 +1980,13 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         if confirmed is not True or not spec.requires_confirmation:
             raise invalid("button_confirmation_required")
         press = spec.confirmed_press_fn or spec.press_fn
-        selection = selection or self.capture_confirmed_stop()
+        if selection is None and _requires_memory_preparation(spec):
+            selection = self.capture_confirmed_stop()
         if selection is not None:
             if selection.targets != (self._confirmation_target(),):
                 raise BedNotConnectedError
-            require_running = selection.require_running
-            require_running()
-
-            async def on_link(controller: BedController) -> None:
-                require_running()
-                with check_first_frame(require_running):
-                    await press(controller)
-
-            await self._async_press(on_link)
-            return
+            selection.require_running()
+            press = _guard_save(press, selection)
         await self._async_press(press)
 
     def prepared_confirmation_target(self) -> tuple[BedTarget, str, ControllerButtonSpec]:
@@ -1972,7 +2000,9 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
     def _confirmation_target(self) -> tuple[BedTarget, str]:
         """Resolve the current coordinator for the button's physical side."""
         runtime = self._coordinator
-        parent = loaded_runtime(self.hass, runtime.entry.entry_id)
+        # A side can retain its own entry while the pair owns the registered button.
+        owner = self.registry_entry.config_entry_id if self.registry_entry is not None else None
+        parent = loaded_runtime(self.hass, owner or runtime.entry.entry_id)
         if parent is None:
             raise BedNotConnectedError
         side = runtime.entity_side or SIDE_BOTH
@@ -2399,7 +2429,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         spec = self._spec
         if confirmed is not True or spec is None or not spec.requires_confirmation:
             raise invalid("button_confirmation_required")
-        selection = selection or self.capture_confirmed_stop()
+        if selection is None and _requires_memory_preparation(spec):
+            selection = self.capture_confirmed_stop()
         if selection is not None:
             if selection.targets != ((self._coordinator, SIDE_BOTH),):
                 raise BedNotConnectedError
@@ -2494,6 +2525,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 sequential_error="solace_audio_requires_concurrent",
             )
             return
+        if selection is not None:
+            press_fn = _guard_save(press_fn, selection)
         slot = description.memory_slot or (self._spec.card.slot if self._spec is not None else None)
         action = "yoga" if description.key == "preset_yoga" else "memory" if slot else None
         if action is not None and any(

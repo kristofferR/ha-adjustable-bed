@@ -1278,6 +1278,7 @@ class _Selection:
     modes: tuple[str | None, ...]
     stops: tuple[int, ...]
     primary_feature: str | None = None
+    check_batch: Callable[[], None] | None = None
 
     @classmethod
     def capture(
@@ -1299,6 +1300,8 @@ class _Selection:
     def require_running(self) -> None:
         if self.stopped():
             raise invalid("action_stopped")
+        if self.check_batch is not None:
+            self.check_batch()
 
     def require_unchanged(self, call: ServiceCall, *, check_mode: bool = True) -> None:
         """Refuse changed targets. Read-only queries can allow a topology fallback."""
@@ -1646,6 +1649,18 @@ async def async_save_preset(
         group[0] for _, group in target_groups
         if any(child in routed and child not in linked for child in group[1:])
     }
+    # A confirmed action needs the same reachability check as a button batch.
+    # Sequential links cannot be held together. Solace checks its peer's route
+    # separately so switching sides does not discard the selected-slot report.
+    probe: set[BedChild] = set()
+    if confirmed and multi_receiver and button_selection is None:
+        for (parent, _), group in target_groups:
+            if any(may_save_motionflex(child) for child in group):
+                continue
+            if _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL:
+                probe.update(group)
+            else:
+                linked.update(group)
     for (parent, _), group in target_groups:
         if (
             confirmed and _pair_mode(parent) == PAIR_CONNECTION_MODE_CONCURRENT
@@ -1654,7 +1669,7 @@ async def async_save_preset(
         ):
             # Both writers must be connected before either side can save or clear.
             linked.update(group)
-    guard_selection = button_selection is not None or any(
+    guard_selection = button_selection is not None or confirmed and multi_receiver or any(
         may_save_motionflex(child) for group in selection.children for child in group
     ) and (
         multi_receiver or confirmed and any(isinstance(parent, PairedBedCoordinator) for parent, _ in targets)
@@ -1721,7 +1736,7 @@ async def async_save_preset(
 
         preflighted = await _preflight_each(
             targets, preflight, require_live=links.requires_live, retain_sequential_link=lambda _: True,
-            linked_receivers=links.linked_receivers | first_writers,
+            linked_receivers=links.linked_receivers | first_writers | probe,
             check_uncached=check_peer_route,
             admit_retained_link=check_selection if guard_selection else None,
         )
@@ -1816,6 +1831,45 @@ async def async_press_paired_motor(
             expected_stop_epochs=admission.expected_stop_epochs,
             prepare_linked=partial(_prepare_linked_motor, pair, links),
         )
+
+
+@contextlib.asynccontextmanager
+async def async_confirmed_save_batch(
+    selections: Sequence[_Selection],
+) -> AsyncGenerator[Callable[[], None] | None]:
+    """Reach each selected receiver before letting any button overwrite a position."""
+    targets = [target for selection in selections for target in selection.targets]
+    receivers = {child for selection in selections for group in selection.children for child in group}
+    if len({child.operation_identity for child in receivers}) < 2:
+        yield None
+        return
+
+    def check_selection() -> None:
+        for selection in selections:
+            selection.require_running()
+            selection.require_targets(selection.targets)
+
+    # A sequential pair can only be checked one link at a time. Keep every
+    # other receiver on its checked connection until the saves are sent.
+    retained = {
+        child for parent, side in targets if _pair_mode(parent) != PAIR_CONNECTION_MODE_SEQUENTIAL
+        for child in _command_targets(parent, side)
+    }
+    links = _LiveCommandChecks(
+        targets, lambda _: False, lambda _child, _controller: None,
+        linked_receivers=retained, validate_selection=check_selection,
+    )
+    check_selection()
+    preflighted = await _preflight_each(
+        targets, links.record, inspection=True, linked_receivers=receivers,
+        admit_retained_link=check_selection, use_ready_link=True,
+    )
+    marks = _operation_marks(preflighted)
+    try:
+        links.require_current()
+        yield links.require_current
+    finally:
+        _resume_unwritten(marks)
 
 
 async def async_press_prepared_buttons(

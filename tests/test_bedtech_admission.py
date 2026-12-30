@@ -36,6 +36,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.light import _light_entities_for
+from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.profiles.richmat import BEDTECH_APP_PROFILES
 from custom_components.adjustable_bed.select import (
     AdjustableBedMassageTimerSelect,
@@ -281,7 +282,8 @@ async def test_save_button_confirmation_is_scoped_to_app_models(
     bed.write_command.assert_awaited_once_with(bytes.fromhex(frame))
 
 
-async def test_fh_combined_save_reuses_the_shared_button_and_one_frame():
+@pytest.mark.parametrize("stop_first", [False, True])
+async def test_fh_combined_save_reuses_the_shared_button_and_one_frame(monkeypatch, stop_first):
     pair, inner = single_address_pair()
     inner.has_massage = True
     bed = inner.controller
@@ -295,8 +297,23 @@ async def test_fh_combined_save_reuses_the_shared_button_and_one_frame():
     with pytest.raises(ServiceValidationError):
         await save.async_press()
     bed.write_command.assert_not_awaited()
-    await save.async_press_confirmed(True)
-    bed.write_command.assert_awaited_once_with(bytes.fromhex("6e01002b9a"))
+    selection = save.capture_confirmed_stop()
+    if stop_first:
+        execute = pair.async_execute_controller_command
+
+        async def stop_before_scheduling(*args, **kwargs):
+            await pair.async_stop_command(side=SIDE_LEFT)
+            bed.write_command.reset_mock()
+            return await execute(*args, **kwargs)
+
+        monkeypatch.setattr(pair, "async_execute_controller_command", stop_before_scheduling)
+        with pytest.raises(PairedSideError) as err:
+            await save.async_press_confirmed(True, selection=selection)
+        assert err.value.side_errors["both"].translation_key == "action_stopped"
+        bed.write_command.assert_not_awaited()
+    else:
+        await save.async_press_confirmed(True, selection=selection)
+        bed.write_command.assert_awaited_once_with(bytes.fromhex("6e01002b9a"))
 
 
 async def test_bt9000_native_toggle_is_available_beside_rgb_light(hass, app_entity_runtime):
