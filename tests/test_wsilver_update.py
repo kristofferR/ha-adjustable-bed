@@ -1316,6 +1316,8 @@ async def test_4i_live_angle_range_updates_the_number_and_guards_the_write(
     assert state.attributes["max"] == 20
     assert float(state.state) == 20
     assert not _frames(client)
+    await controller.stop_all()
+    assert _frames(client) == [END]
 
 
 @pytest.mark.parametrize(("model", "reply", "feedback", "expected"), [

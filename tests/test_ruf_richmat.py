@@ -52,6 +52,7 @@ def coordinator():
     c.entry = SimpleNamespace(data={})
     c.cancel_command = asyncio.Event()
     c.position_started_at = None
+    c.position_sides = {}
     c.motor_pulse_count = 2
     c.connection_generation = 1
     c.controller_state = {}
@@ -639,6 +640,17 @@ def test_bailey_waist_zero_is_feedback_only_and_warmth_routes_by_keys():
     values = waist_init(finalize(raw).hex())
     assert values["left_heat"] == 1 and values["both_heat"] == 2
     assert "right_heat" not in values
+
+
+@pytest.mark.parametrize(("model", "version", "motor", "target"), [
+    ("7irm", "0001", 0, "6e88300a30"),
+    ("4i", "0002", 1, "6e200a01030101000aa8"),
+])
+async def test_wsilver_stop_interrupts_a_submitted_angle(delays, model, version, motor, target):
+    c = make("wsilver2", model, version)
+    await c.set_angle(motor, 10)
+    await c.stop_all()
+    assert frames(c) == [target, "6e01002493", "6e01002493", "6e01006edd"]
 
 
 async def test_extended_angle_and_mode_frames_are_not_legacy(delays):

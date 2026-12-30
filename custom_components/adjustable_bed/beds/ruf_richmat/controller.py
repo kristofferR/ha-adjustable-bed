@@ -1563,7 +1563,10 @@ class RufRichmatController(RichmatMhController):
         await asyncio.sleep(ANGLE_SEND_DELAY_S)
         if self._app == "wsilver2":
             self._require_wsilver_link(client, generation)
-            await self._write_richmat_command(b"", command_factory=frame)
+            # Both encodings start autonomous travel. The final range check can still refuse it.
+            await self._write_richmat_command(
+                b"", command_factory=frame, on_submit=lambda: self._position_started(self._scoped_side()),
+            )
         else:
             await self.write_command(frame())
         await self.follow_autonomous_move()
