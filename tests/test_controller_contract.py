@@ -70,6 +70,7 @@ class _FactoryCoordinator(SimpleNamespace):
             position_sides={},
             furnimove_widget_state=(False, None, None),
             rize_home_source="button",
+            yzm_p1_lift_inhibited=False,
             hass=SimpleNamespace(
                 data={},
                 async_add_import_executor_job=_RecordingImportExecutor(),

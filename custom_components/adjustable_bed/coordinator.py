@@ -568,6 +568,8 @@ class AdjustableBedCoordinator(
         self.rize_home_source: Literal["button", "speak"] = "button"
         self.starcode_app_retained_state: RetainedAppState | None = None
         self.furnimove_widget_state: tuple[bool, bytes | None, bytes | None] = (False, None, None)
+        # Retain a locally submitted YZM P1 mode-4 lift restriction across reconnects.
+        self.yzm_p1_lift_inhibited: bool = False
         # App-local state (BedController.persisted_app_state), slotted per restored controller.
         self._app_state_store = app_state_store(hass, self._address)
         self._app_state_slots: WeakKeyDictionary[BedController, str] = WeakKeyDictionary()

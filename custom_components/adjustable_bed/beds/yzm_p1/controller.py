@@ -183,17 +183,21 @@ class YzmP1Controller(BedController):
         version: int, limits: tuple[int, int],
     ) -> None:
         super().__init__(coordinator)
-        # A replacement link cannot clear a locally submitted mode-4 lock.
-        previous = coordinator.capability_controller
-        self._lift_inhibited = (
-            isinstance(previous, YzmP1Controller) and previous.profile is profile and previous._lift_inhibited
-        )
         self.profile = profile
         self.layout = layout
         self.version = version
         self.limits = limits
         self._link: Link | None = None
         self._memories: dict[str, tuple[int, int]] = {}
+
+    @property
+    def _lift_inhibited(self) -> bool:
+        """Keep a locally submitted mode-4 restriction on the coordinator across reconnects."""
+        return self._coordinator.yzm_p1_lift_inhibited
+
+    @_lift_inhibited.setter
+    def _lift_inhibited(self, value: bool) -> None:
+        self._coordinator.yzm_p1_lift_inhibited = value
 
     @property
     def control_characteristic_uuid(self) -> str:

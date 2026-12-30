@@ -1023,6 +1023,111 @@ async def test_mode_four_without_gatt_ack_stays_locked_after_reconnecting(launch
 
 
 @pytest.mark.parametrize("profile", ["mindcloud", "cisleep"])
+@pytest.mark.parametrize("connection_mode", ["always", "idle", "release"])
+@pytest.mark.parametrize("lost_response", [False, True])
+async def test_mode_four_restriction_persists_across_multiple_reconnects(
+    launch, profile, connection_mode, lost_response,
+):
+    home = await launch(profile, "split", connection_mode=connection_mode)
+    cisleep = profile == "cisleep"
+    suffix = "" if cisleep else "1412"
+    expected_lift = "AA0AC70706090C1412" if cisleep else "AA0AC70706090614141412"
+    report = lift_status(cisleep=cisleep)
+    first = home.coordinator.controller
+    assert first is not None
+
+    async def set_lock(enabled: bool):
+        if cisleep:
+            return await home.switch("yzm_child", enabled)
+        return await home.select("yzm_mode", "pregnancy" if enabled else "off")
+
+    home.client.start_notify.side_effect = lambda char, callback: callback(char, bytearray(report))
+    await home.coordinator.async_disconnect()
+
+    backend = home.client.write_gatt_char.side_effect
+    if lost_response:
+        home.client.write_gatt_char.side_effect = TimeoutError("lost mode response")
+        with pytest.raises(TimeoutError):
+            await set_lock(True)
+    else:
+        assert await set_lock(True) == ["AA0AD804000000000000" + suffix]
+    assert home.writes == ["AA0AD804000000000000" + suffix]
+    second = home.coordinator.controller
+    assert second is not None and second is not first
+    home.client.write_gatt_char.side_effect = backend
+
+    await home.coordinator.async_disconnect()
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+    third = home.coordinator.controller
+    assert third is not None and third is not second and third is not first
+
+    # A lost unlock response must also remain locked across another reconnect.
+    home.client.write_gatt_char.side_effect = TimeoutError("lost unlock response")
+    with pytest.raises(TimeoutError):
+        await set_lock(False)
+    assert home.writes == ["AA0AD800000000000000" + suffix]
+    home.client.write_gatt_char.side_effect = backend
+
+    await home.coordinator.async_disconnect()
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+
+    assert await set_lock(False) == ["AA0AD800000000000000" + suffix]
+    home.push(report)
+    assert await home.number("yzm_lift_0", 7) == [expected_lift]
+
+    await home.coordinator.async_disconnect()
+    assert await home.number("yzm_lift_0", 7) == [expected_lift]
+
+
+@pytest.mark.parametrize("profile", ["mindcloud", "cisleep"])
+@pytest.mark.parametrize("connection_mode", ["always", "idle", "release"])
+async def test_cleared_mode_four_restriction_stays_cleared_after_later_reconnects(
+    launch, profile, connection_mode,
+):
+    home = await launch(profile, "split", connection_mode=connection_mode)
+    cisleep = profile == "cisleep"
+    suffix = "" if cisleep else "1412"
+    expected_lift = "AA0AC70706090C1412" if cisleep else "AA0AC70706090614141412"
+    report = lift_status(cisleep=cisleep)
+    first = home.coordinator.controller
+    assert first is not None
+
+    async def set_lock(enabled: bool):
+        if cisleep:
+            return await home.switch("yzm_child", enabled)
+        return await home.select("yzm_mode", "pregnancy" if enabled else "off")
+
+    home.push(report)
+    backend = home.client.write_gatt_char.side_effect
+    home.client.write_gatt_char.side_effect = TimeoutError("lost mode response")
+    with pytest.raises(TimeoutError):
+        await set_lock(True)
+    assert home.writes == ["AA0AD804000000000000" + suffix]
+    home.client.write_gatt_char.side_effect = backend
+
+    home.client.start_notify.side_effect = lambda char, callback: callback(char, bytearray(report))
+    await home.coordinator.async_disconnect()
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+    second = home.coordinator.controller
+    assert second is not None and second is not first
+
+    assert await set_lock(False) == ["AA0AD800000000000000" + suffix]
+    home.push(report)
+    assert await home.number("yzm_lift_0", 7) == [expected_lift]
+
+    await home.coordinator.async_disconnect()
+    assert await home.number("yzm_lift_0", 7) == [expected_lift]
+    third = home.coordinator.controller
+    assert third is not None and third is not second and third is not first
+
+
+@pytest.mark.parametrize("profile", ["mindcloud", "cisleep"])
 async def test_uncertain_lift_write_needs_new_status_to_preserve_other_axis(launch, monkeypatch, profile):
     from custom_components.adjustable_bed.beds.yzm_p1 import controller
 
