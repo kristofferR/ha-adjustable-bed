@@ -112,6 +112,7 @@ if TYPE_CHECKING:
     from bleak import BleakClient
 
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -224,6 +225,11 @@ class LeggettGen2Controller(BedController):
         if caps != previous:
             self._invalidate_model_feedback(previous)
         return changed
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        """Publish the advertised layout and keep it available between commands."""
+        if self._coordinator.controller is self and self.client is not None and self.client.is_connected:
+            self._coordinator.async_reconcile_capability_entities()
 
     async def async_apply_saved_layout(self, *, cancel_event: asyncio.Event | None = None) -> bool:
         """Apply the latest layout and refresh any newly available feedback."""

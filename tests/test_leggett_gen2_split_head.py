@@ -809,6 +809,39 @@ async def test_reconfigure_rechecks_the_lock_after_a_lockless_model(
             ]
 
 
+async def test_reconnect_restores_the_configured_second_head_on_the_matching_product(
+    hass, advertisement, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    entry = entry_for(
+        hass, address=ADDRESS, bed_type=const.BED_TYPE_LEGGETT_GEN2, **{PRODUCT: 7, SPLIT: True}
+    )
+    with _lookup(advertisement(8)):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    assert "second_head" not in _keys(hass, entry, "cover")
+    for product in (7, 8, 7):
+        assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+        with _lookup(advertisement(product)):
+            assert await runtime.async_ensure_connected()
+            await hass.async_block_till_done()
+        assert entry_runtime(hass, entry.entry_id) is runtime
+        second_head = _entity_id(hass, "cover", "second_head")
+        state = hass.states.get(second_head)
+        if product == 8:
+            assert state is None or state.state == "unavailable"
+        else:
+            assert state is not None and state.state != "unavailable"
+    assert entry.data[PRODUCT] == 7 and entry.data[SPLIT] is True
+    assert await runtime.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(second_head).state != "unavailable"
+    with _lookup(advertisement(7)), virtual_time(FakeClock()):
+        writes = await _call(hass, mock_bleak_client, "cover", "open_cover", {"entity_id": second_head})
+    assert set(writes[:-1]) == {b"M :4:"} and writes[-1] == b"M ::4"
+
+
 async def test_reconnect_uses_the_advertised_lock_capability_without_resaving_the_entry(
     hass,
     advertisement,

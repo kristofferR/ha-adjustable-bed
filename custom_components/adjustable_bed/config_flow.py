@@ -4554,8 +4554,6 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._record_selected_app_intent(dict(staged))
         current, selection = self._migration_review_labels(receivers[0][2])
         if self._pair_mode is None and data[CONF_BED_TYPE] == BED_TYPE_LEGGETT_GEN2:
-            from .setup_questions import setup_profile_for
-
             profile = setup_profile_for(data)
             assert profile is not None and profile.seed is not None
             latest = profile.seed(self.hass, data, self._discovery_info)
