@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import type { TemplateResult } from "lit";
 import dauphinMetadata from "../../../../tests/fixtures/dauphin_card_metadata.json";
 import { bedEntitiesForDevice } from "./discovery";
-import type { HomeAssistant } from "./types";
+import type { AdjustableBedCardConfig, HomeAssistant } from "./types";
 import { placed } from "./test-placements";
 
 await import("lit");
@@ -66,6 +66,9 @@ function fixture(backState: "tracking" | "unknown", tvLift = false) {
   }
   const card = new AdjustableBedCard() as unknown as Record<string, unknown> & {
     hass: HomeAssistant;
+    setConfig(config: AdjustableBedCardConfig): void;
+    render(): TemplateResult;
+    shouldUpdate(changed: Map<string, HomeAssistant>): boolean;
     _estimateDialog?: Record<string, unknown>;
     _savedPositions(ctx: unknown): TemplateResult;
     _estimateDialogTemplate(): TemplateResult;
@@ -284,7 +287,7 @@ test("a preset that overwrites a saved position asks in the card's own dialog", 
     attributes: { requires_confirmation: true }, last_changed: "", last_updated: "" };
   const press = (card as unknown as { _press(id: string): void })._press.bind(card);
   press("button.save");
-  expect(card._estimateDialog).toEqual({ kind: "confirm", entityId: "button.save" });
+  expect(card._estimateDialog).toMatchObject({ kind: "confirm", entityId: "button.save" });
   (card as unknown as { _closeEstimateDialog(): void })._closeEstimateDialog();
   expect(calls).toEqual([]);
   press("button.save");
@@ -293,30 +296,195 @@ test("a preset that overwrites a saved position asks in the card's own dialog", 
   expect(card._estimateDialog).toBeUndefined();
 });
 
-test("HA DAUPHIN buttons confirm memory and named preset saves through the card", () => {
+function dauphinCard() {
   const { card, calls } = fixture("tracking");
   card.hass.entities = structuredClone(dauphinMetadata.entities) as HomeAssistant["entities"];
   card.hass.states = structuredClone(dauphinMetadata.states) as HomeAssistant["states"];
-  const controls = card as unknown as {
+  const controls = card as typeof card & {
     _memory(bed: ReturnType<typeof bedEntitiesForDevice>): TemplateResult;
     _presets(bed: ReturnType<typeof bedEntitiesForDevice>): TemplateResult;
   };
+  const config = { type: "custom:adjustable-bed-card", device_id: "receiver" };
+  controls.setConfig(config);
   const bed = bedEntitiesForDevice(card.hass, "receiver");
+  return { card: controls, calls, config, bed };
+}
+
+test("disabling Save while a slot is armed restores recall on the next tap", () => {
+  const { card, calls, config, bed } = dauphinCard();
+  clicks(card._memory(bed), "set-btn")[0]();
+  const save = clicks(card._memory(bed), "tile-label")[0];
+  card.setConfig({ ...config, memory_save: false });
+  save();
+  expect(card._estimateDialog).toBeUndefined();
+  expect(clicks(card._memory(bed), "set-btn")).toHaveLength(0);
+  clicks(card._memory(bed), "tile-label")[0]();
+  expect(calls).toEqual([{ service: "press", data: { entity_id: "button.dauphin_memory_1" } }]);
+});
+
+test("switching receivers dismisses the previous receiver's pending confirmation", () => {
+  const { card, calls, config, bed } = dauphinCard();
+  clicks(card._memory(bed), "set-btn")[0]();
+  clicks(card._memory(bed), "tile-label")[0]();
+  const approve = clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!;
+  card.setConfig({ ...config, device_id: "other" });
+  expect(card._estimateDialog).toBeUndefined();
+  approve();
+  expect(calls).toEqual([]);
+});
+
+for (const hideAll of [false, true]) {
+  test(`restoring hidden ${hideAll ? "slots" : "saves"} does not arm Save again`, () => {
+    const { card, calls, bed } = dauphinCard();
+    card.render();
+    clicks(card._memory(bed), "set-btn")[0]();
+    const entities = card.hass.entities;
+    const hidden = { ...entities };
+    for (const slot of bed.memory) {
+      for (const id of [slot.save, hideAll && slot.goto]) {
+        if (id) hidden[id] = { ...entities[id], hidden: true };
+      }
+    }
+    card.hass = { ...card.hass, entities: hidden };
+    card.render();
+    card.hass = { ...card.hass, entities };
+    card.render();
+    clicks(card._memory(bed), "tile-label")[0]();
+    expect(calls).toEqual([{ service: "press", data: { entity_id: "button.dauphin_memory_1" } }]);
+    expect(card._estimateDialog).toBeUndefined();
+  });
+}
+
+function pairedPrompt() {
+  const { card, calls, bed, config } = dauphinCard();
+  const receiver = { id: "receiver", parent_device_id: "pair" };
+  card.hass.devices = {
+    pair: { id: "pair" }, receiver,
+    right: { id: "right", parent_device_id: "pair" },
+  };
+  const recall = "button.dauphin_memory_1";
+  const id = "button.right_memory_1";
+  card.hass.entities[id] = { ...card.hass.entities[recall], entity_id: id, device_id: "right" };
+  card.hass.states[id] = { ...card.hass.states[recall], entity_id: id };
+  card.setConfig({ ...config, device_id: "right", default_target: "receiver" });
+  card.render();
+  clicks(card._memory(bed), "set-btn")[0]();
+  clicks(card._memory(bed), "tile-label")[0]();
+  const approve = clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!;
+  card.hass = { ...card.hass, devices: { ...card.hass.devices, receiver: { ...receiver, name: "Left" } } };
+  card.render();
+  expect(card._estimateDialog?.entityId).toBe("button.dauphin_save_memory_1");
+  return { card, calls, approve };
+}
+
+for (const renderFirst of [false, true]) {
+  test(`unpairing cancels the other receiver's prompt ${renderFirst ? "after" : "before"} render`, () => {
+    const { card, calls, approve } = pairedPrompt();
+    card.hass = { ...card.hass, devices: { receiver: { id: "receiver" }, right: { id: "right" } } };
+    if (renderFirst) card.render();
+    approve();
+    expect(calls).toEqual([]);
+    expect(card._estimateDialog).toBeUndefined();
+  });
+}
+
+for (const change of ["before render", "after render", "first reading", "hidden before render", "hidden after render", "in compact details"]) {
+  test(`a changed side selector cancels Save (${change})`, () => {
+    const { card, calls } = dauphinCard();
+    const id = "select.active_side";
+    const base = "button.dauphin_memory_1";
+    const hidden = change.startsWith("hidden");
+    card.hass.entities[id] = { ...card.hass.entities[base], entity_id: id, hidden };
+    const selector = { ...card.hass.states[base], entity_id: id, state: "Left", attributes: { card_section: "motors" } };
+    if (change !== "first reading") card.hass.states[id] = selector;
+    const bed = bedEntitiesForDevice(card.hass, "receiver");
+    expect(bed.controlSide).toBe(hidden || change === "first reading" ? undefined : id);
+    card.render();
+    clicks(card._memory(bed), "set-btn")[0]();
+    clicks(card._memory(bed), "tile-label")[0]();
+    const approve = clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!;
+    const host = change === "in compact details" ? dauphinCard().card : card;
+    if (host !== card) {
+      host.hass = card.hass;
+      host._detailsCard = card;
+    }
+    const old = host.hass;
+    host.hass = { ...old, states: { ...old.states, [id]: { ...selector, state: "Right" } } };
+    if (change.endsWith("after render")) {
+      expect(card.shouldUpdate(new Map([["hass", old]]))).toBe(true);
+      card.render();
+      expect(card._estimateDialog).toBeUndefined();
+    }
+    approve();
+    expect(calls).toEqual([]);
+    expect(card._estimateDialog).toBeUndefined();
+  });
+}
+
+test("a pending Save cannot follow an entity into the other pane", () => {
+  const { card, calls, approve } = pairedPrompt();
+  const id = "button.dauphin_save_memory_1";
+  card.hass = { ...card.hass, entities: {
+    ...card.hass.entities, [id]: { ...card.hass.entities[id], device_id: "right" },
+  } };
+  card.render();
+  approve();
+  expect(calls).toEqual([]);
+  expect(card._estimateDialog).toBeUndefined();
+});
+
+test("a tile cannot save to a reassigned entity before the next render", () => {
+  const { card, calls, bed } = dauphinCard();
+  clicks(card._memory(bed), "set-btn")[0]();
+  const save = clicks(card._memory(bed), "tile-label")[0];
+  const id = "button.dauphin_save_memory_1";
+  card.hass = { ...card.hass, entities: {
+    ...card.hass.entities, [id]: { ...card.hass.entities[id], device_id: "other" },
+  } };
+  save();
+  expect(card._estimateDialog).toBeUndefined();
+  expect(calls).toEqual([]);
+});
+
+test("a side change invalidates confirmation even before the next render", () => {
+  const { card, calls, approve } = pairedPrompt();
+  const id = "button.dauphin_save_memory_1";
+  const save = card.hass.states[id];
+  card.hass = { ...card.hass, states: {
+    ...card.hass.states, [id]: { ...save, attributes: { ...save.attributes, bed_side: "right" } },
+  } };
+  approve();
+  expect(calls).toEqual([]);
+  expect(card._estimateDialog).toBeUndefined();
+});
+
+test("an old position editor cannot delete a position after changing devices", () => {
+  const { card, calls, ctx } = fixture("tracking");
+  const position = { id: "p1", name: "Reading", beds: { bed: { back: 45 } } };
+  card._estimateDialog = { kind: "edit", ctx, position, name: position.name, button: true };
+  const remove = clicks(card._estimateDialogTemplate(), "dialog-btn danger")[0];
+  card.setConfig({ type: "custom:adjustable-bed-card", device_id: "other" });
+  remove();
+  expect(calls).toEqual([]);
+});
+
+test("HA DAUPHIN buttons confirm memory and named preset saves through the card", () => {
+  const { card, calls, bed } = dauphinCard();
   expect(bed.memory.map(({ save }) => save)).toEqual([
     "button.dauphin_save_memory_1", "button.dauphin_save_memory_2",
   ]);
   expect(bed.presetSaves).toHaveLength(3);
   const confirm = (entityId: string) => {
-    expect(card._estimateDialog).toEqual({ kind: "confirm", entityId });
+    expect(card._estimateDialog).toMatchObject({ kind: "confirm", entityId });
     clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!();
   };
 
-  clicks(controls._memory(bed), "set-btn")[0]();
-  clicks(controls._memory(bed), "tile-label")[0]();
+  clicks(card._memory(bed), "set-btn")[0]();
+  clicks(card._memory(bed), "tile-label")[0]();
   expect(calls).toEqual([]);
   confirm("button.dauphin_save_memory_1");
 
-  clicks(controls._presets(bed), "tile-label")[0]();
+  clicks(card._presets(bed), "tile-label")[0]();
   expect(calls).toHaveLength(1);
   confirm(bed.presetSaves[0]);
   expect(calls).toEqual([

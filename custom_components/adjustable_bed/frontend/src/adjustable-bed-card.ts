@@ -38,6 +38,7 @@ import {
   nameCombinedMotors,
   pairedChildDeviceIds,
   resolvePairedParentId,
+  selectedSides,
 } from "./discovery";
 import {
   activateWithoutPointer,
@@ -110,7 +111,7 @@ interface EstimateContext {
 
 type EstimateDialog =
   // A preset that overwrites a saved position asks first.
-  | { kind: "confirm"; entityId: string }
+  | { kind: "confirm"; entityId: string; target: string }
   // "lowering" only while lower_to_flat runs; "lowered" once it succeeded.
   | { kind: "reference"; ctx: EstimateContext; choice: string; phase: "choose" | "lowering" | "lowered" }
   | { kind: "save"; ctx: EstimateContext; name: string; button: boolean }
@@ -154,7 +155,19 @@ const PLAYER = {
 const SYNCHRONIZABLE_MOTORS = new Set(["back", "legs", "head", "feet"]);
 
 export class AdjustableBedCard extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false })
+  public set hass(value: HomeAssistant | undefined) {
+    this._hass = value;
+    // A confirmation in Details can land before this card's next render.
+    if (this._detailsCard) this._detailsCard.hass = value;
+  }
+
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
   @state() private _config?: AdjustableBedCardConfig;
   // Transient UI state: when true, tapping a memory tile saves the current bed
   // position into that slot instead of recalling it.
@@ -178,6 +191,7 @@ export class AdjustableBedCard extends LitElement {
   private _detailsCard?: AdjustableBedCard;
 
   private _watched: string[] = [];
+  private _positionScope?: string;
   // Registered entities whose state, and so card placement, has not arrived.
   private _awaitingState: string[] = [];
   // Retain STOP targets across tab changes, including presets that outlive their
@@ -251,6 +265,7 @@ export class AdjustableBedCard extends LitElement {
     if (this._config) {
       this._hold.abandon();
       if (this._compactStopTargets.size > 0) this._stopCompact();
+      this._resetPositionActions();
     }
     if (config.device_id !== this._config?.device_id ||
         config.default_target !== this._config?.default_target) {
@@ -306,7 +321,7 @@ export class AdjustableBedCard extends LitElement {
     this._hold.abandon();
     // Removing the card fires no dialog close event, so a running lower to flat
     // would lose its Stop control. Stop it here too.
-    this._closeEstimateDialog();
+    this._resetPositionActions();
     this._closeDetails();
   }
 
@@ -380,6 +395,7 @@ export class AdjustableBedCard extends LitElement {
     }
 
     const deviceId = this._config.device_id;
+    this._scopePositionActions(deviceId);
     const estimate: EstimateContext = {
       deviceId,
       paired: false,
@@ -552,6 +568,7 @@ export class AdjustableBedCard extends LitElement {
     const panes = allPanes.filter((pane) => !bedIsEmpty(pane.bed));
     const active =
       panes.find((pane) => pane.key === this._activePairedPane) ?? panes[0];
+    this._scopePositionActions(titleDeviceId, active.key, allPanes);
     const sidePanes = panes.filter((pane) => pane.key !== "both");
     const combined = active.key === "both";
     return html`
@@ -628,6 +645,7 @@ export class AdjustableBedCard extends LitElement {
   ): TemplateResult {
     const c = this._config!;
     const active = panes.find((pane) => pane.key === this._activePairedPane);
+    this._scopePositionActions(titleDeviceId, active?.key, panes);
     const bed = active?.bed;
     const actions = bed ? compactActions(this.hass!, bed, c.compact_actions) : [];
     const motors = c.show_motors === true && bed
@@ -853,6 +871,7 @@ export class AdjustableBedCard extends LitElement {
     if (!this._detailsOpen && !this._detailsCard) return;
     const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".bed-details-dialog");
     if (dialog?.open) dialog.close();
+    this._detailsCard?._resetPositionActions();
     this._detailsOpen = false;
     this._detailsCard = undefined;
   };
@@ -869,11 +888,51 @@ export class AdjustableBedCard extends LitElement {
     // A tap move must stay in view, where a tap can stop it.
     this._hold.endTap();
     this._activePairedPane = key;
-    // Save mode is intentionally local to the visible side. Leaving a side
-    // cancels it so returning later can never expose a stale destructive mode.
+    this._resetPositionActions();
+    this._synchronizationFailed = false;
+  }
+
+  // HA can change which side the card shows without calling setConfig, for
+  // example when a pair is split. Ignore registry renames and display order.
+  private _scopePositionActions(deviceId: string, pane?: string, panes?: PairedPane[]): void {
+    const keys = panes?.map((p) => p.key).sort() ?? [];
+    const sides = selectedSides(this.hass!, [deviceId, ...keys]);
+    for (const [, id] of sides) {
+      if (!this._watched.includes(id)) this._watched.push(id);
+    }
+    const scope = JSON.stringify([deviceId, pane, keys, sides]);
+    const dialog = this._estimateDialog;
+    if (scope !== this._positionScope || (dialog?.kind === "confirm" &&
+        (!this._watched.includes(dialog.entityId) || this._actionTarget(dialog.entityId) !== dialog.target))) {
+      this._positionScope = scope;
+      this._resetPositionActions();
+    }
+  }
+
+  private _resetPositionActions(): void {
     this._saveModeFor = undefined;
     this._savedEditFor = undefined;
-    this._synchronizationFailed = false;
+    if (this._estimateDialog) this._closeEstimateDialog();
+  }
+
+  // Entity IDs can survive a change of receiver, side or memory assignment.
+  private _actionAssignment(id: string): string {
+    const entry = this.hass?.entities[id];
+    const a = this.hass?.states[id]?.attributes;
+    return JSON.stringify([entry?.device_id, !!entry?.hidden, a?.bed_side ?? a?.side,
+      a?.card_role, a?.card_slot, a?.requires_confirmation]);
+  }
+
+  // A click can land after HA replaces the device registry but before Lit
+  // renders it. Check the current pair even if this button hasn't moved.
+  private _actionTarget(id: string): string {
+    const device = this._config?.device_id;
+    const hass = this.hass;
+    const parent = hass && resolvePairedParentId(hass, device);
+    const children = hass ? pairedChildDeviceIds(hass, parent).sort() : [];
+    return JSON.stringify([this._actionAssignment(id), device, parent,
+      !!(device && hass?.devices?.[device]), children,
+      hass && parent && selectedSides(hass, [parent, ...children])]);
   }
 
   private _connectionStatus(bed: BedEntities): ConnectionStatus | undefined {
@@ -1560,14 +1619,15 @@ export class AdjustableBedCard extends LitElement {
       const want = new Set(selected.map(Number));
       slots = slots.filter((s) => want.has(s.slot));
     }
-    if (slots.length === 0) return nothing;
     const canSave =
       this._config?.memory_save !== false && slots.some((s) => s.save);
-    // A stable key for THIS memory section (its slots' own entity ids), so save
-    // mode is scoped to the section the user tapped, not shared globally.
-    const sectionKey = slots
-      .map((s) => s.save ?? s.goto ?? String(s.slot))
-      .join("|");
+    const sectionKey = JSON.stringify(slots.map(({ slot, goto, save }) =>
+      [slot, goto, save, save && this._actionAssignment(save)]));
+    // Losing the controls must disarm Save even if they later return unchanged.
+    if (this._saveModeFor && (!canSave || this._saveModeFor !== sectionKey)) {
+      this._saveModeFor = undefined;
+    }
+    if (slots.length === 0) return nothing;
     const saveMode = this._saveModeFor === sectionKey;
     return html`
       <div class="section-heading heading-row">
@@ -1591,19 +1651,24 @@ export class AdjustableBedCard extends LitElement {
           ? html`<div class="hint">${localize(this.hass, "memory.set_hint")}</div>`
           : nothing
       }
-      <div class="tiles">${slots.map((s) => this._memoryTile(s, saveMode, bed.stop))}</div>
+      <div class="tiles">${slots.map((s) => this._memoryTile(s, saveMode ? sectionKey : undefined, bed.stop))}</div>
     `;
   }
 
-  private _memoryTile(slot: MemorySlot, saveMode: boolean, stopId?: string): TemplateResult {
+  private _memoryTile(slot: MemorySlot, saveKey?: string, stopId?: string): TemplateResult {
     const labelId = slot.goto ?? slot.save!;
-    if (saveMode) {
-      const savable = !!slot.save;
+    if (saveKey) {
+      const { save } = slot;
+      const target = save && this._actionTarget(save);
       return html`
         <button
-          class="tile ${savable ? "save-mode" : "is-disabled"}"
-          ?disabled=${!savable}
-          @click=${() => savable && this._saveMemory(slot)}
+          class="tile ${save ? "save-mode" : "is-disabled"}"
+          ?disabled=${!save}
+          @click=${() => {
+            if (!save || this._saveModeFor !== saveKey) return;
+            this._saveModeFor = undefined;
+            if (this._actionTarget(save) === target) this._press(save);
+          }}
         >
           <ha-icon class="icon" icon="mdi:content-save"></ha-icon>
           <span class="tile-label">${entityLabel(this.hass, labelId)}</span>
@@ -1972,6 +2037,7 @@ export class AdjustableBedCard extends LitElement {
   }
 
   private _notice(key: string): TemplateResult {
+    this._resetPositionActions();
     return html`<ha-card><div class="notice">${localize(this.hass, key)}</div></ha-card>`;
   }
 
@@ -2196,8 +2262,6 @@ export class AdjustableBedCard extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // The full-card dialog uses the same live HA state and services as its card.
-    if (this._detailsCard) this._detailsCard.hass = this.hass;
     const dialog = this.renderRoot?.querySelector?.("dialog.estimate-dialog") as
       | HTMLDialogElement
       | null
@@ -2222,6 +2286,7 @@ export class AdjustableBedCard extends LitElement {
   }
 
   private _confirmDialog(entityId: string): TemplateResult {
+    const pending = this._estimateDialog;
     const action = entityLabel(this.hass, entityId);
     // Only a save replaces something; a reset or clear says what it sends.
     const attributes = this.hass?.states[entityId]?.attributes;
@@ -2235,8 +2300,9 @@ export class AdjustableBedCard extends LitElement {
       <div class="dialog-actions">
         <button class="dialog-btn" @click=${this._closeEstimateDialog}>${this._t("memory.cancel")}</button>
         <button class="dialog-btn primary" @click=${() => {
+          if (pending?.kind !== "confirm" || this._estimateDialog !== pending) return;
           this._closeEstimateDialog();
-          this._sendPress(entityId, true);
+          if (this._actionTarget(entityId) === pending.target) this._sendPress(entityId, true);
         }}>${action}</button>
       </div>`;
   }
@@ -2246,6 +2312,10 @@ export class AdjustableBedCard extends LitElement {
       .filter((e) => e.state !== "not_calibrated")
       .map((e) => e.motor);
     return [...new Set(motors)];
+  }
+
+  private _updateDialog(current: EstimateDialog, next: EstimateDialog): void {
+    if (this._estimateDialog === current) this._estimateDialog = next;
   }
 
   private _referenceDialog(
@@ -2265,7 +2335,7 @@ export class AdjustableBedCard extends LitElement {
     const startLowering = dialog.choice === "lower" && dialog.phase === "choose";
     const selected = dialog.choice.startsWith("only:") ? [dialog.choice.slice(5)] : motors;
     const confirm = (): void => {
-      if (dialog.phase === "lowering") return;
+      if (this._estimateDialog !== dialog || dialog.phase === "lowering") return;
       if (startLowering) {
         const lowering = { ...dialog, phase: "lowering" as const };
         this._estimateDialog = lowering;
@@ -2293,13 +2363,14 @@ export class AdjustableBedCard extends LitElement {
       ${dialog.phase !== "choose" ? nothing : html`<div class="dialog-choices" role="radiogroup">
         ${choices.map((choice) => html`<label class="dialog-choice">
           <input type="radio" name="reference" .checked=${dialog.choice === choice.value}
-            @change=${() => { this._estimateDialog = { ...dialog, choice: choice.value }; }} />
+            @change=${() => this._updateDialog(dialog, { ...dialog, choice: choice.value })} />
           <span><strong>${choice.title}</strong><span class="dialog-detail">${choice.detail}</span></span>
         </label>`)}
       </div>`}
       <div class="dialog-actions">
         ${dialog.phase === "lowering"
           ? html`<button class="dialog-btn danger" @click=${() => {
+              if (this._estimateDialog !== dialog) return;
               this._stopEstimate(dialog.ctx);
               this._estimateDialog = { ...dialog, phase: "choose" };
             }}>${this._t("action.stop")}</button>`
@@ -2321,7 +2392,7 @@ export class AdjustableBedCard extends LitElement {
   private _saveDialog(dialog: Extract<EstimateDialog, { kind: "save" }>): TemplateResult {
     const name = dialog.name.trim();
     const save = (): void => {
-      if (!name) return;
+      if (this._estimateDialog !== dialog || !name) return;
       void this._estimateService("estimate_save_position", dialog.ctx, {
         name, create_button: dialog.button,
       }).catch(() => undefined);
@@ -2331,12 +2402,12 @@ export class AdjustableBedCard extends LitElement {
       <h2>${this._t("estimate.save_title")}</h2>
       <label class="dialog-field"><span>${this._t("estimate.name")}</span>
         <input type="text" maxlength="40" .value=${dialog.name}
-          @input=${(e: Event) => { this._estimateDialog = { ...dialog, name: (e.target as HTMLInputElement).value }; }} />
+          @input=${(e: Event) => this._updateDialog(dialog, { ...dialog, name: (e.target as HTMLInputElement).value })} />
       </label>
       ${this._estimateList(dialog.ctx)}
       <label class="dialog-check">
         <input type="checkbox" .checked=${dialog.button}
-          @change=${(e: Event) => { this._estimateDialog = { ...dialog, button: (e.target as HTMLInputElement).checked }; }} />
+          @change=${(e: Event) => this._updateDialog(dialog, { ...dialog, button: (e.target as HTMLInputElement).checked })} />
         <span><strong>${this._t("estimate.create_button")}</strong>
           <span class="dialog-detail">${this._t("estimate.create_button_detail")}</span></span>
       </label>
@@ -2354,6 +2425,7 @@ export class AdjustableBedCard extends LitElement {
     const canUpdate = covered.every((key) => allTracking(byKey[key] ?? []));
     const name = dialog.name.trim();
     const run = (service: string, data: Record<string, unknown> = {}): void => {
+      if (this._estimateDialog !== dialog) return;
       void this._estimateService(service, { ...ctx, side: undefined }, {
         position: position.id, ...data,
       }).catch(() => undefined);
@@ -2366,6 +2438,7 @@ export class AdjustableBedCard extends LitElement {
     );
     const place = listed.findIndex((item) => item.id === position.id);
     const move = (direction: "earlier" | "later"): void => {
+      if (this._estimateDialog !== dialog) return;
       void this._estimateService("estimate_move_position", { ...ctx, side: undefined }, {
         position: position.id, direction,
       }).catch(() => undefined);
@@ -2376,7 +2449,7 @@ export class AdjustableBedCard extends LitElement {
       <h2>${this._t("estimate.edit_title", { name: position.name })}</h2>
       <label class="dialog-field"><span>${this._t("estimate.name")}</span>
         <input type="text" maxlength="40" .value=${dialog.name}
-          @input=${(e: Event) => { this._estimateDialog = { ...dialog, name: (e.target as HTMLInputElement).value }; }} />
+          @input=${(e: Event) => this._updateDialog(dialog, { ...dialog, name: (e.target as HTMLInputElement).value })} />
       </label>
       <div class="dialog-values">
         <div class="dialog-value dialog-value-head"><span></span>
@@ -2399,7 +2472,7 @@ export class AdjustableBedCard extends LitElement {
       </div>` : nothing}
       <label class="dialog-check">
         <input type="checkbox" .checked=${dialog.button}
-          @change=${(e: Event) => { this._estimateDialog = { ...dialog, button: (e.target as HTMLInputElement).checked }; }} />
+          @change=${(e: Event) => this._updateDialog(dialog, { ...dialog, button: (e.target as HTMLInputElement).checked })} />
         <span><strong>${this._t("estimate.create_button")}</strong>
           <span class="dialog-detail">${this._t("estimate.create_button_detail")}</span></span>
       </label>
@@ -2728,13 +2801,6 @@ export class AdjustableBedCard extends LitElement {
     this._saveModeFor = this._saveModeFor === sectionKey ? undefined : sectionKey;
   }
 
-  // Save the bed's current position into a slot, then leave save mode so a
-  // stray second tap can't overwrite another position.
-  private _saveMemory(slot: MemorySlot): void {
-    if (slot.save) this._press(slot.save);
-    this._saveModeFor = undefined;
-  }
-
   // Home Assistant already surfaces service failures to the user via its own
   // notification layer; we just swallow the rejection so a failed BLE command
   // doesn't bubble up as an unhandled promise rejection.
@@ -2751,7 +2817,7 @@ export class AdjustableBedCard extends LitElement {
 
   private _press(entityId: string): void {
     if (this.hass?.states[entityId]?.attributes.requires_confirmation === true) {
-      this._estimateDialog = { kind: "confirm", entityId };
+      this._estimateDialog = { kind: "confirm", entityId, target: this._actionTarget(entityId) };
       return;
     }
     this._sendPress(entityId);
