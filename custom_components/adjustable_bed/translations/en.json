@@ -5390,6 +5390,18 @@
       "set_tv_lift_reference": {
         "name": "Set TV lift reference"
       },
+      "wsilver_mattress_left_legs_up": {
+        "name": "Left mattress leg support up"
+      },
+      "wsilver_mattress_left_legs_down": {
+        "name": "Left mattress leg support down"
+      },
+      "wsilver_mattress_right_legs_up": {
+        "name": "Right mattress leg support up"
+      },
+      "wsilver_mattress_right_legs_down": {
+        "name": "Right mattress leg support down"
+      },
       "ruf_richmat_mattress_left_pillow_up": {
         "name": "Left mattress pillow up"
       },
