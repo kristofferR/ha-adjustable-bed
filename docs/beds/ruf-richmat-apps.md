@@ -93,6 +93,13 @@ controls. **4I** also offers head and foot massage intensity sliders and a
 combined raise control. **VHRN** is a separate receiver with its own movement
 and preset controls.
 
+If the receiver reports its version or speech controls after setup, Home
+Assistant updates the buttons and covers on the current connection. A saved
+button can mean something different on a replacement receiver. If its action
+has changed, pick the new control before trying again. For a pair with
+changing layouts, use simultaneous connections to check both sides before
+sending a shared command.
+
 When the bed reports its countdown alarm capability, use **Set alarm**.
 Single-slot layouts offer the wake actions for that receiver. A versioned
 call page also needs a matching wake-position map. **7IRM**

@@ -2069,7 +2069,7 @@ async def test_live_model_and_frame7_reconcile_entity_platforms(
     entry = _entry(hass, version=5, minor_version=14, **{const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS})
     controller = await _setup(hass, entry)
     coordinator = hass.data[const.DOMAIN][entry.entry_id]
-    assert coordinator._reconciles_persistent_entities(), entry.data
+    assert coordinator._reconciles_live_entities(), entry.data
     assert coordinator._link_ready
     assert coordinator._capability_entity_callbacks
     assert _keys(hass, entry, "cover") == {"back"}

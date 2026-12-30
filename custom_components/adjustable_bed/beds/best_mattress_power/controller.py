@@ -169,7 +169,7 @@ class BestMattressController(BedController):
     def timed_move_owns_release(self) -> bool:
         return True
 
-    def timed_movement_requires_live(self, motor: str) -> bool:
+    def timed_movement_requires_live(self, motor: str, direction: str) -> bool:
         return motor != "back" and any(
             motor == axis for axis in self.model.normal_axes | self.model.version_one_axes
         )

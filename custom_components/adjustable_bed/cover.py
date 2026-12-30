@@ -357,6 +357,7 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
             )
         )
         self.entity_description = description
+        self.capability_layout = description.opens_only
         if placeholders is not None:
             self._attr_translation_placeholders = dict(placeholders)
         self._attr_translation_key = translation_key
