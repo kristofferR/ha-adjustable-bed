@@ -142,6 +142,7 @@ class Link:
     mode: int | None = None
     mode_write: ModeWrite | None = None
     awaiting_mode: tuple[int, float] | None = None
+    acknowledged_unlock: int | None = None
     notified: set[type] = field(default_factory=set)
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -381,14 +382,11 @@ class YzmP1Controller(BedController):
     def _accept_mode(self, link: Link, mode: int) -> None:
         if link.awaiting_mode is not None:
             requested, deadline = link.awaiting_mode
-            if mode == requested:
+            if mode == requested or asyncio.get_running_loop().time() >= deadline:
                 link.awaiting_mode = None
-                if mode != 4:
-                    self._lift_inhibited = False
-            elif asyncio.get_running_loop().time() >= deadline:
-                # Resume from a new report, retaining any safety latch until an
-                # acknowledged unlock receives a matching report.
-                link.awaiting_mode = None
+        if link.acknowledged_unlock is not None and mode == link.acknowledged_unlock:
+            link.acknowledged_unlock = None
+            self._lift_inhibited = False
         link.mode = mode
         self._publish_mode(link)
 
@@ -648,6 +646,7 @@ class YzmP1Controller(BedController):
         def submitted() -> None:
             link.mode_write = attempt
             link.awaiting_mode = None
+            link.acknowledged_unlock = None
             if code == 4 or observed == 4:
                 self._lift_inhibited = True
 
@@ -656,6 +655,8 @@ class YzmP1Controller(BedController):
                 return
             link.mode_write = None
             link.awaiting_mode = (code, asyncio.get_running_loop().time() + MODE_CONFIRM_TIMEOUT)
+            if code != 4 and self._lift_inhibited:
+                link.acknowledged_unlock = code
             if attempt.reported == code:
                 # The receiver may report while the acknowledged write is still
                 # in flight. Commit that report only if the write succeeds.

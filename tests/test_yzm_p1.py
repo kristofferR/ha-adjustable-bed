@@ -1600,3 +1600,378 @@ async def test_mindcloud_advanced_limits_work_in_reconfigure_and_configure(
     result = await _advance_progress(hass, result)
     assert result["step_id"] == "migration_confirm", result
     manager.async_abort(result["flow_id"])
+
+
+@pytest.mark.parametrize(("profile", "unlock_target", "unrelated_mode", "matching_mode"), [
+    ("cisleep", "off", 8, 0),
+    ("mindcloud", "off", 1, 0),
+    ("mindcloud", "anti_snore", 0, 1),
+])
+async def test_acknowledged_unlock_recovers_after_late_lock_report_and_matching_report(
+    launch, monkeypatch, profile, unlock_target, unrelated_mode, matching_mode,
+):
+    from custom_components.adjustable_bed.beds.yzm_p1 import controller
+
+    monkeypatch.setattr(controller, "MODE_CONFIRM_TIMEOUT", 0.05)
+    cisleep = profile == "cisleep"
+    home = await launch(profile, "split")
+    home.push(lift_status(cisleep=cisleep))
+
+    if cisleep:
+        await home.switch("yzm_child", True)
+    else:
+        await home.select("yzm_mode", "pregnancy")
+    home.push(lift_status(mode=4, cisleep=cisleep))
+
+    if cisleep:
+        await home.switch("yzm_child", False)
+    else:
+        await home.select("yzm_mode", unlock_target)
+
+    # A mode-4 report arriving after the confirmation deadline clears awaiting_mode
+    # but must keep the acknowledged unlock code until a matching report arrives.
+    await asyncio.sleep(0.08)
+    home.push(lift_status(mode=4, cisleep=cisleep))
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+
+    # Unrelated non-matching feedback must not clear the lift restriction.
+    home.push(lift_status(mode=unrelated_mode, cisleep=cisleep))
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+
+    # A later matching report on the same connection clears inhibition.
+    home.push(lift_status(mode=matching_mode, cisleep=cisleep))
+    await home.hass.async_block_till_done()
+    if cisleep:
+        assert home.hass.states.get(home.entities["switch", "yzm_child"]).state == "off"
+    else:
+        assert home.hass.states.get(home.entities["select", "yzm_mode"]).state == unlock_target
+    expected = "AA0AC70706090C1412" if cisleep else "AA0AC70706090614141412"
+    assert await home.number("yzm_lift_0", 7) == [expected]
+
+
+@pytest.mark.parametrize("profile", ["cisleep", "mindcloud"])
+@pytest.mark.parametrize("event", [
+    "newer_lock_acked",
+    "newer_lock_lost",
+    "failed_retry_unlock",
+    "disconnect",
+    "unacked_initial_unlock",
+])
+async def test_late_matching_report_never_overrides_newer_lock_failed_unlock_or_disconnect(
+    launch, monkeypatch, profile, event,
+):
+    from custom_components.adjustable_bed.beds.yzm_p1 import controller
+
+    monkeypatch.setattr(controller, "MODE_CONFIRM_TIMEOUT", 0.05)
+    cisleep = profile == "cisleep"
+    home = await launch(profile, "split")
+    home.push(lift_status(cisleep=cisleep))
+
+    async def lock():
+        if cisleep:
+            await home.switch("yzm_child", True)
+        else:
+            await home.select("yzm_mode", "pregnancy")
+
+    async def unlock(target="off"):
+        if cisleep:
+            await home.switch("yzm_child", False)
+        else:
+            await home.select("yzm_mode", target)
+
+    await lock()
+    home.push(lift_status(mode=4, cisleep=cisleep))
+    backend = home.client.write_gatt_char.side_effect
+
+    if event == "unacked_initial_unlock":
+        home.client.write_gatt_char.side_effect = TimeoutError("lost unlock response")
+        with pytest.raises(TimeoutError):
+            await unlock()
+        home.client.write_gatt_char.side_effect = backend
+        await asyncio.sleep(0.08)
+        home.push(lift_status(mode=4, cisleep=cisleep))
+    else:
+        await unlock()
+        await asyncio.sleep(0.08)
+        home.push(lift_status(mode=4, cisleep=cisleep))
+        if event == "newer_lock_acked":
+            await lock()
+        elif event == "newer_lock_lost":
+            home.client.write_gatt_char.side_effect = TimeoutError("lost lock response")
+            with pytest.raises(TimeoutError):
+                await lock()
+            home.client.write_gatt_char.side_effect = backend
+        elif event == "failed_retry_unlock":
+            home.client.write_gatt_char.side_effect = TimeoutError("lost retry unlock")
+            with pytest.raises(TimeoutError):
+                await unlock("anti_snore" if not cisleep else "off")
+            home.client.write_gatt_char.side_effect = backend
+        elif event == "disconnect":
+            await home.coordinator.async_disconnect()
+            home.client.is_connected = True
+            assert await home.coordinator.async_connect()
+
+    home.push(lift_status(mode=0, cisleep=cisleep))
+    if not cisleep:
+        home.push(lift_status(mode=1, cisleep=False))
+    with pytest.raises(ServiceValidationError, match="Child mode|restricts lift"):
+        await home.number("yzm_lift_0", 7)
+    assert not home.writes
+
+
+@pytest.mark.parametrize("profile", ["cisleep", "mindcloud"])
+@pytest.mark.parametrize("unavailable_reason", ["not_advertising", "timeout"])
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_setup_keeps_yzm_p1_rejection_through_unavailable_retry_until_verified(
+    hass,
+    monkeypatch,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+    profile,
+    unavailable_reason,
+):
+    from homeassistant.data_entry_flow import InvalidData
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.bluetooth_freshness import (
+        AdvertisementEvidence,
+        FreshnessStatus,
+    )
+    from tests.form_helpers import answer_app, form_fields, options_of
+    from tests.test_config_flow import _advance_progress, _fresh_gate
+
+    monkeypatch.setattr(config_flow, "get_discovered_service_info", lambda *_a, **_kw: [])
+    monkeypatch.setattr(config_flow.AdjustableBedConfigFlow, "_verification_possible", lambda _: True)
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
+    monkeypatch.setattr(config_flow, "read_ble_device_info", AsyncMock(return_value=(None, None)))
+
+    bad_gatt = FakeServices({**GATT, "properties": {WRITE: ["write-without-response"], NOTIFY: ["notify"]}})
+    good_gatt = FakeServices(GATT)
+    evidence, device = _fresh_gate("local", -60)
+    device.name, device.address = "YZM_02", ADDRESS
+    missing = (AdvertisementEvidence(FreshnessStatus.MISSING), None)
+    mock_async_ble_device_from_address.return_value.name = "YZM_02"
+
+    gate_state = {"result": (evidence, device)}
+    monkeypatch.setattr(config_flow, "async_gate_connection", lambda *_a, **_kw: gate_state["result"])
+    monkeypatch.setattr(
+        config_flow, "async_wait_for_advertisement",
+        AsyncMock(side_effect=lambda *_a, **_kw: gate_state["result"]),
+    )
+
+    connect_outcomes: list[BaseException | None] = [None]
+    if unavailable_reason == "timeout":
+        connect_outcomes.append(TimeoutError("probe timeout"))
+    connect_outcomes.append(None)
+
+    async def _probe(*_args, **_kwargs):
+        outcome = connect_outcomes.pop(0)
+        if outcome is not None:
+            raise outcome
+        mock_bleak_client.is_connected = True
+        return mock_bleak_client
+
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", AsyncMock(side_effect=_probe))
+
+    mock_bleak_client.services = bad_gatt
+    manager = hass.config_entries.flow
+    result = await manager.async_init(DOMAIN, context={"source": "user"})
+    result = await manager.async_configure(result["flow_id"], {"address": "manual"})
+    result = await answer_app(hass, result, profile)
+    result = await manager.async_configure(result["flow_id"], {"address": ADDRESS})
+    answers = {"name": "Bed", "connection_mode": "idle", "protocol_variant": "split"}
+    if profile == "mindcloud":
+        answers.update(yzm_head_limit="20", yzm_foot_limit="18")
+    result = await manager.async_configure(result["flow_id"], answers)
+    result = await _advance_progress(hass, result)
+
+    # Attempt 1: receiver rejected -> Finish must not be offered.
+    assert result["step_id"] == "verify_connection", result
+    assert options_of(form_fields(result["data_schema"])["action"]) == ["retry", "change_app"]
+    with pytest.raises(InvalidData):
+        await manager.async_configure(result["flow_id"], {"action": "finish"})
+
+    # Attempt 2: Retry while unavailable (not advertising or timeout) must preserve rejection.
+    if unavailable_reason == "not_advertising":
+        gate_state["result"] = missing
+    result = await manager.async_configure(result["flow_id"], {"action": "retry"})
+    result = await _advance_progress(hass, result)
+    assert result["step_id"] == "verify_connection", result
+    assert options_of(form_fields(result["data_schema"])["action"]) == ["retry", "change_app"]
+    with pytest.raises(InvalidData):
+        await manager.async_configure(result["flow_id"], {"action": "finish"})
+
+    # Attempt 3: Retry against a valid P1 receiver clears rejection and allows saving.
+    gate_state["result"] = (evidence, device)
+    mock_bleak_client.services = good_gatt
+    result = await manager.async_configure(result["flow_id"], {"action": "retry"})
+    result = await _advance_progress(hass, result)
+    assert result["step_id"] == "verify_connection", result
+    assert "action" not in form_fields(result["data_schema"])
+    result = await manager.async_configure(result["flow_id"], {})
+    assert result["type"] == "create_entry", result
+    assert result["data"]["bed_type"] == profile
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_setup_change_app_keeps_yzm_p1_rejection_per_app_and_preserves_other_paths(
+    hass, monkeypatch, mock_bleak_client, mock_async_ble_device_from_address,
+):
+    from homeassistant.data_entry_flow import InvalidData
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.bluetooth_freshness import (
+        AdvertisementEvidence,
+        FreshnessStatus,
+    )
+    from tests.form_helpers import answer_app, form_fields, options_of, past_fitting_apps
+    from tests.test_config_flow import _advance_progress, _fresh_gate
+
+    scanner_available = True
+    monkeypatch.setattr(config_flow, "get_discovered_service_info", lambda *_a, **_kw: [])
+    monkeypatch.setattr(
+        config_flow.AdjustableBedConfigFlow, "_verification_possible", lambda _: scanner_available,
+    )
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
+    monkeypatch.setattr(config_flow, "read_ble_device_info", AsyncMock(return_value=(None, None)))
+
+    async def _connect(*_args, **_kwargs):
+        mock_bleak_client.is_connected = True
+        return mock_bleak_client
+
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", AsyncMock(side_effect=_connect))
+    mock_bleak_client.services = FakeServices(GATT)
+
+    evidence, device = _fresh_gate("local", -60)
+    device.name, device.address = "LF", ADDRESS
+    mock_async_ble_device_from_address.return_value.name = "LF"
+    missing = (AdvertisementEvidence(FreshnessStatus.MISSING), None)
+    gate_state = {"result": (evidence, device)}
+    monkeypatch.setattr(config_flow, "async_gate_connection", lambda *_a, **_kw: gate_state["result"])
+    monkeypatch.setattr(
+        config_flow, "async_wait_for_advertisement",
+        AsyncMock(side_effect=lambda *_a, **_kw: gate_state["result"]),
+    )
+
+    manager = hass.config_entries.flow
+
+    # 1. First-time not-advertising setup (no prior rejection) still offers Finish.
+    gate_state["result"] = missing
+    first = await manager.async_init(DOMAIN, context={"source": "user"})
+    first = await manager.async_configure(first["flow_id"], {"address": "manual"})
+    first = await answer_app(hass, first, "cisleep")
+    first = await manager.async_configure(first["flow_id"], {"address": ADDRESS})
+    first = await manager.async_configure(first["flow_id"], {
+        "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+    })
+    first = await _advance_progress(hass, first)
+    assert first["step_id"] == "verify_connection", first
+    assert options_of(form_fields(first["data_schema"])["action"]) == ["finish", "retry"]
+    manager.async_abort(first["flow_id"])
+
+    # 2. Reject CISleep on "LF" -> Change app -> lose scanner -> re-select CISleep still blocks Finish.
+    gate_state["result"] = (evidence, device)
+    flow = await manager.async_init(DOMAIN, context={"source": "user"})
+    flow = await manager.async_configure(flow["flow_id"], {"address": "manual"})
+    flow = await answer_app(hass, flow, "cisleep")
+    flow = await manager.async_configure(flow["flow_id"], {"address": ADDRESS})
+    flow = await manager.async_configure(flow["flow_id"], {
+        "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+    })
+    flow = await _advance_progress(hass, flow)
+    assert flow["step_id"] == "verify_connection", flow
+    assert options_of(form_fields(flow["data_schema"])["action"]) == ["retry", "change_app"]
+
+    flow = await manager.async_configure(flow["flow_id"], {"action": "change_app"})
+    scanner_available = False
+    gate_state["result"] = missing
+    flow = await answer_app(hass, flow, "cisleep")
+    if flow["step_id"] == "manual":
+        flow = await manager.async_configure(flow["flow_id"], {"address": ADDRESS})
+    assert flow["step_id"] == "finish_settings", flow
+    flow = await manager.async_configure(flow["flow_id"], {
+        "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+    })
+    assert flow["type"] != "create_entry", flow
+    flow = await _advance_progress(hass, flow)
+    assert flow["step_id"] == "verify_connection", flow
+    assert options_of(form_fields(flow["data_schema"])["action"]) == ["retry", "change_app"]
+    with pytest.raises(InvalidData):
+        await manager.async_configure(flow["flow_id"], {"action": "finish"})
+
+    # 3. Change app to an unrelated app (Linak) while not advertising stays unaffected.
+    scanner_available = True
+    flow = await manager.async_configure(flow["flow_id"], {"action": "change_app"})
+    flow = await answer_app(hass, flow, "linak")
+    if flow["step_id"] == "manual":
+        flow = await manager.async_configure(flow["flow_id"], {"address": ADDRESS})
+    assert flow["step_id"] == "finish_settings", flow
+    flow = await manager.async_configure(flow["flow_id"], {"name": "Bed", "connection_mode": "idle"})
+    flow = await _advance_progress(hass, flow)
+    assert flow["step_id"] == "verify_connection", flow
+    assert options_of(form_fields(flow["data_schema"])["action"]) == ["finish", "retry"]
+
+    # 4. Rejecting CISleep on "LF" must not reject MindCloud (where "LF" is valid).
+    manager.async_abort(flow["flow_id"])
+    flow2 = await manager.async_init(DOMAIN, context={"source": "user"})
+    gate_state["result"] = (evidence, device)
+    flow2 = await manager.async_configure(flow2["flow_id"], {"address": "manual"})
+    flow2 = await answer_app(hass, flow2, "cisleep")
+    flow2 = await manager.async_configure(flow2["flow_id"], {"address": ADDRESS})
+    flow2 = await manager.async_configure(flow2["flow_id"], {
+        "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+    })
+    flow2 = await _advance_progress(hass, flow2)
+    assert options_of(form_fields(flow2["data_schema"])["action"]) == ["retry", "change_app"]
+    flow2 = await manager.async_configure(flow2["flow_id"], {"action": "change_app"})
+    flow2 = await answer_app(hass, flow2, "mindcloud")
+    if flow2["step_id"] == "manual":
+        flow2 = await manager.async_configure(flow2["flow_id"], {"address": ADDRESS})
+    assert flow2["step_id"] == "finish_settings", flow2
+    flow2 = await manager.async_configure(flow2["flow_id"], {
+        "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+        "yzm_head_limit": "20", "yzm_foot_limit": "18",
+    })
+    flow2 = await _advance_progress(hass, flow2)
+    assert flow2["step_id"] == "verify_connection", flow2
+    assert "action" not in form_fields(flow2["data_schema"])
+    flow2 = await manager.async_configure(flow2["flow_id"], {})
+    assert flow2["type"] == "create_entry", flow2
+    assert flow2["data"]["bed_type"] == "mindcloud"
+
+    # 5. Reconfigure: rejected -> unavailable retry stays failed with translated reason -> valid recovers.
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=5, unique_id="AA:BB:CC:DD:EE:09",
+        data={"address": "AA:BB:CC:DD:EE:09", "name": "Bed", "bed_type": "linak"},
+    )
+    entry.add_to_hass(hass)
+    device.name, device.address = "LF", "AA:BB:CC:DD:EE:09"
+    mock_async_ble_device_from_address.return_value.name = "LF"
+    gate_state["result"] = (evidence, device)
+    rec = await manager.async_init(DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id})
+    rec = await past_fitting_apps(hass, rec)
+    rec = await manager.async_configure(rec["flow_id"], {"bed_type": "cisleep"})
+    rec = await manager.async_configure(rec["flow_id"], {"protocol_variant": "split"})
+    rec = await _advance_progress(hass, rec)
+    assert rec["step_id"] == "migration_check_failed", rec
+
+    gate_state["result"] = missing
+    rec = await manager.async_configure(rec["flow_id"], {"action": "retry"})
+    rec = await _advance_progress(hass, rec)
+    assert rec["step_id"] == "migration_check_failed", rec
+    assert rec["description_placeholders"]["detail"] != "not_advertising"
+    assert "advertised" in rec["description_placeholders"]["detail"].lower()
+
+    device.name = "YZM_02"
+    mock_async_ble_device_from_address.return_value.name = "YZM_02"
+    gate_state["result"] = (evidence, device)
+    rec = await manager.async_configure(rec["flow_id"], {"action": "retry"})
+    rec = await _advance_progress(hass, rec)
+    assert rec["step_id"] == "migration_confirm", rec
+    manager.async_abort(rec["flow_id"])
+    mock_bleak_client.write_gatt_char.assert_not_awaited()

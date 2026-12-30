@@ -5724,6 +5724,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
         self._avocado_disproved_addresses: set[tuple[str, str]] = set()
+        self._yzm_p1_disproved_addresses: set[tuple[str, str]] = set()
         self._jerome_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
@@ -9679,6 +9680,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and (bed_type, address.upper()) in self._avocado_disproved_addresses
         ) or (
+            bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+            and isinstance(address, str)
+            and (bed_type, address.upper()) in self._yzm_p1_disproved_addresses
+        ) or (
             bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE
             and isinstance(address, str)
             and address.upper() in self._jerome_disproved_addresses
@@ -10254,6 +10259,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.gmcontrol_writer_valid is False
             or report.bedtech_transport_valid is False
             or report.yzm_p1_receiver_valid is False
+            or (
+                self._migration is not None
+                and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+                and report.yzm_p1_receiver_valid is not True
+            )
             or (
                 self._migration is not None
                 and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
@@ -13093,6 +13103,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_topcare_transport_missing"))
         if report.gmcontrol_writer_valid is False and report.error:
             lines.append(f"❌ {report.error}")
+        if report.yzm_p1_receiver_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
         if report.sven_transport_valid is False:
             lines.append(await line("check_transport_missing"))
         if report.atlas_lift_transport_valid is False:
@@ -13312,6 +13324,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._avocado_disproved_addresses.discard(receiver)
             elif receiver in self._avocado_disproved_addresses:
                 report.avocado_transport_valid = False
+
+        if (
+            self._migration is None
+            and bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+            and isinstance(address, str)
+        ):
+            receiver = (bed_type, address.upper())
+            if report.yzm_p1_receiver_valid is False:
+                self._yzm_p1_disproved_addresses.add(receiver)
+            elif report.yzm_p1_receiver_valid is True:
+                self._yzm_p1_disproved_addresses.discard(receiver)
+            elif receiver in self._yzm_p1_disproved_addresses:
+                # An inconclusive retry cannot undo an earlier live mismatch.
+                report.yzm_p1_receiver_valid = False
 
         if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and isinstance(address, str):
             address = address.upper()
