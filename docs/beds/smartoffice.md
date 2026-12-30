@@ -223,26 +223,61 @@ Based on OKIN SmartOffice 2.0.0.
 #### Setup
 
 Choose **shared Bluetooth receiver setup**. Use the suggested address or enter
-the exact name from the device's Bluetooth advertisement. Home Assistant uses
-its cached name when the advertisement has no name. The name must select a supported
-shared receiver from a local advertisement. Shared receivers are not suggested
-from the SmartOffice Add Device name list.
+the exact Bluetooth name. Home Assistant chooses a scanner that can verify the
+receiver, preferring your selected adapter when it has evidence and an available
+connection slot. If that scanner loses its slot before connecting, Home
+Assistant immediately tries the next available scanner that can verify the
+receiver. It verifies the receiver again after connecting. Some CB24 receivers
+need a manufacturer marker to identify their model. Home Assistant can read it
+from recent raw advertisements on a local adapter or proxy, or verify a new or
+changed value observed in decoded advertisements. The name and marker must come
+from the same scanner. A conflicting manufacturer value invalidates a
+previously verified marker, including between the setup check and Finish.
+
+A proxy that forwards only decoded advertisements needs an observed name on a
+new sighting or an observed change to its cached name. A repeat of an existing
+cached name is ambiguous because the proxy stack also reuses it for nameless
+packets. Repeats of a cached name or manufacturer value cannot renew the
+original evidence. A local adapter or a proxy that forwards raw advertisements
+can verify the receiver directly. If a shortened name could identify several
+receivers, Home Assistant needs a recent complete name from the connecting
+scanner. For example, `SMARTBED7` can be a complete CB37 name or the start of a
+CB24 name. An exact-name target also needs recent full-name evidence when the
+connecting scanner explicitly reports a shortened field, even when the field
+identifies the model. Selecting by address can still use a shortened name that
+identifies the model unambiguously.
+
+Without the BlueZ management side channel, the first Bleak record can already
+contain cached fields. SmartOffice uses the name and manufacturer fields that
+BlueZ explicitly supplies on the local system bus, including repeats. An
+RSSI-only update confirms that the adapter can still see the address. If the
+system bus signals are unavailable, only a name or value change observed in
+Bleak can establish evidence on that adapter. When BlueZ clears a previously
+visible name, Home Assistant waits for new name evidence before reconnecting.
+Shared receivers are selected manually.
+
+CB25, F23 and Elevate receivers need the Device Information software revision
+characteristic (180A/2A28) as well as the UART write and status channels.
 
 #### Controls
 
-This profile runs the same receiver startup as the app's exact-target path.
+Use the receiver's bed or seating profile for its furniture controls and status.
 
 #### Timing
 
 CB37 requests the configuration, syncs its clock, queries the software version
 and makes a one-time configuration retry after 12 seconds while connected.
-F23-family receivers use their own clock frame after the optional Device
-Information reads.
+CB25 and F23 receivers use the optional manufacturer read (180A/2A29) to select
+the Star keep-connect frame. F23 sends its clock frame after this step. Elevate
+sends keep-connect independently of the manufacturer. Home Assistant starts
+the optional revision read after the required setup operations have finished.
 
 #### Notifications
 
 CB37 configuration replies can trigger requests for additional advertised
-configuration pages.
+configuration pages. Home Assistant clears that work when the Bluetooth link
+ends. A failed page request leaves the other startup operations and pending
+pages eligible to run on the same connection.
 
 #### Services
 

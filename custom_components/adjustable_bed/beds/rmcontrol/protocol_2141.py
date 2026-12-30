@@ -1,5 +1,6 @@
 """Packet fields used by the RMControl 21.4.1 route."""
 
+from dataclasses import replace
 from datetime import datetime
 
 from ...codec import richmat as codec
@@ -27,12 +28,18 @@ def alarm_clock(now: datetime) -> tuple[bytes, bytes]:
     if epoch < 0 or not 1970 <= now.year <= 2225:
         raise ValueError("Alarm time is out of range")
     seconds = bytes.fromhex(f"{epoch:08x}"[:8])
-    unsigned_zone = int(offset.total_seconds() / 3600) & 0xFFFFFFFF
-    zone = int(f"{unsigned_zone:02x}"[:2], 16)
+    zone = int(offset.total_seconds() / 3600) & 0xFF
     return (
         codec.record_len_20(8, 2, 1, (*seconds, zone)),
         codec.calendar(now, build=codec.record_len_20),
     )
+
+
+def countdown_minutes(when: datetime, now: datetime) -> int:
+    """Count whole minutes, retrying one day ahead for a nonpositive result."""
+    seconds = int(when.timestamp()) - int(now.timestamp())
+    minutes = int(seconds / 60)
+    return minutes if minutes > 0 else int((seconds + 86400) / 60)
 
 
 def repeat_alarm(alarm: RepeatAlarm) -> bytes:
@@ -50,6 +57,13 @@ def repeat_alarm(alarm: RepeatAlarm) -> bytes:
             alarm.repeat_mask,
             *(alarm.extra if alarm.kind == 1 else ()),
         ),
+    )
+
+
+def toggle_alarm(alarm: RepeatAlarm, enabled: bool) -> bytes:
+    """The list switch retains the alarm fields and sends an empty trailer."""
+    return repeat_alarm(
+        replace(alarm, repeat_mask=(alarm.repeat_mask & 0xFE) | int(enabled), extra=b"")
     )
 
 
@@ -102,7 +116,48 @@ class Notifications2141(NotificationBuffer):
             return _decode_common(frame)
         if frame[2] != 0x20 or frame[1] != len(frame):
             return None
-        domain, command, operation = frame[3:6]
-        if domain == 1:
-            return _motor(command, operation, frame[6:-1])
-        return _decode_extra(frame)
+        notice = _decode_current(frame)
+        if notice is not None and notice.kind in {"press_mode", "fan", "aroma", "heating"}:
+            return Notification(notice.kind, {**notice.values, "branch": frame[4]})
+        return notice
+
+
+def _decode_current(frame: bytes) -> Notification | None:
+    domain, command, operation = frame[3:6]
+    payload = frame[6:-1]
+    if domain == 1:
+        return _motor(command, operation, payload)
+    if domain == 10 and command in range(1, 7):
+        return Notification("diagnostic", {"branch": command, "record": tuple(frame)})
+    if domain == 17 and operation in (2, 3) and len(payload) >= 3:
+        if command == 2:
+            timer = int.from_bytes(payload[1:3], "big")
+            return Notification(
+                "heating",
+                {
+                    "position": payload[0],
+                    "timer_type": 0 if timer == 0 else 1 if timer == 0xFFFF else 2,
+                    "timer_value": timer if timer not in (0, 0xFFFF) else 0,
+                },
+            )
+        if command == 3:
+            return Notification("heating", {"position": payload[0], "temperature": payload[2]})
+    if domain == 13 and operation in (2, 3):
+        minimum = {1: 8, 2: 10, 5: 10, 6: 8, 7: 21, 8: 8, 9: 12}.get(command)
+        if minimum is not None and len(frame) >= minimum:
+            # The parser emits an empty model, with no bound field values.
+            return Notification("blanket", {"branch": command})
+    if operation in (2, 3) and (
+        domain == 16
+        and command == 2
+        and len(payload) >= 3
+        or domain == 17
+        and command == 5
+        and payload
+    ):
+        return Notification("aroma" if domain == 16 else "heating", {"record": tuple(frame)})
+    notification = _decode_extra(frame)
+    if notification is not None and notification.kind == "repeat_alarm":
+        if operation == 3:
+            return Notification("alarm_escalation", notification.values)
+    return notification

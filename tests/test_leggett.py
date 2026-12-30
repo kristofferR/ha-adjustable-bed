@@ -24,7 +24,6 @@ from custom_components.adjustable_bed.button import (
     BUTTON_DESCRIPTIONS,
     AdjustableBedButton,
     _button_entities_for,
-    _enabled_as_offered,
     _should_add_button,
 )
 from custom_components.adjustable_bed.codec.okin_nframe import (
@@ -900,18 +899,17 @@ class TestLeggettGen2Capabilities:
         assert not c.supports_massage_off_control
 
     @pytest.mark.parametrize(
-        ("product", "off"),
+        ("product", "zones"),
         [
-            (5, set()),
-            (10012, {"massage_foot_up", "massage_foot_down"}),
-            (10016, {"massage_foot_up", "massage_foot_down"}),
-            (10017, {"massage_head_up", "massage_head_down"}),
+            (5, {"head", "foot"}),
+            (10012, {"head"}),
+            (10016, {"head"}),
+            (10017, {"foot"}),
         ],
     )
-    async def test_massage_steps_for_a_missing_end_start_disabled(
-        self, hass: HomeAssistant, mock_leggett_gen2_config_entry, product: int, off: set[str]
+    async def test_massage_steps_only_exist_for_present_zones(
+        self, hass: HomeAssistant, mock_leggett_gen2_config_entry, product: int, zones: set[str]
     ):
-        """They shipped in a release, so they stay, but a new owner has no use for them."""
         c = self._controller(hass, mock_leggett_gen2_config_entry, product)
         coordinator = c._coordinator
         coordinator._controller = c
@@ -921,19 +919,7 @@ class TestLeggettGen2Capabilities:
             if isinstance(entity, AdjustableBedButton)
             and entity.entity_description.key.startswith(("massage_head_", "massage_foot_"))
         }
-        assert {key for key, enabled in steps.items() if not enabled} == off
-        assert steps.keys() == {
-            f"massage_{zone}_{step}" for zone in ("head", "foot") for step in ("up", "down")
-        }
-        # A pair's button for both sides stays on while one of them has that end.
-        both = SimpleNamespace(
-            capability_controller=self._controller(hass, mock_leggett_gen2_config_entry, 5)
-        )
-        for description in BUTTON_DESCRIPTIONS:
-            if description.key in off:
-                assert _enabled_as_offered(
-                    description, (coordinator, both)
-                ).entity_registry_enabled_default
+        assert steps == {f"massage_{zone}_{step}": True for zone in zones for step in ("up", "down")}
 
     async def test_manual_disconnect_strands_connection(
         self, hass: HomeAssistant, mock_leggett_gen2_config_entry
@@ -1403,7 +1389,12 @@ class TestLeggettLights:
 
     @pytest.mark.parametrize("early", [True, False])
     async def test_report_during_or_after_toggle_wins(
-        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected, early
+        self,
+        hass,
+        mock_leggett_gen2_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client,
+        early,
     ):
         coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
         await coordinator.async_connect()
@@ -1411,12 +1402,14 @@ class TestLeggettLights:
         ctrl._handle_state_notification(None, bytearray.fromhex("00000000000001ff0000ff"))
         off = bytearray.fromhex("00000000000004ffffffff")
 
-        async def send(command):
+        async def send(_uuid, command, **_kwargs):
             assert command == b"UBL TOGGLE"
             if early:
                 ctrl._handle_state_notification(None, off)
 
-        with patch.object(ctrl, "write_command", side_effect=send) as write:
+        write = mock_bleak_client.write_gatt_char
+        write.reset_mock()
+        with patch.object(write, "side_effect", send):
             await ctrl.lights_toggle()
             if not early:
                 ctrl._handle_state_notification(None, off)
@@ -1427,20 +1420,24 @@ class TestLeggettLights:
             write.side_effect = None
             await ctrl.lights_on()
             await ctrl.lights_on()
-            assert write.await_args_list == [call(b"UBL TOGGLE")] * (3 if early else 2)
+            assert [write_call.args[1] for write_call in write.await_args_list] == [
+                b"UBL TOGGLE"
+            ] * (3 if early else 2)
 
     async def test_failed_toggle_does_not_change_the_cached_state(
-        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected
+        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected, mock_bleak_client
     ):
         coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
         await coordinator.async_connect()
         ctrl = coordinator.controller
         ctrl._handle_state_notification(None, bytearray.fromhex("00000000000004ffffffff"))
-        with patch.object(ctrl, "write_command", side_effect=ConnectionError) as write:
+        write = mock_bleak_client.write_gatt_char
+        write.reset_mock()
+        with patch.object(write, "side_effect", ConnectionError):
             with pytest.raises(ConnectionError):
                 await ctrl.lights_toggle()
             await ctrl.lights_off()
-            write.assert_awaited_once_with(b"UBL TOGGLE")
+            write.assert_awaited_once_with(LEGGETT_GEN2_WRITE_CHAR_UUID, b"UBL TOGGLE", response=True)
 
     async def test_lights_on_gen2(
         self,

@@ -126,9 +126,11 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
@@ -276,7 +278,9 @@ from .const import (
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
+    CONF_KOMFYD_SEATING_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
     CONF_LINAK_LA10,
     CONF_M_FIRM_900_RECEIVER,
     CONF_MOTOR_COUNT,
@@ -736,6 +740,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         frozenset({CONF_JIECANG_APP_PROFILE}),
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
+    BED_TYPE_LEGGETT_GEN2: SideProfile("LP Control Gen2", frozenset({CONF_LEGGETT_GEN2_PRODUCT_ID})),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P Adjustable Base app (older)"),
     BED_TYPE_LP_COMFORT: SideProfile("LP Comfort", frozenset({CONF_PRODUCT_TYPE})),
     BED_TYPE_LEGGETT_OKIN: SideProfile(
@@ -753,7 +758,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),
     BED_TYPE_STARCODE_M1X12: SideProfile("Adjustable Comfort M1X12"),
-    BED_TYPE_SLEEP_SPA: SideProfile("Sleep Spa Technology"),
+    BED_TYPE_SLEEP_SPA: SideProfile("Sleep Spa Technology", variant_owned=True),
     BED_TYPE_VIBRADORM_APP: SideProfile("Vibradorm app", frozenset({CONF_VIBRADORM_APP_PROFILE})),
     BED_TYPE_VMATBASIC: SideProfile("V-MAT Basic"),
     BED_TYPE_ALYA: SideProfile("Alya Smart Furnishing", variant_owned=True),
@@ -978,6 +983,9 @@ def _declared_questions(bed_type: str, variant: str | None) -> frozenset[str]:
 # Settings a bed type saves that no declared question asks and no side profile
 # lists: repair markers, app metadata and its own settings outside a profile.
 _STORED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
+    BED_TYPE_KOMFYD_SEATING: frozenset({
+        CONF_PRODUCT_TYPE, CONF_KAIDI_ROOM_ID, CONF_KAIDI_SOFA_ACU_NO, CONF_KOMFYD_SEATING_RECEIVER,
+    }),
     BED_TYPE_OKIN_CST: frozenset({"okimat_model_on_cst", "okin_cst_kept"}),
     BED_TYPE_VIBRADORM_APP: frozenset({CONF_VIBRADORM_APP_METADATA}),
 }

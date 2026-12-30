@@ -65,6 +65,142 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+# First seat is always the initial view, even for a disabled first selector.
+KOMFYD_SEAT_BANKS = (
+    "1",
+    "13",
+    "13",
+    "1",
+    "123",
+    "12",
+    "123",
+    "13",
+    "1",
+    "12",
+    "13",
+    "123",
+    "123",
+    "123",
+    "123",
+)
+KOMFYD_SELECTABLE_SEATS = (
+    "",
+    "13",
+    "3",
+    "1",
+    "123",
+    "12",
+    "23",
+    "13",
+    "1",
+    "2",
+    "3",
+    "123",
+    "123",
+    "123",
+    "123",
+)
+KOMFYD_SEAT_AXES = {
+    "headrest": (0x01, 0x02, 0x03),
+    "recline": (0x05, 0x04, 0x06),
+    "footrest": (0x04, 0x05, 0x06),
+    "lumbar": (0x07, 0x08, 0x09),
+}
+
+
+@pytest.mark.parametrize(
+    ("raw", "acu"), [(raw, 0x1123) for raw in range(1, 16)] + [(5, 0x1832)],
+)
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_ha_entities_reach_every_bank(
+    hass, mock_bleak_client, raw, acu, monkeypatch,
+):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.beds.kaidi.comfy import LOCK_OWNER, LOCK_STATUS
+    from tests.test_komfyd_seating import SeatingHarness, entry_data, seat_test_pacing
+
+    seat_test_pacing(monkeypatch)
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(raw, acu))
+    await h.start()
+    select_entity = h.entity("select", "komfyd_active_seat")
+    if len(KOMFYD_SEAT_BANKS[raw - 1]) == 1:
+        assert select_entity is None
+    else:
+        assert h.state(select_entity).state == "1"
+
+    for bank in map(int, KOMFYD_SEAT_BANKS[raw - 1]):
+        if bank != 1:
+            await h.select(bank)
+            assert h.state(select_entity).state == str(bank)
+            options = h.state(select_entity).attributes["options"]
+            assert options == list(KOMFYD_SELECTABLE_SEATS[raw - 1])
+            if "1" not in options:
+                with pytest.raises(ServiceValidationError):
+                    await h.select(1)
+                h.expect()
+
+        # 1123 gives three controls on seat 1, combined on seat 2, and posture
+        # only on seat 3 except for the two-seat receivers. 1832 exercises the
+        # reverse arrangement and a bank-3 ACU nibble with its high bit set.
+        if acu == 0x1832:
+            motors = ("headrest", "recline") if bank == 1 else ("headrest", "footrest", "lumbar")
+        else:
+            motors = (
+                ("headrest", "footrest", "lumbar") if bank == 1
+                else ("headrest", "recline") if bank == 2 or raw in (2, 3)
+                else ()
+            )
+        for key in KOMFYD_SEAT_AXES:
+            entity = h.entity("cover", f"seat_{bank}_{key}")
+            if key not in motors:
+                assert entity is None
+                continue
+            up, down, release = KOMFYD_SEAT_AXES[key]
+            group = 2 if raw in (2, 3) and bank == 3 else bank
+            shift = (group - 1) * 9
+            await h.call("cover", "open_cover", entity)
+            h.expect(up + shift, release + shift)
+            await h.call("cover", "close_cover", entity)
+            h.expect(down + shift, release + shift)
+
+        await h.press("komfyd_seating_upright")
+        h.expect(0x1E + bank, 0x1B + bank)
+        await h.press("komfyd_seating_reclined")
+        h.expect(0x21 + bank, 0x1B + bank)
+        for slot in range(1, 5):
+            await h.press(f"preset_memory_{slot}")
+            h.expect(0x28 + slot + (bank - 1) * 8)
+            with pytest.raises(ServiceValidationError):
+                await h.press(f"program_memory_{slot}")
+            h.expect()
+            await h.press(f"program_memory_{slot}", confirmed=True)
+            h.expect(0x24 + slot + (bank - 1) * 8)
+
+        await h.press("komfyd_seating_lock")
+        h.expect(0x3C + bank)
+        assert h.runtime.controller_state[LOCK_STATUS] == "local"
+        with pytest.raises(ServiceValidationError):
+            await h.press("komfyd_seating_upright")
+        with pytest.raises(ServiceValidationError):
+            await h.press("komfyd_seating_unlock")
+        h.expect()
+        await h.press("komfyd_seating_unlock", confirmed=True)
+        h.expect(0x3F + bank, 0x46)
+        assert h.runtime.controller_state[LOCK_STATUS] == "unlocked"
+        assert h.runtime.controller_state[LOCK_OWNER] == 0
+
+    assert h.entity("switch", "comfy_timer") is None
+    assert h.entity("button", "comfy_h_increase") is None
+    assert h.entity("button", "preset_flat") is None
+    if len(KOMFYD_SEAT_BANKS[raw - 1]) > 1:
+        stale = h.entity("cover", "seat_1_headrest")
+        assert h.state(stale).state == "unavailable"
+        await h.call("cover", "open_cover", stale)
+        h.expect()
+    assert await hass.config_entries.async_unload(h.entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("model", "features"),
     (
@@ -1136,30 +1272,99 @@ def _richmat_product_rows(
 
 
 def rmcontrol_2141_cases() -> Iterator[Case]:
-    """The 21.4.1 details rows, the selected side and both encodings."""
+    """Every selectable layout's exact controls, on framed and Nordic links."""
     from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
     from custom_components.adjustable_bed.beds.rmcontrol.protocol import build_light_timer
-    from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import action_frame
 
-    for sid in sorted(scenario_ids("rmcontrol:2141:")):
-        setup = scenario(sid)
-        _, _, model, *mixed = sid.split(":")
+    def frame(code: int, nordic: bool) -> bytes:
+        if nordic:
+            return bytes((code,))
+        return bytes((0x6E, 1, code, 0, (0x6F + code) & 255))
+
+    before = (
+        bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f"),
+        bytes.fromhex("6e09200603020000a2"), bytes.fromhex("6e09200901020201a6"),
+    )
+    for model in products.product_choices():
+        if model in products.DESKS:
+            continue
         profile = products.product_profile(model)
-        side = ("left", "right", "both").index(setup.entry_data.get("rmcontrol_side", "left"))
-        nordic = bool(mixed)
-        rows = {}
-        for item in profile.actions:
-            if item.getter != products.DETAILS:
-                continue
-            rows[item.action] = action_frame(
-                item.nordic_short_opcode if nordic else item.short_opcode, side, nordic,
+        for nordic in (False, True):
+            suffix = ":nordic" if nordic else ""
+            name = model + suffix
+            base = "rmcontrol:2141:T5RN:w1-n1" if nordic else "rmcontrol:2141:T5RN"
+            setup = scenario(base, id="rmcontrol:2141:" + name,
+                             entry_data={"rmcontrol_product": "21.4.1:" + model})
+            rows = {}
+            for item in profile.actions:
+                if item.getter != products.DETAILS:
+                    continue
+                opcode = item.nordic_short_opcode if nordic else item.short_opcode
+                key = f"{item.action}:{item.occurrence}"
+                if item.operate != "longPress" and opcode not in (0, 0xD9):
+                    rows[key] = frame(opcode, nordic)
+                if item.operate in ("longPress", "shortAndLongPress") and item.long_opcode != 0:
+                    rows[key + ":long"] = frame(item.long_opcode, nordic)
+            if profile.settings.is_have_light_strip:
+                timers = (0, 1800, 3600, 14400, 28800) if profile.code == "RNRN" else (0, 300, 600, 900)
+                rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
+            yield Case("rmcontrol_2141", name, setup, rows, before=before)
+
+
+def _rmcontrol_alarm_profiles() -> Iterator[tuple[str, tuple[int, ...], bool]]:
+    from custom_components.adjustable_bed.beds.rmcontrol import products_2141 as products
+
+    for model in products.product_choices():
+        if model in products.DESKS:
+            continue
+        profile = products.product_profile(model)
+        modes = tuple(row.short_opcode for row in profile.actions if row.getter == products.ALARMS)
+        if modes:
+            yield model, modes, profile.settings.is_support_repeat_alarm
+
+
+@pytest.mark.parametrize(
+    ("model", "modes", "repeat"),
+    tuple(_rmcontrol_alarm_profiles()),
+    ids=lambda value: value if isinstance(value, str) else None,
+)
+def test_rmcontrol_2141_alarm_modes_reach_the_shared_action(
+    model: str, modes: tuple[int, ...], repeat: bool,
+) -> None:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    def wake_actions(controller: Any) -> Iterator[Operation]:
+        async def set_alarm(wake_action: str) -> None:
+            request = AlarmRequest(
+                enabled=True, hour=6, minute=30, slot=1, wake_action=wake_action,
+                reference_time=datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC),
             )
-            if item.operate == "shortAndLongPress":
-                rows[item.action + ":long"] = action_frame(item.long_opcode, side, nordic)
-        if profile.settings.is_have_light_strip:
-            timers = (0, 1800, 3600, 14400, 28800) if model == "RNRN" else (0, 300, 600, 900)
-            rows.update({f"timer:{time}": build_light_timer(time) for time in timers})
-        yield Case("rmcontrol_2141", sid.removeprefix("rmcontrol:2141:"), setup, rows)
+            controller.validate_alarm(request)
+            await controller.configure_alarm(request)
+
+        for name in controller.alarm_capability.wake_actions:
+            yield f"action:set_alarm:{name}", functools.partial(set_alarm, name)
+
+    setup = scenario(
+        "rmcontrol:2141:T5RN",
+        id=f"rmcontrol:2141:{model}:alarm-modes",
+        entry_data={"rmcontrol_product": "21.4.1:" + model},
+    )
+    drive = asyncio.run(entity_sends(
+        setup, before=(bytes.fromhex("6e09010078"), bytes.fromhex("6e0e00037f")),
+        family_actions=wake_actions, only=lambda _domain, _entity: False,
+    ))
+    assert not drive.failures
+    frames = []
+    for code in set(modes):
+        body = (
+            bytes.fromhex("6e0d200501010100061e") + bytes((code, 1))
+            if repeat else bytes((0x6E, 6, 0, code))
+        )
+        frames.append(body + bytes((sum(body) & 255,)))
+    assert not set(frames).difference(
+        send.payload for send in drive.sends if "action:set_alarm:" in send.source
+    )
 
 
 def richmat_blbm_cases() -> Iterator[Case]:
@@ -2119,11 +2324,27 @@ def nowsleep_cases() -> Iterator[Case]:
 
 
 def flexsteel_pulse_cases() -> Iterator[Case]:
-    """The DOT and Palliser models each have a different legacy key table."""
+    """Drive the legacy keys, seating air patterns, and proven receiver startup."""
     from custom_components.adjustable_bed.codec import okin_seating
     from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
 
     for model in app.MODELS.values():
+        setup = scenario(f"flexsteel_pulse:{model.key}")
+        if model.wire == app.Wire.SEATING and okin_seating.Group.AIR in model.accessories:
+            rows = {
+                "climb": (bytes.fromhex("a55aef01010b070301"), bytes.fromhex("a55a9402010b070301")),
+                "pulse": (bytes.fromhex("a55ae601010b070302"), bytes.fromhex("a55a9d02010b070302")),
+                "wave": (bytes.fromhex("a55ae101010b070303"), bytes.fromhex("a55a9a02010b070303")),
+                "read_air": (bytes.fromhex("a55a9201000b0103"), bytes.fromhex("a55a3402000b0103")),
+            }
+            yield Case("flexsteel_pulse", model.key, setup, rows)
+            continue
+        if model.wire == app.Wire.DESK:
+            yield Case("flexsteel_pulse", model.key, setup, {"startup": bytes.fromhex("0000aa1000000055")})
+            continue
+        if model.wire == app.Wire.F23:
+            yield Case("flexsteel_pulse", model.key, setup, {"clock": bytes.fromhex("5a14074a010205030405a5")})
+            continue
         if model.wire != app.Wire.LEGACY:
             continue
         palliser = model.key == "palliser"
@@ -2150,7 +2371,7 @@ def flexsteel_pulse_cases() -> Iterator[Case]:
         elif model.lock:
             rows["lock"] = okin_seating.legacy(0x20000000, 1)
             rows["unlock"] = okin_seating.legacy(0x20000000)
-        yield Case("flexsteel_pulse", model.key, scenario(f"flexsteel_pulse:{model.key}"), rows)
+        yield Case("flexsteel_pulse", model.key, setup, rows)
 
 
 def ss_sleep_cases() -> Iterator[Case]:
@@ -3441,10 +3662,31 @@ def symphony_cases() -> Iterator[Case]:
 
 
 def sleep_spa_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec import okin_5a, okin_cb37
     from custom_components.adjustable_bed.profiles import sleep_spa as profile
+    from custom_components.adjustable_bed.profiles.easy_rest import Receiver, flat_frame, stop_frame
 
     def rows(controller: Any) -> Mapping[str, Frames]:
         star = controller.star
+        receiver = controller.receiver
+        if not receiver.cb25:
+            motor_keys = {}
+            for index, axis in enumerate(controller.motors):
+                for direction, name in enumerate(("up", "down")):
+                    key = profile.MOTORS[axis][direction]
+                    if receiver == Receiver.ELEVATE:
+                        frame = okin_5a.command(0x40 + index * 2 + direction)
+                    elif receiver == Receiver.CB37:
+                        frame = okin_cb37.motion(key.bitmap)
+                    else:
+                        frame = key.frame(False)
+                    motor_keys[f"{axis}_{name}"] = frame
+            return {
+                **motor_keys,
+                "flat": flat_frame(receiver, star),
+                "stop": stop_frame(receiver, star),
+                **({"cycle light": okin_cb37.LIGHT_CYCLE} if receiver == Receiver.CB37 else {}),
+            }
         motor_keys = {
             f"{axis}_{direction}": key.frame(star)
             for axis in controller.motors
@@ -3452,15 +3694,12 @@ def sleep_spa_cases() -> Iterator[Case]:
         }
         preset_keys = {
             name: key.frame(star)
-            for name, key in profile.PRESETS.items() if controller.j47 or name == "flat"
+            for name, key in profile.PRESETS.items()
         }
-        memory_keys = (
-            {f"save_{name}": key.frame(star) for name, key in profile.SAVE.items()}
-            if controller.j47 else {}
-        )
+        memory_keys = {f"save_{name}": key.frame(star) for name, key in profile.SAVE.items()}
         return {
             **motor_keys, **preset_keys, **memory_keys,
-            "cycle light": profile.CYCLE.frame(controller.j47 or star),
+            "cycle light": profile.CYCLE.frame(controller.f23 or star),
             "stop": profile.STOP.frame(star),
         }
 
@@ -3507,6 +3746,28 @@ def smartoffice_cases() -> Iterator[Case]:
         yield Case("smartoffice", variant, scenario(sid), rows)
 
 
+def _best_mattress_actions(controller: Any) -> Iterator[Operation]:
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    if controller.repeat_alarms:
+        request = AlarmRequest(
+            enabled=False, hour=0, minute=0, slot=3, time_provided=False,
+            reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+        )
+        yield "delete repeat alarm", functools.partial(controller.configure_alarm, request)
+    if controller.code == "KWRM":
+        yield "set head position", functools.partial(controller.set_motor_position, "back", 35)
+        yield "set foot position", functools.partial(controller.set_motor_position, "legs", 31)
+    if controller.code == "QLRN_split_head":
+        async def move_right() -> None:
+            controller._select_side("1")
+            await controller.move_back_up()
+
+        yield "move right head", move_right
+
+
 def best_mattress_power_cases() -> Iterator[Case]:
     from scripts.wire_beds.best_mattress_power import _KEYS, _MOTION, _PROBES, _checked
 
@@ -3515,6 +3776,9 @@ def best_mattress_power_cases() -> Iterator[Case]:
         product = selected.protocol_variant
         motion = bytes.fromhex("24252627" + _MOTION[product])
         controls = bytes.fromhex(_KEYS[product])
+        if product in ("D1RN", "J3RN", "JZRN"):
+            # Volume and playback are on the media player, tested separately through HA.
+            controls = bytes(code for code in controls if code not in (0xD4, 0xD5, 0xD7))
         keys = {
             f"{code:02x}": bytes((code,)) if sid.endswith(":nordic")
             else _checked(bytes((0x6E, 0x01, 0, code)))
@@ -3524,8 +3788,31 @@ def best_mattress_power_cases() -> Iterator[Case]:
             f"startup_{i}": bytes((packet[3],)) if sid.endswith(":nordic") else packet
             for i, packet in enumerate(_PROBES)
         }
+        settings = {}
+        if product in ("MQRN", "MTRN", "QLRN_split_head", "JZRN"):
+            settings["alarm_delete"] = bytes.fromhex("6e200805020103a1")
+            settings["alarm_list"] = bytes.fromhex("6e2008050100009c")
+        if product == "HMRN":
+            settings["blanket_power_query"] = bytes.fromhex("6e20090d01000000a5")
+            settings["blanket_settings_query"] = bytes.fromhex("6e20090d08000000ac")
+            settings["blanket_zone_b_query"] = bytes.fromhex("6e20080d070002ac")
+        if sid.endswith(":legacy-strip") or product == "JZRN":
+            settings["strip_off"] = bytes.fromhex("6e010075e4")
+            settings["warm_white"] = bytes.fromhex("6e0cffff786e0d8c141b") if product == "JZRN" else (
+                bytes.fromhex("6e0cffff786e0dffff79"),
+                bytes.fromhex("6e0cffff786e0d00007b"),
+            )
+        if product == "KWRM":
+            settings["foot_angle"] = bytes.fromhex("6e88341f49")
+            settings["head_angle"] = bytes.fromhex("6e88302349")
+        if product == "QLRN_split_head":
+            settings["right_head_up"] = bytes.fromhex("6e01012494")
+            settings["right_stop"] = bytes.fromhex("6e01016ede")
+        if product == "CFRM":
+            settings["snore_query"] = bytes.fromhex("6e2008060000009c")
+            settings["snore_position"] = bytes.fromhex("6e130045c6")
         yield Case("best_mattress_power", sid.removeprefix("best_mattress_power:"),
-                   selected, keys | probes)
+                   selected, keys | probes | settings, family_actions=_best_mattress_actions)
 
 
 def bobpowerbase_cases() -> Iterator[Case]:

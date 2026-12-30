@@ -43,6 +43,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -523,7 +524,7 @@ class TestDetectBedTypeByServiceUUID:
         assert result.confidence == 0.65
         assert "uuid:nordic_uart" in result.signals
         assert "star_digits:25" in result.signals
-        assert result.ambiguous_types == ["sealy_posturematic", BED_TYPE_STARCODE_ABM5_4]
+        assert result.ambiguous_types == [BED_TYPE_SLEEP_SPA, "sealy_posturematic", BED_TYPE_STARCODE_ABM5_4]
 
     def test_detect_star_elevate_by_name_and_nordic_uart(self):
         """ELEVATE is one route for both apps, including AdjustableM5X5 lifts."""
@@ -558,6 +559,7 @@ class TestDetectBedTypeByServiceUUID:
         assert result.ambiguous_types == [
             BED_TYPE_STARCODE_M5X5,
             BED_TYPE_STARCODE_M1X12,
+            BED_TYPE_SLEEP_SPA,
             "sealy_posturematic",
         ] + ([other_app] if other_app else [])
         assert result.signals == [

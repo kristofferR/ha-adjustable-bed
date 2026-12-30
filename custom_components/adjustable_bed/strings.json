@@ -671,6 +671,7 @@
           "furnimove_remote": "FurniMove handset ID",
           "protocol_variant": "Bed model or remote",
           "motor_count": "Number of motors",
+          "leggett_gen2_split_head": "Split head on one Bluetooth receiver",
           "lp_legacy_model": "Model code",
           "lp_legacy_mode": "Connection mode",
           "lp_legacy_write_uuid": "Command characteristic ID",
@@ -724,6 +725,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "ble_device_name": "Exact Bluetooth name",
           "softide_335_yoga": "Yoga program",
@@ -817,6 +819,7 @@
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "protocol_variant": "The remote code, the model or layout the app shows, or the side this entry controls. Keep Automatic if you are not sure.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
+          "leggett_gen2_split_head": "Turn on only if this receiver controls two independently adjustable head sections. It adds a Second head control.",
           "lp_legacy_model": "The four-character model code the L&P Adjustable Base app shows.",
           "lp_legacy_mode": "The app does not show this, and the remote code does not tell. It comes from a capture of the app working with this bed; without one, ask in a support request before you guess.",
           "lp_legacy_write_uuid": "The app does not show this. Connect to the bed in a Bluetooth scanner app such as nRF Connect, find the characteristic whose properties include Write or Write Without Response, and copy its full ID.",
@@ -1553,6 +1556,8 @@
       "motomotion_profile": "Enter the bed's full Bluetooth name exactly as the MotoMotion app shows it.",
       "rize_profile": "Choose the Rize Beds product and enter a whole-number room ID.",
       "rize_unpair_first": "Separate the combined bed first, then choose this Rize Beds product, which has no separate sides.",
+      "komfyd_seating_confirm": "Confirm that this seating receiver is already set up in KomfyD.",
+      "komfyd_seating_receiver": "A matching configured seating receiver was not found. Bring the receiver within Bluetooth range and check its setup in KomfyD.",
       "comfy_profile": "Choose the product the app shows and keep the room ID the bed already has.",
       "comfy_unpair_first": "Separate the combined bed first, then choose this product, which has no separate sides.",
       "apex_remote_required": "Choose the remote whose buttons match yours, or enter its exact code.",
@@ -1615,9 +1620,10 @@
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
-      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257.",
+      "sleep_spa_historical_receiver": "Sleep Spa 1.3.7 controls apply to STAR254255, STAR254256 and STAR254257.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of the Sleep Spa receiver.",
       "smartoffice_target_required": "Enter the exact Bluetooth device name or address.",
-      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "smartoffice_receiver": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     }
   },
   "options": {
@@ -1667,6 +1673,7 @@
           "motor_count": "Number of motors",
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
+          "leggett_gen2_split_head": "Split head on one Bluetooth receiver",
           "has_massage": "Massage controls",
           "passive_position_reconciliation": "Refresh positions while idle",
           "preferred_adapter": "Bluetooth adapter",
@@ -1782,6 +1789,7 @@
           "sleeptracker_processor_type": "Processor type",
           "sleepys_elite_selector": "Control box",
           "kaidi_sofa_acu_no": "Actuator number",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "gmmotor_side": "App bed side",
           "ergomotion4_model_keys": "Product features",
@@ -1915,6 +1923,7 @@
           "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
+          "leggett_gen2_split_head": "Turn on only if this receiver controls two independently adjustable head sections. It adds a Second head control.",
           "has_massage": "Show the massage controls.",
           "fsm_relax_memory_names": "One name per memory, M1 to M8. Leave a name empty to use its default name.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
@@ -2106,6 +2115,7 @@
           "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
+          "leggett_gen2_split_head": "Split head on one Bluetooth receiver",
           "has_light": "Enable light controls",
           "has_massage": "Massage controls",
           "jiecang_app_layout": "Physical actuator layout",
@@ -2148,6 +2158,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
@@ -2297,6 +2308,7 @@
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
+          "leggett_gen2_split_head": "Turn on only if this receiver controls two independently adjustable head sections. It adds a Second head control.",
           "fsm_relax_memory_names": "One name per memory, M1 to M8. Leave a name empty to use its default name.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "preferred_adapter": "Select a specific Bluetooth adapter or proxy, or let Home Assistant choose automatically.",
@@ -2444,6 +2456,7 @@
           "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
+          "leggett_gen2_split_head": "Split head on one Bluetooth receiver",
           "has_light": "Enable light controls",
           "has_massage": "Massage controls",
           "jiecang_app_layout": "Physical actuator layout",
@@ -2486,6 +2499,7 @@
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
           "gmmotor_side": "App bed side",
+          "komfyd_seating_configured": "This seating receiver is already set up in KomfyD",
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
@@ -2635,6 +2649,7 @@
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
+          "leggett_gen2_split_head": "Turn on only if this receiver controls two independently adjustable head sections. It adds a Second head control.",
           "fsm_relax_memory_names": "One name per memory, M1 to M8. Leave a name empty to use its default name.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "preferred_adapter": "Select a specific Bluetooth adapter or proxy, or let Home Assistant choose automatically.",
@@ -2935,6 +2950,8 @@
       "richmat_classic_layout": "Choose a layout the selected app offers.",
       "rize_profile": "Choose the Rize Beds product and enter a whole-number room ID.",
       "rize_unpair_first": "Separate the combined bed first, then choose this Rize Beds product, which has no separate sides.",
+      "komfyd_seating_confirm": "Confirm that this seating receiver is already set up in KomfyD.",
+      "komfyd_seating_receiver": "A matching configured seating receiver was not found. Bring the receiver within Bluetooth range and check its setup in KomfyD.",
       "comfy_profile": "Choose the product the app shows and keep the room ID the bed already has.",
       "comfy_unpair_first": "Separate the combined bed first, then choose this product, which has no separate sides.",
       "apex_remote_required": "Choose the remote whose buttons match yours, or enter its exact code.",
@@ -2973,7 +2990,8 @@
       "homelink_unavailable": "Wait until the bed reports its angles.",
       "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
       "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits.",
-      "sleep_spa_saved_receiver": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+      "sleep_spa_historical_receiver": "Sleep Spa 1.3.7 controls apply to STAR254255, STAR254256 and STAR254257.",
+      "sleep_spa_saved_receiver": "Enter the Bluetooth name of the Sleep Spa receiver."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -5663,6 +5681,45 @@
       "motionbed_middle_down": {
         "name": "Middle section down"
       },
+      "komfyd_seating_headrest_up": {
+        "name": "Raise headrest"
+      },
+      "komfyd_seating_headrest_down": {
+        "name": "Lower headrest"
+      },
+      "komfyd_seating_recline_up": {
+        "name": "Open backrest and footrest"
+      },
+      "komfyd_seating_recline_down": {
+        "name": "Close backrest and footrest"
+      },
+      "komfyd_seating_footrest_up": {
+        "name": "Raise footrest"
+      },
+      "komfyd_seating_footrest_down": {
+        "name": "Lower footrest"
+      },
+      "komfyd_seating_lumbar_up": {
+        "name": "Extend lumbar support"
+      },
+      "komfyd_seating_lumbar_down": {
+        "name": "Retract lumbar support"
+      },
+      "komfyd_seating_upright": {
+        "name": "Sit upright"
+      },
+      "komfyd_seating_reclined": {
+        "name": "Recline"
+      },
+      "komfyd_seating_lock": {
+        "name": "Lock controls"
+      },
+      "komfyd_seating_unlock": {
+        "name": "Unlock controls"
+      },
+      "komfyd_seating_query": {
+        "name": "Refresh control lock"
+      },
       "comfy_zero": {
         "name": "Zero"
       },
@@ -7265,15 +7322,6 @@
       "sleep_spa_reset_eq": {
         "name": "Reset equalizer"
       },
-      "sleep_spa_play": {
-        "name": "Play or pause audio"
-      },
-      "sleep_spa_previous": {
-        "name": "Previous track"
-      },
-      "sleep_spa_next": {
-        "name": "Next track"
-      },
       "sleep_spa_volume_up": {
         "name": "Increase speaker volume"
       },
@@ -7780,6 +7828,18 @@
       "mid_body": {
         "name": "Mid-body"
       },
+      "komfyd_seating_headrest": {
+        "name": "Seat {seat} headrest"
+      },
+      "komfyd_seating_recline": {
+        "name": "Seat {seat} backrest and footrest"
+      },
+      "komfyd_seating_footrest": {
+        "name": "Seat {seat} footrest"
+      },
+      "komfyd_seating_lumbar": {
+        "name": "Seat {seat} lumbar support"
+      },
       "comfy_head": {
         "name": "Head"
       },
@@ -8124,9 +8184,49 @@
       },
       "motosleep_rocker": {
         "name": "Rocker {number}"
+      },
+      "lumbar_pillow": {
+        "name": "Lumbar and pillow"
+      },
+      "pillow_2": {
+        "name": "Second pillow"
       }
     },
     "sensor": {
+      "flexsteel_tv_vertical": {
+        "name": "Vertical movement",
+        "state": {
+          "up": "Up",
+          "down": "Down",
+          "stopped": "Stopped"
+        }
+      },
+      "flexsteel_tv_horizontal": {
+        "name": "Horizontal movement",
+        "state": {
+          "left": "Left",
+          "right": "Right",
+          "stopped": "Stopped"
+        }
+      },
+      "flexsteel_receiver_motor_count": {
+        "name": "Receiver motor count"
+      },
+      "flexsteel_receiver_model": {
+        "name": "Receiver model"
+      },
+      "flexsteel_head_position": {
+        "name": "Head position"
+      },
+      "flexsteel_foot_position": {
+        "name": "Foot position"
+      },
+      "flexsteel_lumbar_position": {
+        "name": "Lumbar position"
+      },
+      "rmcontrol_alarms": {
+        "name": "Repeat alarms"
+      },
       "suta_second_back_angle": {
         "name": "Second back angle"
       },
@@ -9964,6 +10064,14 @@
       },
       "rize_home_mode": {
         "name": "Current massage mode"
+      },
+      "komfyd_seating_lock_status": {
+        "name": "Control lock status",
+        "state": {
+          "unlocked": "Unlocked",
+          "local": "Locked here",
+          "other": "Locked elsewhere"
+        }
       },
       "comfy_lock_status": {
         "name": "Control lock owner",
@@ -12101,6 +12209,18 @@
       "motosleep_sound_vibration": {
         "name": "Sound vibration level"
       },
+      "sleep_spa_massage_remaining": {
+        "name": "Massage time remaining"
+      },
+      "sleep_spa_head": {
+        "name": "Head massage intensity"
+      },
+      "sleep_spa_foot": {
+        "name": "Foot massage intensity"
+      },
+      "sleep_spa_revision": {
+        "name": "Software revision"
+      },
       "sleep_spa_model": {
         "name": "Receiver model"
       },
@@ -12177,6 +12297,12 @@
       },
       "snoring_minutes": {
         "name": "Snoring minutes"
+      },
+      "best_mattress_speaker_bluetooth": {
+        "name": "Speaker Bluetooth"
+      },
+      "best_mattress_speaker_usb": {
+        "name": "Speaker USB"
       }
     },
     "light": {
@@ -12196,6 +12322,9 @@
       }
     },
     "switch": {
+      "rmcontrol_anti_snore": {
+        "name": "Anti-snore"
+      },
       "ergomotion_sync_automatic_anti_snore": {
         "name": "Automatic anti-snore"
       },
@@ -13260,9 +13389,63 @@
       },
       "medeli_lace_report": {
         "name": "Snore history updates"
+      },
+      "best_mattress_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "best_mattress_blanket_power": {
+        "name": "Blanket power"
+      },
+      "best_mattress_blanket_mite": {
+        "name": "Blanket mite-removal mode"
+      },
+      "best_mattress_blanket_child_lock": {
+        "name": "Blanket child lock"
+      },
+      "best_mattress_blanket_protection": {
+        "name": "Blanket protection"
+      },
+      "best_mattress_blanket_anti_freezing": {
+        "name": "Blanket anti-freezing"
+      },
+      "best_mattress_blanket_prompt_tone": {
+        "name": "Blanket prompt tone"
+      },
+      "best_mattress_blanket_light": {
+        "name": "Blanket control panel light"
+      },
+      "best_mattress_blanket_screen_off": {
+        "name": "Blanket automatic screen off"
       }
     },
     "binary_sensor": {
+      "flexsteel_heat_active": {
+        "name": "Heating on"
+      },
+      "flexsteel_light_active": {
+        "name": "Light on"
+      },
+      "flexsteel_cup_light_active": {
+        "name": "Cup holder light on"
+      },
+      "flexsteel_rgb_light_active": {
+        "name": "Color light on"
+      },
+      "flexsteel_leg_massage_active": {
+        "name": "Leg massage running"
+      },
+      "flexsteel_massage_active": {
+        "name": "Massage running"
+      },
+      "flexsteel_sonic_active": {
+        "name": "Sonic massage running"
+      },
+      "flexsteel_kneading_active": {
+        "name": "Kneading massage running"
+      },
+      "flexsteel_moving": {
+        "name": "Bed moving"
+      },
       "suta_low_water": {
         "name": "Low water level"
       },
@@ -14084,6 +14267,9 @@
           }
         }
       },
+      "sleep_spa_massage_active": {
+        "name": "Massage running"
+      },
       "sleep_spa_moving": {
         "name": "Bed moving"
       },
@@ -14095,6 +14281,9 @@
       }
     },
     "number": {
+      "rmcontrol_desk_target_height": {
+        "name": "Desk target height"
+      },
       "suta_fan_back_level": {
         "name": "Back fan level"
       },
@@ -15622,6 +15811,9 @@
       "stagehands_head_light_brightness": {
         "name": "Head light brightness"
       },
+      "sleep_spa_both": {
+        "name": "Combined massage intensity"
+      },
       "sleep_spa_head": {
         "name": "Head massage intensity"
       },
@@ -15711,9 +15903,41 @@
       },
       "lace_back_massage": {
         "name": "Back massage level"
+      },
+      "best_mattress_head_massage_level": {
+        "name": "Head massage strength"
+      },
+      "best_mattress_foot_massage_level": {
+        "name": "Foot massage strength"
       }
     },
     "select": {
+      "rmcontrol_light_color": {
+        "name": "Under-bed light color",
+        "state": {
+          "yellow": "Yellow",
+          "green": "Green",
+          "azure": "Azure",
+          "blue": "Blue",
+          "violet": "Violet",
+          "white": "White",
+          "red": "Red",
+          "orange": "Orange"
+        }
+      },
+      "rmcontrol_desk_unit": {
+        "name": "Desk height display unit",
+        "state": {
+          "cm": "Centimetres",
+          "inch": "Inches"
+        }
+      },
+      "rmcontrol_anti_snore_count": {
+        "name": "Anti-snore nudges"
+      },
+      "rmcontrol_anti_snore_time": {
+        "name": "Anti-snore duration (minutes)"
+      },
       "suta_left_heating_timer": {
         "name": "Left heating timer"
       },
@@ -17155,6 +17379,9 @@
           "speak": "Speech"
         }
       },
+      "komfyd_active_seat": {
+        "name": "Active seat"
+      },
       "comfy_timer_selection": {
         "name": "Timer duration",
         "state": {
@@ -18587,6 +18814,14 @@
           "right": "Right"
         }
       },
+      "flexsteel_air_pattern": {
+        "name": "Air massage mode",
+        "state": {
+          "mode_1": "Climb",
+          "mode_2": "Pulse",
+          "mode_3": "Wave"
+        }
+      },
       "flexsteel_air_mode": {
         "name": "Air massage mode",
         "state": {
@@ -18616,6 +18851,65 @@
         "state": {
           "cm": "Centimeters",
           "inch": "Inches"
+        }
+      },
+      "best_mattress_therapy_color": {
+        "name": "Light therapy color",
+        "state": {
+          "off": "Off",
+          "warm": "Warm",
+          "neutral": "Neutral",
+          "cool": "Cool"
+        }
+      },
+      "best_mattress_therapy_timer": {
+        "name": "Light therapy timer",
+        "state": {
+          "30": "30 minutes",
+          "60": "1 hour",
+          "480": "8 hours"
+        }
+      },
+      "best_mattress_therapy_sound": {
+        "name": "Bed sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "best_mattress_snore_position": {
+        "name": "Anti-snore intervention position",
+        "state": {
+          "off": "Off",
+          "anti_snore": "Anti-snore",
+          "zero_g": "Zero gravity"
+        }
+      },
+      "best_mattress_groove_mode": {
+        "name": "Groove light mode",
+        "state": {
+          "energy": "Energy",
+          "rhythm": "Rhythm",
+          "spectrum": "Spectrum",
+          "scroll": "Scroll"
+        }
+      },
+      "best_mattress_color_mode": {
+        "name": "Color light effect",
+        "state": {
+          "cycling": "Cycling",
+          "flowing_water": "Flowing water",
+          "multicolor_red": "Multicolor red",
+          "breathing": "Breathing"
+        }
+      },
+      "best_mattress_strip_tone": {
+        "name": "Light strip tone",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool"
         }
       }
     },
@@ -20162,6 +20456,14 @@
         "light": {
           "name": "Light",
           "description": "Turn on the light when the alarm goes off."
+        },
+        "light_color": {
+          "name": "Alarm light color",
+          "description": "Color to set when the alarm goes off. Leave unset to keep the current light."
+        },
+        "massage_mode": {
+          "name": "Alarm massage mode",
+          "description": "Massage level or sonic mode to use when the alarm goes off."
         },
         "light_effect": {
           "name": "Light effect",
@@ -22487,6 +22789,34 @@
         "side": {
           "name": "Side",
           "description": "For a combined bed, the side to program: left or right. Leave unset when you select one side's device."
+        }
+      }
+    },
+    "rmcontrol_alarm_list": {
+      "name": "RMControl: repeat alarm list",
+      "description": "Read repeat alarms, enable or disable a reported alarm, or delete all alarms in a slot.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "slot": {
+          "name": "Alarm slot"
+        },
+        "occurrence": {
+          "name": "Occurrence",
+          "description": "For Enable or disable only. The row number when several alarms share the slot."
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "confirm": {
+          "name": "Confirm deletion of all alarms in slot"
+        },
+        "side": {
+          "name": "Side"
         }
       }
     },
@@ -25021,6 +25351,142 @@
           "description": "How easily snoring makes the bed react."
         }
       }
+    },
+    "best_mattress_blanket": {
+      "name": "Configure blanket",
+      "description": "Set both zone temperatures or change delayed shutoff.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Setting",
+          "description": "Choose temperature or delayed shutoff."
+        },
+        "mode": {
+          "name": "Temperature mode",
+          "description": "Choose warming or cooling."
+        },
+        "zone_a": {
+          "name": "Zone A temperature",
+          "description": "Target temperature in degrees Celsius."
+        },
+        "zone_b": {
+          "name": "Zone B temperature",
+          "description": "Target temperature in degrees Celsius."
+        },
+        "enabled": {
+          "name": "Enable delayed shutoff",
+          "description": "Whether to turn the blanket off after the delay."
+        },
+        "minutes": {
+          "name": "Delay in minutes",
+          "description": "Time before the blanket turns off."
+        }
+      }
+    },
+    "best_mattress_blanket_sleep": {
+      "name": "Configure blanket sleep schedule",
+      "description": "Set or restore a sleep schedule for one blanket zone.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Set the schedule or restore the bed app’s defaults."
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "Choose blanket zone A or B."
+        },
+        "mode": {
+          "name": "Temperature mode",
+          "description": "Choose warming or cooling."
+        },
+        "enabled": {
+          "name": "Schedule enabled",
+          "description": "Whether the schedule runs."
+        },
+        "start": {
+          "name": "Start time",
+          "description": "Local time the schedule begins."
+        },
+        "end": {
+          "name": "End time",
+          "description": "Local time the schedule ends."
+        },
+        "weekdays": {
+          "name": "Repeat days",
+          "description": "Leave empty to run once."
+        },
+        "keep": {
+          "name": "Keep temperature after sleep",
+          "description": "Keep the last setting when sleep ends."
+        },
+        "delay_minutes": {
+          "name": "Shutoff delay after sleep",
+          "description": "Minutes to keep running after sleep ends."
+        },
+        "automatic": {
+          "name": "Automatic temperature",
+          "description": "Let the bed manage temperatures automatically."
+        },
+        "rem": {
+          "name": "REM sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "light": {
+          "name": "Light sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "deep": {
+          "name": "Deep sleep temperature",
+          "description": "Temperature in degrees Celsius."
+        },
+        "awake": {
+          "name": "Awake temperature",
+          "description": "Temperature in degrees Celsius."
+        }
+      }
+    },
+    "best_mattress_strip": {
+      "name": "Set light strip timer",
+      "description": "Set the light strip timer in minutes.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "minutes": {
+          "name": "Timer duration",
+          "description": "Minutes before the strip turns off."
+        }
+      }
+    },
+    "best_mattress_after_sales": {
+      "name": "Best Mattress after-sales control",
+      "description": "Send a control from the bed app’s after-sales menu.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Best Mattress Power Base device."
+        },
+        "operation": {
+          "name": "Control",
+          "description": "Select an after-sales control."
+        },
+        "developer_mode": {
+          "name": "Enable after-sales controls",
+          "description": "Allow this developer-mode command."
+        },
+        "confirmed": {
+          "name": "Confirm control box lock",
+          "description": "Required when toggling the control box lock."
+        }
+      }
     }
   },
   "exceptions": {
@@ -25554,6 +26020,18 @@
     },
     "held_cancel_unavailable": {
       "message": "This button does not end a held control."
+    },
+    "komfyd_seating_receiver": {
+      "message": "The configured KomfyD seating receiver could not be verified on this connection."
+    },
+    "komfyd_seating_lock_reply_pending": {
+      "message": "Wait for the previous lock-state reply, or disconnect Bluetooth and retry."
+    },
+    "komfyd_seating_locked": {
+      "message": "The seat controls are locked or their lock state is unknown. Confirm Unlock controls and try again."
+    },
+    "komfyd_seating_control": {
+      "message": "This control is unavailable for the selected seat."
     },
     "button_confirmation_required": {
       "message": "Confirm this action before sending it."
@@ -26832,6 +27310,30 @@
     },
     "ai_bed_qc_cancelled": {
       "message": "The AI Bed production-line QC check was cancelled before it returned a verdict."
+    },
+    "rmcontrol_alarm_occurrence": {
+      "message": "Read the alarm list and choose a reported alarm. Provide the occurrence when several alarms share its slot."
+    },
+    "rmcontrol_alarm_confirm_slot": {
+      "message": "The bed can omit used alarm slots from its replies. Confirm slot overwrite to use the first unreported slot."
+    },
+    "rmcontrol_alarm_list_unread": {
+      "message": "The bed did not report an alarm list. Specify the slot explicitly when setting an alarm."
+    },
+    "rmcontrol_anti_snore_value": {
+      "message": "Choose an anti-snore count from 1 to 30, or an intervention time from 5 to 30 in steps of 5."
+    },
+    "rmcontrol_alarm_delete_slot": {
+      "message": "Delete applies to every alarm in the slot. Omit the occurrence and confirm deletion of the whole slot."
+    },
+    "rmcontrol_alarm_ambiguous_slot": {
+      "message": "The bed cannot distinguish these alarms for this change. Read the reported list or use confirmed slot deletion."
+    },
+    "rmcontrol_alarm_query_no_reply": {
+      "message": "The bed did not return a readable repeat alarm list. Read it again before changing an alarm."
+    },
+    "rmcontrol_alarm_changed": {
+      "message": "The selected alarm changed. Read the alarm list and try again."
     },
     "field_required": {
       "message": "Fill in {field} for this choice."
@@ -29207,10 +29709,25 @@
       "message": "Choose Both sides, Side A or Side B for Member's Mark Base Remote."
     },
     "sleep_spa_saved_receiver": {
-      "message": "Enter the Bluetooth name of a Sleep Spa receiver starting with STAR254255, STAR254256 or STAR254257."
+      "message": "Enter the Bluetooth name of the Sleep Spa receiver."
     },
     "sleep_spa_receiver_mismatch": {
       "message": "The Bluetooth receiver reports a different Sleep Spa model. Enter the Bluetooth name shown for this receiver."
+    },
+    "sleep_spa_cb37_writer": {
+      "message": "The Sleep Spa receiver needs a Nordic UART characteristic that supports writing without response."
+    },
+    "sleep_spa_alarm_state_unknown": {
+      "message": "The bed did not report its current alarms. Try again when the bed is reachable."
+    },
+    "sleep_spa_alarm_conflict": {
+      "message": "Choose a different time for the sleep and wake alarms."
+    },
+    "sleep_spa_sonic_level_unknown": {
+      "message": "The bed did not report its current sonic massage levels. Try again when the bed is reachable."
+    },
+    "sleep_spa_light_color_unknown": {
+      "message": "Refresh the light while it is showing a custom color before setting brightness."
     },
     "sleep_spa_audio_input_unknown": {
       "message": "The bed did not report its current audio input. Try again when the bed is reachable."
@@ -29231,7 +29748,7 @@
       "message": "The mount reported a fault during calibration."
     },
     "smartoffice_receiver": {
-      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks its write and status channels."
+      "message": "The selected Bluetooth device does not match the OKIN SmartOffice route or lacks the Bluetooth characteristics it requires."
     },
     "medeli_lace_receiver": {
       "message": "The selected bed did not provide a compatible Bluetooth write characteristic."
@@ -29244,6 +29761,9 @@
     },
     "medeli_lace_notifications": {
       "message": "The selected bed could not provide the Bluetooth notifications needed for this command."
+    },
+    "best_mattress_alarm_confirm_slot": {
+      "message": "Confirm that the selected Best Mattress alarm slot may be overwritten."
     }
   },
   "issues": {
@@ -30202,6 +30722,13 @@
         "4": "Friday",
         "5": "Saturday",
         "6": "Sunday"
+      }
+    },
+    "rmcontrol_alarm_list_operation": {
+      "options": {
+        "query": "Read alarms",
+        "toggle": "Enable or disable",
+        "delete": "Delete all alarms in slot"
       }
     },
     "rmcontrol_anti_snore_operation": {
@@ -31262,6 +31789,7 @@
         "deep_sleep": "Deep sleep",
         "get_up": "Help getting up",
         "wake_up": "Wake-up",
+        "breastfeeding": "Breastfeeding position",
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
         "last_saved": "Last saved wake mode",
@@ -31271,6 +31799,32 @@
         "wave": "Wave",
         "breath": "Breath",
         "undulation": "Undulation"
+      }
+    },
+    "set_alarm_light_color": {
+      "options": {
+        "off": "Off",
+        "white": "White",
+        "red": "Red",
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "green": "Green",
+        "blue": "Blue",
+        "purple": "Purple"
+      }
+    },
+    "set_alarm_massage_mode": {
+      "options": {
+        "off": "Off",
+        "level_1": "Level 1",
+        "level_2": "Level 2",
+        "level_3": "Level 3",
+        "normal_1": "Normal 1",
+        "normal_2": "Normal 2",
+        "normal_3": "Normal 3",
+        "acoustic_1": "Acoustic 1",
+        "acoustic_2": "Acoustic 2",
+        "acoustic_3": "Acoustic 3"
       }
     },
     "set_alarm_light_effect": {

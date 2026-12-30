@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Final
 
 from ...card import (
@@ -17,9 +17,12 @@ from ...card import (
     CardRole,
     CardSection,
 )
-from ...codec import okin_5a, okin_nframe
+from ...codec import okin_5a, okin_cb37, okin_nframe
 from ...controller_state import StateKey, StateUpdate
+from ...errors import invalid
 from ...profiles import sleep_spa as app
+from ...profiles.easy_rest import AlarmStatus, Receiver, status_fields
+from ...profiles.easy_rest_feedback import cb37_feedback
 from ...state_keys import LIGHT_LEVEL, MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..entity_specs import (
@@ -33,6 +36,7 @@ from ..entity_specs import (
 )
 from ..running_position import RunningPosition
 from ..starcode.m1x12_protocol import parse_notification
+from .alarms import advanced_report_fields
 
 if TYPE_CHECKING:
     import asyncio
@@ -41,6 +45,7 @@ if TYPE_CHECKING:
 
     from ...coordinator import AdjustableBedCoordinator
 
+_REVISION: Final = StateKey[str | None]("sleep_spa_revision")
 _MODEL: Final = StateKey[str | None]("sleep_spa_model")
 MOVING: Final = StateKey[bool | None]("sleep_spa_moving")
 _LIGHT_MODE: Final = StateKey[str | None]("sleep_spa_light_mode")
@@ -52,6 +57,7 @@ _SONIC_TYPE: Final = StateKey[str | None]("sleep_spa_sonic_type")
 _FREQUENCY: Final = StateKey[str | None]("sleep_spa_sonic_frequency")
 _MODE: Final = StateKey[str | None]("sleep_spa_massage_mode")
 _HEAD: Final = StateKey[int | None]("sleep_spa_head_massage")
+_BOTH: Final = StateKey[int | None]("sleep_spa_both_massage")
 _FOOT: Final = StateKey[int | None]("sleep_spa_foot_massage")
 _NOISE_VOLUME: Final = StateKey[int | None]("sleep_spa_noise_volume")
 _USB_TRACK: Final = StateKey[int | None]("sleep_spa_usb_track")
@@ -71,25 +77,43 @@ def _features(controller: BedController) -> SleepSpaFeatures:
 class SleepSpaFeatures(RunningPosition):
     """Map verified receiver controls onto the shared entity platforms."""
 
+    receiver: Receiver
+    product: str
+    platform_name: str
     j47: bool
+    f23: bool
+    cb37: bool
+    acoustic: bool
     sonic: bool
     normal_massage: bool
     star: bool
     model_key = _MODEL
+    revision_key = _REVISION
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self.accessory_diagnostics: dict[str, object] = {}
+        self._advanced_alarm_records: dict[int, bytes] = {}
+        self._reported_alarm_enabled: dict[int, bool] = {}
+        self._ordinary_alarm_record: bytes | None = None
+        self._sonic_levels: dict[bool, int] = {}
+        self._cb37_rgb: tuple[int, int, int] | None = None
+        self._cb37_brightness_writes: set[bytes] = set()
+        self._cb37_needs_light_refresh = False
+        self._light_mode_changing = False
+        self._cb37_peripherals: dict[int, tuple[int, ...]] = {}
+        self._cb37_alarm_slots: dict[int, AlarmStatus] = {}
         self._audio_reply: asyncio.Future[str | None] | None = None
 
     @abstractmethod
     async def _send(
         self,
-        frames: Sequence[bytes],
+        frames: Sequence[bytes | Callable[[], bytes]],
         *,
         repeat_count: int = 1,
         cancel_event: asyncio.Event | None = None,
         track: bool = True,
+        on_submit: Callable[[], None] | None = None,
     ) -> None: ...
 
     @abstractmethod
@@ -107,11 +131,39 @@ class SleepSpaFeatures(RunningPosition):
     def _query(self, code: int) -> bytes: ...
 
     @abstractmethod
+    async def _request_status(
+        self, frame: bytes, accepts: Callable[[bytes], bool], error_key: str,
+        *, track: bool = False,
+    ) -> None: ...
+
+    @abstractmethod
     async def save_position(self, name: str) -> None: ...
+
+    def _reset_accessory_state(self) -> None:
+        self._advanced_alarm_records.clear()
+        self._reported_alarm_enabled.clear()
+        self._ordinary_alarm_record = None
+        self._sonic_levels.clear()
+        self._cb37_rgb = None
+        self._cb37_brightness_writes.clear()
+        self._cb37_needs_light_refresh = False
+        self._cb37_peripherals.clear()
+        self._cb37_alarm_slots.clear()
+
+    @abstractmethod
+    def _schedule_light_correction(self, mode: str) -> None: ...
+
+    @property
+    @abstractmethod
+    def advanced_alarm_layout(self) -> bool: ...
+
+    @property
+    @abstractmethod
+    def version(self) -> int: ...
 
     @property
     def supports_lights(self) -> bool:
-        return self.j47
+        return self.receiver.cb25 or self.cb37
 
     supports_discrete_light_control = supports_lights
     supports_light_state_feedback = supports_lights
@@ -119,7 +171,7 @@ class SleepSpaFeatures(RunningPosition):
 
     @property
     def light_level_max(self) -> int:
-        return 6
+        return 100 if self.cb37 else 6
 
     @property
     def supports_massage(self) -> bool:
@@ -135,7 +187,7 @@ class SleepSpaFeatures(RunningPosition):
 
     @property
     def supports_memory_presets(self) -> bool:
-        return self.j47
+        return self.receiver.cb25
 
     supports_memory_programming = supports_memory_presets
     memory_programming_requires_confirmation = supports_memory_presets
@@ -145,29 +197,81 @@ class SleepSpaFeatures(RunningPosition):
 
     @property
     def memory_slot_count(self) -> int:
-        return 2 if self.j47 else 0
+        return 2 if self.supports_memory_presets else 0
+
+    async def _set_light_power(self, enabled: bool) -> None:
+        with self.sent_state(UNDER_BED_LIGHTS_ON(enabled)):
+            if self.cb37:
+                await self._send((okin_cb37.light(0, int(enabled)),))
+                return
+            code = 0x73 if enabled else 0x74
+            if self.f23 or self.star:
+                frame = okin_5a.command(code)
+            else:
+                frame = okin_nframe.frame(0x40 if enabled else 0x80, 8)
+            await self._released(frame, 1 if self.f23 else 2, star=True if self.f23 else None)
 
     async def lights_on(self) -> None:
-        with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
-            await self._released(okin_5a.command(0x73), 1, star=True)
+        await self._set_light_power(True)
 
     async def lights_off(self) -> None:
-        with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
-            await self._released(okin_5a.command(0x74), 1, star=True)
+        await self._set_light_power(False)
 
     async def lights_cycle(self) -> None:
-        fixed_star = self.j47 or self.star
-        await self._released(app.CYCLE.frame(fixed_star), 1 if self.j47 else 2, star=fixed_star)
+        if self.cb37:
+            await self._send((okin_cb37.LIGHT_CYCLE,), on_submit=self._forget_custom_color)
+        else:
+            fixed_star = self.f23 or self.star
+            await self._released(app.CYCLE.frame(fixed_star), 1 if self.f23 else 2, star=fixed_star)
+
+    async def _rgb_setting(self, code: int, value: int) -> None:
+        star = self.f23 or self.star
+        builder = okin_5a.extended if star else okin_nframe.extended
+        await self._released(builder(code, value), 1, star=star)
+
+    def _forget_custom_color(self) -> None:
+        # An old brightness echo can arrive after a palette or cycle command.
+        self._cb37_rgb = None
+        self._cb37_needs_light_refresh = True
+        self.forward_controller_state_update(LIGHT_LEVEL, None)
+
+    def _brightness_frame(self, level: int) -> bytes:
+        if self._cb37_rgb is None:
+            raise invalid("sleep_spa_light_color_unknown")
+        self._cb37_brightness_writes.add(bytes((*self._cb37_rgb, level)))
+        return okin_cb37.light(3, 0, self._cb37_rgb, level)
+
+    def _old_brightness_echo(self, data: bytes) -> bool:
+        # The receiver does not distinguish a write echo from a query reply.
+        # An exact echo cannot establish a different color on this connection.
+        return (
+            len(data) >= 12 and data[3:5] == b"\x04\x81" and data[6] == 3
+            and (data[8], data[9], data[10]) != self._cb37_rgb
+            and bytes(data[8:12]) in self._cb37_brightness_writes
+        )
 
     async def set_light_level(self, level: int) -> None:
         if level == 0:
             await self.lights_off()
+        elif self.cb37:
+            with self.sent_state(LIGHT_LEVEL(level)):
+                await self._send((lambda: self._brightness_frame(level),))
         else:
             with self.sent_state(LIGHT_LEVEL(level)):
-                await self._released(okin_5a.extended(0, level), 1, star=True)
+                await self._rgb_setting(0, level)
 
     async def _refresh_light(self) -> None:
-        await self._send((okin_5a.request(0xB0) if self.j47 else self._query(0xB0),))
+        if self.cb37:
+            query = okin_cb37.QUERY_LIGHT
+            if self._cb37_needs_light_refresh:
+                await self._request_status(
+                    query, lambda data: "rgb" in cb37_feedback(data).get("rgb_light", {}),
+                    "sleep_spa_light_color_unknown", track=True,
+                )
+                return
+        else:
+            query = okin_5a.request(0xB0) if self.f23 else self._query(0xB0)
+        await self._send((query,))
 
     async def read_light_state(self) -> tuple[StateUpdate, ...]:
         await self._refresh_light()
@@ -175,17 +279,49 @@ class SleepSpaFeatures(RunningPosition):
 
     async def _set_color(self, preset: str) -> None:
         with self.sent_state(_LIGHT_COLOR(preset)):
-            await self._released(okin_5a.extended(1, _COLORS.index(preset)), 1, star=True)
+            index = _COLORS.index(preset)
+            if self.cb37:
+                await self._send((okin_cb37.light(2, index),), on_submit=self._forget_custom_color)
+            else:
+                await self._rgb_setting(1, index)
 
     async def _set_light_mode(self, mode: str) -> None:
-        with self.sent_state(_LIGHT_MODE(mode)):
-            await self._released(okin_5a.command(0x89 if mode == "palette" else 0x8A), 1, star=True)
+        self._light_mode_changing = True
+        try:
+            with self.sent_state(_LIGHT_MODE(mode)):
+                if self.cb37:
+                    if mode == "palette":
+                        # A layout correction is not a power report.
+                        await self._send((okin_cb37.light(0, 1),))
+                else:
+                    frames = app.rgb_mode_frames(
+                        "" if self.f23 else self.platform_name, self.star, mode == "palette",
+                    )
+                    if len(frames) == 2:
+                        await self._released(frames[0], 1, star=True)
+                    else:
+                        await self._send(frames)
+        finally:
+            self._light_mode_changing = False
+
+    async def _refresh_massage(self) -> None:
+        await self._send((okin_cb37.QUERY_MASSAGE if self.cb37 else self._query(0xB0),))
+
+    async def _refresh_sonic(self) -> None:
+        await self._send(app.SONIC_ENTRY if self.acoustic else app.SONIC_STATUS)
+
+    async def _refresh_alarm(self) -> None:
+        await self._send((self._alarm_query(),))
 
     async def _set_massage_power(self, enabled: bool) -> None:
         with self.sent_state(MASSAGE_ACTIVE(enabled)):
-            if self.sonic:
+            if self.cb37:
+                await self._send((okin_cb37.massage(0x40 if enabled else 0x41),))
+            elif self.acoustic:
                 level = 3 if enabled else 0
                 await self._released(okin_5a.extended(0x11, level, level), 2, star=True)
+            elif self.sonic:
+                await self._set_intensity(3 if enabled else 0, foot=None)
             else:
                 await self._released(app.MASSAGE_POWER[enabled].frame(self.star), 2)
 
@@ -193,7 +329,9 @@ class SleepSpaFeatures(RunningPosition):
         if minutes not in (0, 10, 20, 30):
             raise self.not_supported("massage timer")
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes)):
-            if self.sonic:
+            if self.cb37 and minutes:
+                await self._send((okin_cb37.massage(0x48 + minutes // 10),))
+            elif self.sonic:
                 await self._released(okin_5a.extended(0x0B, minutes // 10), 2, star=True)
             elif minutes:
                 await self._normal_setting(7, minutes // 10)
@@ -204,17 +342,53 @@ class SleepSpaFeatures(RunningPosition):
         builder = okin_5a.extended if self.star else okin_nframe.extended
         await self._released(builder(code, value), 1)
 
-    async def _set_intensity(self, value: int, *, foot: bool) -> None:
-        with self.sent_state((_FOOT if foot else _HEAD)(value)):
-            if self.sonic:
-                await self._released(okin_5a.extended(0x10 if foot else 0x0F, value), 2, star=True)
+    async def _set_intensity(self, value: int, *, foot: bool | None) -> None:
+        state = _BOTH if foot is None else _FOOT if foot else _HEAD
+        with self.sent_state(state(value)):
+            if self.cb37:
+                code = (0x54 if foot else 0x50) + (value - 1 if value else 3)
+                await self._send((okin_cb37.massage(code),))
+            elif self.acoustic:
+                code = 0x11 if foot is None else 0x10 if foot else 0x0F
+                args = (value, value) if foot is None else (value,)
+                await self._released(okin_5a.extended(code, *args), 2, star=True)
+            elif self.sonic:
+                await self._step_sonic_intensity(value, foot=foot)
             else:
                 await self._normal_setting(4 if foot else 3, value + 1 if value else 0)
+
+    async def _step_sonic_intensity(self, value: int, *, foot: bool | None) -> None:
+        zones = (False, True) if foot is None else (foot,)
+        if any(zone not in self._sonic_levels for zone in zones):
+            await self._request_status(
+                app.SONIC_STATUS[0],
+                lambda data: data.startswith(b"\xa5\x0b") and len(data) >= 20,
+                "sleep_spa_sonic_level_unknown",
+            )
+        levels = self._sonic_levels.copy()
+        cancel = self._coordinator.cancel_command
+        generation = self._coordinator.connection_generation
+        changed = False
+        try:
+            for zone in zones:
+                difference = app.sonic_bucket(value) - app.sonic_bucket(levels[zone])
+                code = 0x60 + 2 * int(zone) + int(difference < 0)
+                for _ in range(abs(difference)):
+                    if cancel.is_set():
+                        return
+                    changed = True
+                    await self._released(okin_5a.command(code), 1, star=True)
+        finally:
+            if changed and generation == self._coordinator.connection_generation:
+                # Reports received partway through a step list may be stale by its end.
+                self._sonic_levels.clear()
 
     async def _set_mode(self, option: str) -> None:
         mode = int(option)
         with self.sent_state(_MODE(option)):
-            if self.sonic:
+            if self.cb37:
+                await self._send((okin_cb37.massage(0x41 + mode),))
+            elif self.sonic:
                 await self._released(okin_5a.extended(8, mode), 1, star=True)
                 await self._send(app.SONIC_STATUS, track=False)
             else:
@@ -289,21 +463,123 @@ class SleepSpaFeatures(RunningPosition):
                         _HEAD(head),
                         _FOOT(foot),
                     )
+            self._observe_light_mode(data[15] >> 4)
             if self.sonic:
+                head, foot = parsed["sonic_head_level"], parsed["sonic_foot_level"]
+                if isinstance(head, int) and isinstance(foot, int):
+                    self._sonic_levels = {False: head, True: foot}
+                    self.forward_controller_state_update(_BOTH, head if head == foot else None)
                 self.forward_controller_state_updates(
                     _FREQUENCY(str(parsed["sonic_frequency"])),
                     _SONIC_TYPE("sonic" if parsed["sonic_massage_type"] else "normal"),
                 )
-        elif self.j47 and len(data) >= 25 and data.startswith(b"\xa5\x0c"):
-            self.accessory_diagnostics["alarm_fields"] = (tuple(data[3:12]), tuple(data[14:23]))
-            for index, start in enumerate((3, 14)):
-                hour, minute = data[start + 7], data[start + 8]
-                self.forward_controller_state_updates(
-                    _ALARM_ENABLED[index](bool(data[start + 10])),
-                    _ALARM_TIME[index](f"{hour:02d}:{minute:02d}"),
-                )
-        elif self.sonic and len(data) >= 23 and data.startswith(b"\xa5\x0e"):
+        elif data.startswith(b"\xa5\x0c"):
+            self._receive_alarm(data)
+        elif self.acoustic and len(data) >= 23 and data.startswith(b"\xa5\x0e"):
             self._audio_report(data)
+        elif self.receiver == Receiver.KNEADING and len(data) >= 8 and data.startswith(b"\xa5\x0f"):
+            self.accessory_diagnostics["kneading"] = {
+                "head": data[3] == 1, "foot": data[4] == 1,
+                "intensity": min(data[5], 2), "time_seconds": int.from_bytes(data[6:8], "big"),
+            }
+
+    def _observe_light_mode(self, mode: int) -> None:
+        if self._light_mode_changing:
+            return
+        if self.product == "s5000" and mode == 1:
+            self._schedule_light_correction("palette")
+        elif self.product != "s5000" and mode == 0 and not self.cb37:
+            self._schedule_light_correction("custom")
+
+    def _alarm_query(self) -> bytes:
+        return okin_5a.request(0xC0) if self.advanced_alarm_layout else self._query(0xC0)
+
+    def _publish_alarm(self, index: int, enabled: bool, hour: int, minute: int) -> None:
+        if index in (0, 1):
+            self._reported_alarm_enabled[index] = enabled
+            self.forward_controller_state_updates(
+                _ALARM_ENABLED[index](enabled),
+                _ALARM_TIME[index](f"{hour:02d}:{minute:02d}"),
+            )
+
+    def _receive_alarm(self, data: bytes) -> None:
+        if self.receiver in (Receiver.CB254202, Receiver.CB25_STAR) and len(data) >= 17:
+            self._ordinary_alarm_record = data[4:8]
+            self.accessory_diagnostics["ordinary_alarm"] = data[4:8].hex()
+            if not self.advanced_alarm_layout:
+                for index, start in enumerate((4, 11) if self.star else (4,)):
+                    self._publish_alarm(index, data[start + 5] != 0, data[start + 2], data[start + 3])
+        advanced_decoder = self.f23 or self.receiver == Receiver.CB254202 and 150 <= self.version < 200
+        if len(data) < 25 or not advanced_decoder:
+            return
+        for index, start in enumerate((3, 14)):
+            self._advanced_alarm_records[index] = advanced_report_fields(data[start:start + 9])
+            if self.advanced_alarm_layout:
+                self._publish_alarm(index, data[start + 10] != 0, data[start + 7], data[start + 8])
+        self.accessory_diagnostics["alarm_fields"] = tuple(self._advanced_alarm_records.values())
+
+    def _receive_cb24(self, data: bytes) -> None:
+        status = status_fields(data)
+        if "under_bed_light_on" in status:
+            self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, status["under_bed_light_on"])
+        if "massage" in status:
+            massage = status["massage"]
+            self.accessory_diagnostics["massage"] = massage
+            self.forward_controller_state_updates(
+                MASSAGE_ACTIVE(massage["timer_index"] != 0),
+                MASSAGE_TIMER_MINUTES(10 * massage["timer_index"]),
+                _HEAD(massage["head_intensity"]),
+                _FOOT(massage["foot_intensity"]),
+            )
+        if "alarm" in status:
+            alarm = status["alarm"]
+            self._publish_alarm(0, alarm["enabled"], alarm["hour"], alarm["minute"])
+            self.accessory_diagnostics["alarm"] = alarm
+
+    def _accept_cb37_config(self, data: bytes, page: int) -> None:
+        if page <= 1:
+            self.accessory_diagnostics["configuration"] = cb37_feedback(data).get("configuration_pages")
+            return
+        end = 9 + 2 * data[8]
+        if len(data) >= end:
+            peripherals = tuple(int.from_bytes(data[index:index + 2], "little") for index in range(9, end, 2))
+            self._cb37_peripherals[page] = peripherals
+            self.accessory_diagnostics["peripherals"] = sorted({
+                device for devices in self._cb37_peripherals.values() for device in devices
+            })
+
+    def _apply_cb37_report(self, data: bytes, *, requested: bool = False) -> None:
+        status = cb37_feedback(data)
+        if "software_version" in status:
+            self.accessory_diagnostics["software_version_reply"] = data[3:19].decode("latin-1").strip()
+            version = data[5:19].decode("latin-1").strip("\x00 \t\r\n")
+            self.forward_controller_state_update(_REVISION, version)
+        if light := status.get("rgb_light"):
+            if data[6] == 3 and self._cb37_needs_light_refresh and not requested:
+                return
+            mode = light["mode"]
+            self._observe_light_mode(int(mode == 1))
+            if data[6] == 0:
+                self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, light["on"] is True)
+            if isinstance(color := light.get("color_index"), int):
+                self._cb37_rgb = None
+                self.forward_controller_state_update(
+                    _LIGHT_COLOR, _COLORS[color] if 0 <= color < len(_COLORS) else None,
+                )
+            if data[6] == 3:
+                self._cb37_needs_light_refresh = False
+                self._cb37_rgb = (data[8], data[9], data[10])
+                self.forward_controller_state_update(LIGHT_LEVEL, data[11])
+        if "massage_on" in status:
+            self.forward_controller_state_update(MASSAGE_ACTIVE, status["massage_on"])
+        for index, alarm in status.get("alarm_slots", {}).items():
+            self._publish_alarm(index, alarm["enabled"], alarm["hour"], alarm["minute"])
+            self._cb37_alarm_slots[index] = alarm
+            self.accessory_diagnostics["alarms"] = dict(self._cb37_alarm_slots)
+        if "memory_confirmed_code" in status:
+            self.accessory_diagnostics["memory_confirmed"] = status["memory_confirmed_code"]
+        elif len(data) >= 7 and data[3:5] in (b"\x01\x04", b"\x01\x05"):
+            self.accessory_diagnostics["memory_result"] = (data[4], data[6])
 
     def _audio_report(self, data: bytes, *, duplicate: bool = False) -> None:
         noise = {1: "pink", 2: "white", 3: "brown"}.get(data[3] & 0x0F, "off")
@@ -352,48 +628,45 @@ class SleepSpaFeatures(RunningPosition):
                 inspection=True,
             ),
         )
-        if not self.j47:
-            return buttons
-        buttons += (
-            ControllerButtonSpec(
-                "sleep_spa_reading",
-                "Reading",
-                lambda c: c.preset_lounge(),
-                translation_key="sleep_spa_reading",
-                invalidates_position=True,
-                card=CARD_PRESETS,
-            ),
-            ControllerButtonSpec(
-                "sleep_spa_refresh_alarm",
-                "Refresh alarms",
-                lambda c: _features(c)._send((okin_5a.request(0xC0),)),
-                translation_key="sleep_spa_refresh_alarm",
-                diagnostic=True,
-                inspection=True,
-            ),
-        )
-        for name, title in (
-            ("zero_g", "Save zero gravity position"),
-            ("reading", "Save reading position"),
-            ("tv", "Save TV position"),
-            ("reset", "Reset saved positions"),
-        ):
-
-            async def save(controller: BedController, choice: str = name) -> None:
-                await _features(controller).save_position(choice)
-
-            key = f"sleep_spa_save_{name}"
+        if not self.supports_lights:
+            return ()
+        if self.receiver.cb25:
             buttons += (
                 ControllerButtonSpec(
-                    key,
-                    title,
-                    save,
-                    translation_key=key,
-                    requires_confirmation=True,
-                    enforce_confirmation=True,
-                    confirmed_press_fn=save,
-                    entity_registry_enabled_default=name != "reset",
-                    card=CARD_PRESET_SAVE,
+                    "sleep_spa_reading",
+                    "Reading",
+                    lambda c: c.preset_lounge(),
+                    translation_key="sleep_spa_reading",
+                    invalidates_position=True,
+                    card=CARD_PRESETS,
+                ),
+            )
+            for name, title in (
+                ("zero_g", "Save zero gravity position"),
+                ("reading", "Save reading position"),
+                ("tv", "Save TV position"),
+                ("reset", "Reset saved positions"),
+            ):
+                async def save(controller: BedController, choice: str = name) -> None:
+                    await _features(controller).save_position(choice)
+
+                key = f"sleep_spa_save_{name}"
+                buttons += (
+                    ControllerButtonSpec(
+                        key, title, save, translation_key=key,
+                        requires_confirmation=True,
+                        enforce_confirmation=True,
+                        confirmed_press_fn=save,
+                        entity_registry_enabled_default=name != "reset",
+                        card=CARD_PRESET_SAVE,
+                    ),
+                )
+        if self.advanced_alarm_layout or self.receiver == Receiver.CB254202 and self.product != "s9000ai":
+            buttons += (
+                ControllerButtonSpec(
+                    "sleep_spa_refresh_alarm", "Refresh alarms",
+                    lambda c: _features(c)._refresh_alarm(),
+                    translation_key="sleep_spa_refresh_alarm", diagnostic=True, inspection=True,
                 ),
             )
         if self.normal_massage:
@@ -401,7 +674,7 @@ class SleepSpaFeatures(RunningPosition):
                 ControllerButtonSpec(
                     "sleep_spa_refresh_massage",
                     "Refresh massage",
-                    lambda c: _features(c)._send((_features(c)._query(0xB0),)),
+                    lambda c: _features(c)._refresh_massage(),
                     translation_key="sleep_spa_refresh_massage",
                     diagnostic=True,
                     inspection=True,
@@ -419,11 +692,15 @@ class SleepSpaFeatures(RunningPosition):
             ControllerButtonSpec(
                 "sleep_spa_refresh_sonic",
                 "Refresh sonic massage and speaker",
-                lambda c: _features(c)._send(app.SONIC_ENTRY),
+                lambda c: _features(c)._refresh_sonic(),
                 translation_key="sleep_spa_refresh_sonic",
                 diagnostic=True,
                 inspection=True,
             ),
+        )
+        if not self.acoustic:
+            return buttons
+        buttons += (
             ControllerButtonSpec(
                 "sleep_spa_refresh_speaker",
                 "Refresh speaker",
@@ -458,9 +735,6 @@ class SleepSpaFeatures(RunningPosition):
             ),
         )
         for key, name, value, role in (
-            ("play", "Play or pause audio", 0x1A, CardRole.PLAY_PAUSE),
-            ("previous", "Previous track", 0x18, CardRole.PREVIOUS),
-            ("next", "Next track", 0x19, CardRole.NEXT),
             (
                 "volume_up",
                 "Increase speaker volume",
@@ -477,9 +751,7 @@ class SleepSpaFeatures(RunningPosition):
 
             async def send(controller: BedController, code: int = value) -> None:
                 target = _features(controller)
-                await target._released(
-                    okin_5a.command(code, 0x40), 1, star=None if code in (0x16, 0x17) else True
-                )
+                await target._released(okin_5a.command(code, 0x40), 1)
 
             buttons += (
                 ControllerButtonSpec(
@@ -488,9 +760,7 @@ class SleepSpaFeatures(RunningPosition):
                     send,
                     translation_key=f"sleep_spa_{key}",
                     card=CardPlacement(CardSection.AUDIO, role),
-                    hold=ControllerHoldSpec(control=key, start_delay_ms=100, release_delay_ms=0)
-                    if key in app.VOLUME_KEYS
-                    else None,
+                    hold=ControllerHoldSpec(control=key, start_delay_ms=100, release_delay_ms=0),
                 ),
             )
         return buttons
@@ -511,37 +781,32 @@ class SleepSpaFeatures(RunningPosition):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not self.j47:
+        if not self.supports_lights:
             return ()
         specs = (
             ControllerSelectSpec(
-                "sleep_spa_light_mode",
-                "sleep_spa_light_mode",
-                _LIGHT_MODE,
-                ("palette", "custom"),
-                lambda c, v: _features(c)._set_light_mode(v),
-                card=CARD_LIGHT_MOOD,
-            ),
-            ControllerSelectSpec(
-                "sleep_spa_light_color",
-                "sleep_spa_light_color",
-                _LIGHT_COLOR,
-                _COLORS,
-                lambda c, v: _features(c)._set_color(v),
-                card=CARD_LIGHT_MOOD,
-            ),
-            ControllerSelectSpec(
-                "sleep_spa_massage_mode",
-                "sleep_spa_massage_mode",
-                _MODE,
-                tuple(map(str, range(5) if self.sonic else range(1, 7))),
-                lambda c, v: _features(c)._set_mode(v),
-                card=CARD_MASSAGE,
+                "sleep_spa_light_color", "sleep_spa_light_color", _LIGHT_COLOR, _COLORS,
+                lambda c, v: _features(c)._set_color(v), card=CARD_LIGHT_MOOD,
             ),
         )
+        if not self.cb37:
+            specs += (
+                ControllerSelectSpec(
+                    "sleep_spa_light_mode", "sleep_spa_light_mode", _LIGHT_MODE, ("palette", "custom"),
+                    lambda c, v: _features(c)._set_light_mode(v), card=CARD_LIGHT_MOOD,
+                ),
+            )
+        if self.supports_massage:
+            modes = range(5) if self.sonic else range(1, 5 if self.cb37 else 7)
+            specs += (
+                ControllerSelectSpec(
+                    "sleep_spa_massage_mode", "sleep_spa_massage_mode", _MODE, tuple(map(str, modes)),
+                    lambda c, v: _features(c)._set_mode(v), card=CARD_MASSAGE,
+                ),
+            )
         if not self.sonic:
             return specs
-        return specs + (
+        specs += (
             ControllerSelectSpec(
                 "sleep_spa_frequency",
                 "sleep_spa_frequency",
@@ -558,6 +823,10 @@ class SleepSpaFeatures(RunningPosition):
                 lambda c, v: _features(c)._set_sonic_type(v),
                 card=CARD_MASSAGE,
             ),
+        )
+        if not self.acoustic:
+            return specs
+        return specs + (
             ControllerSelectSpec(
                 "sleep_spa_noise",
                 "sleep_spa_noise",
@@ -580,7 +849,7 @@ class SleepSpaFeatures(RunningPosition):
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         if not self.supports_massage:
             return ()
-        maximum = 6 if self.sonic else 7
+        maximum = 3 if self.cb37 else 6 if self.sonic else 7
         specs = (
             ControllerNumberSpec(
                 "sleep_spa_head",
@@ -604,6 +873,14 @@ class SleepSpaFeatures(RunningPosition):
             ),
         )
         if not self.sonic:
+            return specs
+        specs += (
+            ControllerNumberSpec(
+                "sleep_spa_both", "sleep_spa_both", _BOTH, 0, maximum, 1,
+                lambda c, v: _features(c)._set_intensity(int(v), foot=None), card=CARD_MASSAGE,
+            ),
+        )
+        if not self.acoustic:
             return specs
         specs += (
             ControllerNumberSpec(
@@ -651,48 +928,58 @@ class SleepSpaFeatures(RunningPosition):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if not self.j47:
-            return ()
-        specs = (
-            ControllerStateSensorSpec("sleep_spa_model", "sleep_spa_model", _MODEL, "mdi:bed"),
-        )
-        if self.sonic:
+        specs = ()
+        if self.j47:
+            specs += (ControllerStateSensorSpec("sleep_spa_model", "sleep_spa_model", _MODEL, "mdi:bed"),)
+        if self.cb37 or self.receiver == Receiver.ELEVATE:
+            specs += (ControllerStateSensorSpec("sleep_spa_revision", "sleep_spa_revision", _REVISION, "mdi:information"),)
+        if self.receiver == Receiver.DOT:
             specs += (
                 ControllerStateSensorSpec(
-                    "sleep_spa_input", "sleep_spa_input", _INPUT, "mdi:speaker"
+                    "sleep_spa_reported_head_massage", "sleep_spa_head", _HEAD, "mdi:vibrate",
                 ),
                 ControllerStateSensorSpec(
-                    "sleep_spa_usb_track", "sleep_spa_usb_track", _USB_TRACK, "mdi:music"
+                    "sleep_spa_reported_foot_massage", "sleep_spa_foot", _FOOT, "mdi:vibrate",
                 ),
+                ControllerStateSensorSpec(
+                    "sleep_spa_massage_remaining", "sleep_spa_massage_remaining",
+                    MASSAGE_TIMER_MINUTES, "mdi:timer-outline", native_unit_of_measurement="min",
+                    entity_registry_enabled_default=True,
+                ),
+            )
+        if self.acoustic:
+            specs += (
+                ControllerStateSensorSpec("sleep_spa_input", "sleep_spa_input", _INPUT, "mdi:speaker"),
+                ControllerStateSensorSpec("sleep_spa_usb_track", "sleep_spa_usb_track", _USB_TRACK, "mdi:music"),
             )
         return specs
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        motion = ControllerStateBinarySensorSpec(
-            "sleep_spa_moving",
-            "sleep_spa_moving",
-            MOVING,
-            "mdi:bed",
-            entity_registry_enabled_default=True,
-        )
-        if not self.j47:
-            return motion, ControllerStateBinarySensorSpec(
-                "sleep_spa_light_on",
-                "sleep_spa_light_on",
-                UNDER_BED_LIGHTS_ON,
-                "mdi:lightbulb",
+        specs = ()
+        if self.receiver.cb25:
+            specs += (ControllerStateBinarySensorSpec(
+                "sleep_spa_moving", "sleep_spa_moving", MOVING, "mdi:bed",
                 entity_registry_enabled_default=True,
-                card=CARD_LIGHTING,
-            )
-        return (motion,) + tuple(
+            ),)
+        if self.receiver in (Receiver.DOT, Receiver.CB25_STAR):
+            specs += (ControllerStateBinarySensorSpec(
+                "sleep_spa_light_on", "sleep_spa_light_on", UNDER_BED_LIGHTS_ON, "mdi:lightbulb",
+                entity_registry_enabled_default=True, card=CARD_LIGHTING,
+            ),)
+        if self.receiver in (Receiver.DOT, Receiver.CB37) and not self.supports_massage:
+            specs += (ControllerStateBinarySensorSpec(
+                "sleep_spa_massage_active", "sleep_spa_massage_active", MASSAGE_ACTIVE, "mdi:vibrate",
+                entity_registry_enabled_default=True,
+            ),)
+        if self.receiver == Receiver.ELEVATE:
+            return specs
+        slots = 1 if self.receiver == Receiver.DOT else 2
+        return specs + tuple(
             ControllerStateBinarySensorSpec(
-                f"sleep_spa_alarm_{n}",
-                f"sleep_spa_alarm_{n}",
-                enabled,
-                "mdi:alarm",
-                attribute_keys=(time,),
+                f"sleep_spa_alarm_{index + 1}", f"sleep_spa_alarm_{index + 1}",
+                _ALARM_ENABLED[index], "mdi:alarm", attribute_keys=(_ALARM_TIME[index],),
                 entity_registry_enabled_default=True,
             )
-            for n, (enabled, time) in enumerate(zip(_ALARM_ENABLED, _ALARM_TIME, strict=True), 1)
+            for index in range(slots)
         )

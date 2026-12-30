@@ -143,6 +143,83 @@
       "layout_id": "rmcontrol:w1",
       "entry_data": {"rmcontrol_product": "21.4.1:RNRN"}
     },
+    "rmcontrol:2141:RNRN:split_head": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:RNRN:split_head"
+      }
+    },
+    "rmcontrol:2141:V9RM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:V9RM"
+      }
+    },
+    "rmcontrol:2141:V9RM:split_head": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:V9RM:split_head"
+      }
+    },
+    "rmcontrol:2141:HNRN": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:HNRN"
+      }
+    },
+    "rmcontrol:2141:D1RM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:D1RM"
+      }
+    },
+    "rmcontrol:2141:D9RM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:D9RM"
+      }
+    },
+    "rmcontrol:2141:QGRN": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:QGRN"
+      }
+    },
+    "rmcontrol:2141:H6RM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:H6RM"
+      }
+    },
+    "rmcontrol:2141:N6RN": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:N6RN"
+      }
+    },
+    "rmcontrol:2141:FWRM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:FWRM"
+      }
+    },
+    "rmcontrol:2141:WFRM": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:2141:w1-n1",
+      "entry_data": {
+        "rmcontrol_product": "21.4.1:WFRM"
+      }
+    },
     "rmcontrol:2141:T5RN": {
       "bed_type": "richmat",
       "layout_id": "rmcontrol:w1",

@@ -49,6 +49,12 @@ class Report:
     nested: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class Broadcast:
+    records: tuple[Report, ...]
+    complete: bool
+
+
 def reports(data: bytes) -> Iterator[Report]:
     """Yield a direct notification or the complete records in a broadcast."""
     if len(data) < 8 or data[:2] != b"\xa5\x5a":
@@ -64,14 +70,24 @@ def reports(data: bytes) -> Iterator[Report]:
         )
         yield Report(address, group, opcode, mode, payload)
         return
-    end, offset = 8 + size, 9
-    while offset + 3 <= end:
+    yield from parse_broadcast(data[: 8 + size]).records
+
+
+def parse_broadcast(data: bytes) -> Broadcast:
+    """Decode the complete TLVs in a seating broadcast and report truncation."""
+    address, mode = data[3], data[7]
+    records: list[Report] = []
+    offset = 9
+    while offset + 3 <= len(data):
         group, opcode, length = data[offset : offset + 3]
-        offset += 3
-        if offset + length > end:
-            return
-        yield Report(address, group, opcode, mode, data[offset : offset + length], nested=True)
-        offset += length
+        start = offset + 3
+        end = start + length
+        if end > len(data):
+            break
+        records.append(Report(address, group, opcode, mode, data[start:end], nested=True))
+        offset = end
+    # Some receivers report a short outer size, even with complete trailing TLVs.
+    return Broadcast(tuple(records), offset == len(data) and offset >= 8 + data[4])
 
 
 def _version_text(data: bytes) -> str | None:
@@ -160,6 +176,14 @@ class Sonic:
     intensities: tuple[int, ...]
     mode: int
 
+    @property
+    def stereo_role(self) -> str:
+        return ("single", "primary", "primary", "secondary", "secondary")[self.tws]
+
+    @property
+    def stereo_peer_connected(self) -> bool:
+        return self.tws in (2, 4)
+
 
 @dataclass(frozen=True, slots=True)
 class SonicReport:
@@ -168,7 +192,9 @@ class SonicReport:
     state: Sonic | None = None
 
 
-def sonic(data: bytes, *, resolved: bool, elapsed_ms: float) -> SonicReport:
+def sonic(
+    data: bytes, *, resolved: bool, elapsed_ms: float, tone_minimum: int = 1
+) -> SonicReport:
     """The online flag, active-seat cache, and full state have separate bounds."""
     if not resolved or len(data) < 17 or elapsed_ms < 2700:
         return SonicReport()
@@ -190,8 +216,8 @@ def sonic(data: bytes, *, resolved: bool, elapsed_ms: float) -> SonicReport:
             data[4] == 1,
             data[5] == 1,
             min(16, data[6]),
-            min(100, max(1, data[11])),
-            min(100, max(1, data[12])),
+            min(100, max(tone_minimum, data[11])),
+            min(100, max(tone_minimum, data[12])),
             data[13] if data[13] <= 2 else 0,
             intensities,
             min(2, data[end + 1]),

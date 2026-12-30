@@ -55,6 +55,70 @@
           "notify"
         ]
       }
+    },
+    "flexsteel_pulse:revision": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a28-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ],
+        "00002a28-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ]
+      }
+    },
+    "flexsteel_pulse:device_info": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a28-0000-1000-8000-00805f9b34fb",
+          "00002a29-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ],
+        "00002a28-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ],
+        "00002a29-0000-1000-8000-00805f9b34fb": [
+          "read"
+        ]
+      }
+    },
+    "flexsteel_pulse:desk": {
+      "services": {
+        "00001000-0000-1000-8000-00805f9b34fb": [
+          "00001001-0000-1000-8000-00805f9b34fb",
+          "00001002-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "00001001-0000-1000-8000-00805f9b34fb": [
+          "write-without-response"
+        ],
+        "00001002-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ]
+      }
     }
   },
   "scenarios": {
@@ -285,7 +349,7 @@
         "disable_angle_sensing": true,
         "has_massage": false
       },
-      "layout_id": "flexsteel_pulse:nus",
+      "layout_id": "flexsteel_pulse:revision",
       "cache_feedback": true
     },
     "flexsteel_pulse": {
@@ -357,6 +421,301 @@
       "cache_feedback": true,
       "receiver_options": {
         "early_version": true
+      }
+    },
+    "flexsteel_pulse:cb2420": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb2420",
+      "entry_data": {
+        "protocol_variant": "cb2420",
+        "ble_device_name": "SMARTBED0FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb1221": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb1221",
+      "entry_data": {
+        "protocol_variant": "cb1221",
+        "ble_device_name": "SMARTBED1FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb1221_light": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb1221_light",
+      "entry_data": {
+        "protocol_variant": "cb1221_light",
+        "ble_device_name": "SMARTBED0FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb2422": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb2422",
+      "entry_data": {
+        "protocol_variant": "cb2422",
+        "ble_device_name": "SMARTBED2FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb2442": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb2442",
+      "entry_data": {
+        "protocol_variant": "cb2442",
+        "ble_device_name": "SMARTBED4FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb2454": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb2454",
+      "entry_data": {
+        "protocol_variant": "cb2454",
+        "ble_device_name": "SMARTBED5FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb2420_open": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb2420_open",
+      "entry_data": {
+        "protocol_variant": "cb2420_open",
+        "ble_device_name": "SMARTBED8FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb25_star": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb25_star",
+      "entry_data": {
+        "protocol_variant": "cb25_star",
+        "ble_device_name": "STAR25FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb254202": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb254202",
+      "entry_data": {
+        "protocol_variant": "cb254202",
+        "ble_device_name": "STAR254202FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb254206": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb254206",
+      "entry_data": {
+        "protocol_variant": "cb254206",
+        "ble_device_name": "STAR254206FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb254257": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb254257",
+      "entry_data": {
+        "protocol_variant": "cb254257",
+        "ble_device_name": "STAR254257FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:f23": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "f23",
+      "entry_data": {
+        "protocol_variant": "f23",
+        "ble_device_name": "STAR254205FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:kneading": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "kneading",
+      "entry_data": {
+        "protocol_variant": "kneading",
+        "ble_device_name": "STAR255402FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:desk_bt": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "desk_bt",
+      "entry_data": {
+        "protocol_variant": "desk_bt",
+        "ble_device_name": "DESK_BT_FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_desk": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_desk",
+      "entry_data": {
+        "protocol_variant": "dot_desk",
+        "ble_device_name": "BLE#FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:desk",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:topsky": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "topsky",
+      "entry_data": {
+        "protocol_variant": "topsky",
+        "ble_device_name": "TOPSKYTVFLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:topsky_73p": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "topsky_73p",
+      "entry_data": {
+        "protocol_variant": "topsky_73p",
+        "ble_device_name": "TOPSKY-73PFLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:dot_tv": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "dot_tv",
+      "entry_data": {
+        "protocol_variant": "dot_tv",
+        "ble_device_name": "DOTTVFLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:f23_not_star": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "f23",
+      "entry_data": {
+        "protocol_variant": "f23",
+        "ble_device_name": "STAR254205FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true,
+      "receiver_options": {
+        "manufacturer": "Star Inc"
+      }
+    },
+    "flexsteel_pulse:f23_read_error": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "f23",
+      "entry_data": {
+        "protocol_variant": "f23",
+        "ble_device_name": "STAR254205FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:device_info",
+      "cache_feedback": true,
+      "receiver_options": {
+        "manufacturer_error": true
+      }
+    },
+    "flexsteel_pulse:f23_no_manufacturer": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "f23",
+      "entry_data": {
+        "protocol_variant": "f23",
+        "ble_device_name": "STAR254205FLX",
+        "disable_angle_sensing": true,
+        "has_massage": false,
+        "motor_count": 1
+      },
+      "layout_id": "flexsteel_pulse:revision",
+      "cache_feedback": true
+    },
+    "flexsteel_pulse:cb37_page_zero": {
+      "bed_type": "flexsteel_pulse",
+      "protocol_variant": "cb37",
+      "entry_data": {
+        "protocol_variant": "cb37",
+        "ble_device_name": "SMARTBED7FLX",
+        "product_type": "single",
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "flexsteel_pulse:nus",
+      "cache_feedback": true,
+      "receiver_options": {
+        "primary_page": 0
       }
     }
   }

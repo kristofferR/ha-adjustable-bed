@@ -72,6 +72,10 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`bedgear`](#bedgear) | Bedgear: settings | Change Bedgear settings. Values show as unknown until the bed reports them. |
 | [`avocado_alarm`](#avocado_alarm) | Manage Avocado Plus alarms | Refresh, switch or delete a stored alarm. |
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
+| [`best_mattress_after_sales`](#best_mattress_after_sales) | Best Mattress after-sales control | Sends a service command with explicit confirmation for the control box lock. |
+| [`best_mattress_blanket`](#best_mattress_blanket) | Configure blanket | Changes both zone temperatures or delayed shutoff. |
+| [`best_mattress_blanket_sleep`](#best_mattress_blanket_sleep) | Configure blanket sleep schedule | Sets or restores the schedule for one zone. |
+| [`best_mattress_strip`](#best_mattress_strip) | Set light strip timer | Sets the strip timer in minutes. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
 | [`bryte_control`](#bryte_control) | Bryte programs and maintenance | Start or stop heating, cooling and waves, refresh activity, check the bed and manage local controls. |
@@ -146,6 +150,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`okimiki`](#okimiki) | Okimiki: settings | Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock. |
 | [`ormatek_smartbed_change_wake_up`](#ormatek_smartbed_change_wake_up) | OrmatekSmartBed: change saved wake-up | Enables, disables or deletes a previously programmed wake-up slot. |
 | [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock. |
+| [`rmcontrol_alarm_list`](#rmcontrol_alarm_list) | RMControl: repeat alarm list | Reads repeat alarms, toggles a reported alarm, or deletes all alarms in a slot. |
 | [`rmcontrol_anti_snore`](#rmcontrol_anti_snore) | RMControl: anti-snore | Turns anti-snore on or off, or sets how it responds to snoring. |
 | [`reverie_pairlink_alarm_comfort`](#reverie_pairlink_alarm_comfort) | Reverie: set alarm comfort | Sets every comfort value the Pairlink alarm uses, including the ones that stay the same. |
 | [`reverie_run_routine`](#reverie_run_routine) | Reverie: run routine | Run a routine of comfort steps on the selected Reverie bed. It replaces any routine the bed is running. |
@@ -670,6 +675,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `sleep_timer` | Sleep-timer choice in minutes, on OkimattMotion. Leave it empty for off |
 | `duration` | Complete wake-routine duration in minutes. Required for AR Connect headboards: 1, 2, 5, 10, 20, 30, 60 or 120 |
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
+| `light_color`, `massage_mode` | Color or massage mode to use at the alarm on supported Sleep Spa layouts |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's. On a two-sided air mattress, the side the alarm belongs to |
 | `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed, OrmatekSmartBed, SLEEPONE AI / SE SLEEP and ZLEEP AI |
@@ -706,6 +712,7 @@ data:
 | ENSO Sleep Control (Enso 2) | Choices from the layout, including `tv`, `zero_g`, `anti_snore` and supported memories | One-time countdown. Optional `massage_zone` follows the layout and supported position combinations |
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
+| [Sleep Spa Technology](beds/okin-5a.md#sleep-spa-technology) | Flat or Anti-snore on advanced layouts. The ordinary Wake Up layout also offers saved positions, light or massage | Daily. Advanced layouts use slot 1 for Sleep and 2 for Wake Up. Receiver and layout determine the available light, massage, sound and duration options |
 | [Ativitá family](beds/ativita.md#configuration-clock-and-alarm) | One alarm | Time and optional `weekdays`. Include `time` with `enabled: false` to set a time and keep the alarm off. Time edits and enabling also set the local clock |
 | [Dream Comfort](beds/jiecang.md#dream-comfort) | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays` or once. Massage levels 0–3 when fitted; on left and right massage layouts it is not known which side each level runs. |
 | [Dream Motion 2](beds/jiecang.md#dream-motion-2) | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays` or once. Massage levels 0–3 when fitted; on Top Split it is not known which side each level runs. |
@@ -724,6 +731,7 @@ data:
 | [Dreams by Hollywood](beds/motomotion.md#dreams-by-hollywood) | None | Once, on names with `E` as character 11 (from 0); leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the time the bed reported unless you supply one |
 | MoodBase | None | Once on E-name layouts; leave `slot` out. `massage_intensity` 1 or 2 |
 | [Power Bob](beds/motomotion.md#power-bob-status-clock-and-alarm) | None | Once on names with `E` at index 11; leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the last known time unless you supply one, otherwise 00:00 |
+| [Best Mattress Power Base](beds/richmat.md#best-mattress-power-base) | Model-specific wake positions and actions | BM4000 uses a one-time countdown. BM400 and BM500 use slots 1–7 with optional weekdays and overwrite confirmation. |
 | Jerome's Adjustable Base | TV, Anti-snore, Zero gravity and Memory 1. Wave models add Lounge and Memory 2. | Countdown on non-SH models. SH models use slots 1–7 and optional weekdays. Saved-memory actions need `confirm_custom_position: true`. |
 | [MotionFlex](beds/richmat.md#motionflex) | Series 3 offers `zero_g`, `anti_snore` and `memory_1`. Memory needs `confirm_custom_position: true`. | Series 3 requires a live clock report. Omit `slot` to add, provide a reported `slot` to update or disable. Choose `weekdays` or leave them empty for once. |
 | Jerome's power base | The selected layout's wake positions; `none` only with `massage: true` and a supported zone | `massage` with the layout's zones. `memory_1` to `memory_3` need `confirm_custom_position: true`. Once, as a countdown to the time. Standalone beds and the physical sides of a two-address pair only, not a one-address combined bed |
@@ -1454,6 +1462,41 @@ data:
   action: foot_up
   sleeper: 4
 ```
+
+## Best Mattress Power Base
+
+Choose the [Power Base 2.0.1 profile](beds/richmat.md#best-mattress-power-base)
+and pass its `device_id`. The receiver must support the selected control.
+
+<a id="best_mattress_after_sales"></a>
+**`best_mattress_after_sales`** sends an after-sales command. Set
+`developer_mode` to true and choose `flat`, `head_up`, `head_down`,
+`foot_up`, `foot_down` or `stop_massage` as the `operation`. To toggle
+the control box lock, choose `control_box_lock` and set `confirmed` to
+true. For a sequential pair, target one side at a time.
+
+<a id="best_mattress_blanket"></a>
+**`best_mattress_blanket`** changes both zones on a powered blanket.
+For `operation: condition`, set `zone_a` and `zone_b` in degrees Celsius
+and select a `mode` of `warm` (25 to 55) or `cool` (16 to 25).
+For `operation: delay`, supply `enabled` and `minutes` (0 to 1092).
+
+<a id="best_mattress_blanket_sleep"></a>
+**`best_mattress_blanket_sleep`** changes the sleep schedule for `zone`
+`a` or `b`. To restore defaults, refresh the blanket settings first and
+use `operation: restore`. The current mode and enable setting are retained.
+
+For `operation: set`, supply `enabled`, local `start` and `end` times,
+`automatic`, `keep` and the four temperatures (`rem`, `light`, `deep`,
+`awake`). Set `mode` to `warm` for 25 to 40 °C or `cool` for 16 to
+25 °C. Leave `weekdays` empty to run once. When `keep` is false, supply
+`delay_minutes` (1 to 60) for the time to keep running after sleep ends.
+
+<a id="best_mattress_strip"></a>
+**`best_mattress_strip`** sets the light strip timer. Groove strips
+receive the entered `minutes` value from 0 to 65535. On older RGB and
+warm/cool strips, 0 sends the same command as 65535. Use the light's
+off control to switch it off immediately.
 
 ## BetterLiving2
 
@@ -3907,6 +3950,35 @@ for one receiver.
 
 ## RMControl
 
+<a id="rmcontrol_alarm_list"></a>
+**`rmcontrol_alarm_list`** reads the bed's repeat alarms, enables or disables a
+reported alarm, or deletes every alarm in a slot. Enable the **Repeat alarms**
+diagnostic sensor to see the slot, occurrence, local time, weekdays and enabled
+state of each reported row. Home Assistant rereads the list after a change. If
+the receiver sends no readable list, the sensor shows an unknown state.
+
+| Field | Meaning |
+|-------|---------|
+| `operation` | `query`, `toggle`, or `delete`. |
+| `slot` | The reported slot from 1 to 7, required for `toggle` and `delete`. |
+| `occurrence` | For `toggle`, the row number within the slot, starting at 1. Required if several alarms share the slot. Leave it out for `delete`. |
+| `enabled` | The new state for `toggle`. |
+| `confirm` | Set to `true` to delete all alarms in the selected slot. |
+
+Read the list before choosing an alarm to change. If the list changes while
+the action waits, read it again before retrying. Toggling requires the selected
+row to have a distinct command. If several rows share a slot, use confirmed
+slot deletion to clear that slot before assigning a new alarm to it.
+
+Use the shared [Set alarm](#set_alarm) action for the alarm's time and wake
+action. Leave weekdays empty for a one-time alarm on RMControl 21.4.1.
+Omit `slot` and set `confirm_slot_overwrite` to `true` to query the receiver
+and use the first slot absent from its replies. A call targeting multiple
+receivers needs a readable list from each before saving. Provide a slot if a
+receiver doesn't return a readable list. The receiver can leave a used slot
+out of its replies. On a paired setup that connects to one receiver at a time,
+choose one side when toggling an alarm or deleting a slot.
+
 <a id="rmcontrol_anti_snore"></a>
 **`rmcontrol_anti_snore`**: Turns anti-snore on or off, or sets how it responds to snoring.
 
@@ -3917,9 +3989,8 @@ for one receiver.
 | `mode` | Response type | Required for Settings: respond with a number of nudges, or for a duration. One of `count` (Number of nudges) or `time` (Duration). |
 | `value` | Nudges or duration | Required for Settings: how many nudges, or how long, depending on the response type, 0 to 255. |
 
-[SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) beds use this
-action too, with the limits their app has: 1 to 30 nudges, or 5 to 30 minutes in
-steps of 5.
+RMControl 21.4.1 and [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family)
+beds allow 1 to 30 nudges or 5 to 30 minutes in steps of 5.
 
 ## RMT-Relax
 

@@ -1,6 +1,6 @@
 """Leggett receivers. None of these routes reports actuator positions.
 
-Sources: LP Control 2.9.0 (com.leggett.android.universal), LP Comfort 1.16.0
+Sources: LP Control 2.9.0 and 2.13.0 (com.leggett.android.universal), LP Comfort 1.16.0
 (com.leggett.patterns, December 3 corrections and December 5 addendum), Prodigy
 CE 1.2.0 (August 27 final), Prodigy 2L 1.2, and L&P Adjustable Base 2.2.1
 and 2.3.25 (August 27, 6BRM and MlRM respectively). The Leggett, Okin N-frame
@@ -59,12 +59,13 @@ _COLOR = re.compile(rb"RGBSET 0:([0-9A-F]{8})")
 
 
 class Gen2:
-    """LP Control on a four-motor base. The .103 status has the light, massage and lock."""
+    """LP Control's Gen2 route. The .103 status has the light, massage and lock."""
 
-    def __init__(self, *, early_status: bool = False) -> None:
+    def __init__(self, *, early_status: bool = False, split_head: bool = False) -> None:
         self.subscribed = False
         self.replies = False
         self.early_status = early_status
+        self.split_head = split_head
         self.pending = False
         self.motion = b""
         self.light = True
@@ -72,9 +73,11 @@ class Gen2:
         self.levels = [0, 0]  # head, foot
         self.mode = self.speed = 0
         self.locked = False
+        self.reported_lock = False
 
     def _report(self, notify: Notify, *, motion: int | None = None) -> None:
         zones = bytes(0xC0 | level - 1 if level else 0x40 for level in self.levels)
+        self.reported_lock |= self.locked
         notify(
             _STATE,
             bytes((self.speed << 4 | self.mode, 0)) + zones + bytes(2)
@@ -125,13 +128,17 @@ class Gen2:
             self._report(notify)
         elif self.replies and data in (b"STM VER", b"ESP VER"):
             notify(_ACK, b"0.3.2" if data == b"STM VER" else b"1.4")
-        elif _DIRECTION.fullmatch(data):
+        elif _DIRECTION.fullmatch(data) or data in (b"M :4:", b"M 4::"):
+            if self.locked or (b"4" in data and not self.split_head):
+                raise ValueError("unexpected Gen2 direction")
             if self.motion and self.motion != data:
                 raise ValueError("Gen2 changed direction before release")
             if not self.motion:
                 self._report(notify, motion=0x80)
             self.motion = data
-        elif re.fullmatch(rb"M ::[0-3]", data):
+        elif re.fullmatch(rb"M ::[0-4]", data):
+            if data == b"M ::4" and not self.split_head:
+                raise ValueError("unexpected Gen2 second-head release")
             if self.motion and data[-1:] not in self.motion:
                 raise ValueError("Gen2 released the wrong motor")
             if self.motion:
@@ -165,6 +172,12 @@ class Gen2:
             and detail == "Contract Test Bed does not support the Zero G preset."
         ):
             return "LP Control's Gen2 saved positions do not include Zero G"
+        if (
+            declared and self.split_head and self.reported_lock and name == "locked:second_head_up"
+            and error == "ServiceValidationError"
+            and detail == "Turn off Control lock and wait for the bed to report it is off before using the bed controls."
+        ):
+            return "Gen2 blocks second-head movement while the receiver reports Control lock"
         return None
 
 
@@ -830,6 +843,20 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type in ("leggett_gen2", "leggett_platt") and {_TX, _STATE} <= set(
         services.get(_GEN2, ())
     ):
+        if route.receiver_options.get("split_head"):
+            return Recipe(
+                Gen2(split_head=True),
+                lease_motor="second_head",
+                renew=(1200, 800),
+                extra={
+                    "lock_second_head": method("set_remote_control_lock", True),
+                    "locked:second_head_up": cover("second_head", "open"),
+                    "locked:second_head_release": cover("second_head", "stop"),
+                    "locked:global_stop": method("stop_all"),
+                    "unlock_second_head": method("set_remote_control_lock", False),
+                    "unlocked:second_head_down": cover("second_head", "close"),
+                },
+            )
         return Recipe(
             Gen2(early_status=route.receiver_options.get("early_status", False)), renew=(1200, 800)
         )

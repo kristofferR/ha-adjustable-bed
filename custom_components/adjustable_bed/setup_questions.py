@@ -43,6 +43,7 @@ from .beds.gmmotor.profiles import load_profile as load_gmmotor_profile
 from .beds.gmmotor.profiles import profile_choices as gmmotor_profile_choices
 from .beds.goodvibe.catalog import PROFILE_CHOICES as GOODVIBE_PROFILES
 from .beds.hjbed.catalog import PROFILE_CHOICES as HJBED_PROFILES
+from .beds.leggett.gen2_profiles import compute_product_id, configured_product_id
 from .beds.leggett.lp_legacy_profiles import LP_LEGACY_PROFILE_CODES
 from .beds.richmat_app.catalog import ALL_CHOICES as RICHMAT_APP_PRODUCTS
 from .beds.richmat_app.sleep_profiles import CHOICES as RICHMAT_SLEEP_CHOICES
@@ -168,10 +169,12 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LEISI,
@@ -376,7 +379,11 @@ from .const import (
     CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
+    CONF_KOMFYD_SEATING_CONFIGURED,
+    CONF_KOMFYD_SEATING_RECEIVER,
     CONF_LATTOFLEX_RECEIVER,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_LINAK_SUPPORT_ENTRY,
     CONF_LOGICDATA_APP_FAMILY,
     CONF_LOGICDATA_APP_LAYOUT,
@@ -832,6 +839,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_GLIDEAWAY_MOTION: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ISLEEP: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_KOMFYD: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_KOMFYD_SEATING: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFYDS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     "smart_comfort_synargy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     "smart_comfort_synergy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
@@ -1532,6 +1540,29 @@ def _furnimove_table(data: Mapping[str, Any]) -> Mapping[str, Any]:
         CONF_MOTOR_COUNT: profile.motor_count,
         CONF_HAS_MASSAGE: bool(profile.by_type("massage-function")),
     }
+
+
+def _leggett_gen2_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Keep the split-head choice attached to the advertised product of this receiver."""
+    from homeassistant.components import bluetooth
+
+    seeded = dict(data)
+    address = data.get(CONF_ADDRESS)
+    if not isinstance(address, str):
+        return seeded
+    latest = bluetooth.async_last_service_info(hass, address, connectable=False)
+    if latest is None and discovered is not None and discovered.address.upper() == address.upper():
+        latest = discovered
+    if latest is None or (product := compute_product_id(latest.manufacturer_data)) is None:
+        return seeded
+    if product != seeded.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+        seeded.pop(CONF_LEGGETT_GEN2_SPLIT_HEAD, None)
+    seeded[CONF_LEGGETT_GEN2_PRODUCT_ID] = product
+    if configured_product_id(seeded) is None:
+        seeded.pop(CONF_LEGGETT_GEN2_PRODUCT_ID, None)
+    return seeded
 
 
 _LP_LEGACY_MODES: Final[Mapping[Any, str]] = {"legacy": "Legacy", "framed": "Framed"}
@@ -2328,6 +2359,56 @@ def _comfy_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _komfyd_seating_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.komfyd_seating import seating_profile, seating_record
+
+    try:
+        seating_profile(data)
+    except ValueError:
+        pass
+    else:
+        # Reselecting the profile keeps its verified binding. Check live evidence
+        # separately so a contradictory advertisement cannot replace that binding.
+        return dict(data)
+
+    address = data[CONF_ADDRESS]
+    info = bluetooth.async_last_service_info(hass, address, connectable=False) or discovered
+    result = {
+        key: value for key, value in data.items()
+        if key not in (
+            CONF_PRODUCT_TYPE, CONF_KAIDI_ROOM_ID, CONF_KAIDI_SOFA_ACU_NO,
+            CONF_KOMFYD_SEATING_RECEIVER,
+        )
+    }
+    if info is not None and info.address.upper() == address.upper():
+        result.update(seating_record(address, info.manufacturer_data))
+    return result
+
+
+def _komfyd_seating_errors(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.komfyd_seating import seating_profile, seating_record_conflicts
+
+    if data.get(CONF_KOMFYD_SEATING_CONFIGURED) is not True:
+        return {CONF_KOMFYD_SEATING_CONFIGURED: "komfyd_seating_confirm"}
+    try:
+        profile = seating_profile(data)
+    except ValueError:
+        return {"base": "komfyd_seating_receiver"}
+    address = data[CONF_ADDRESS]
+    info = bluetooth.async_last_service_info(context.hass, address, connectable=False)
+    if info is not None and seating_record_conflicts(
+        address, info.address, info.manufacturer_data, profile
+    ):
+        return {"base": "komfyd_seating_receiver"}
+    return {}
+
+
 def _isleep_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.kaidi import ISLEEP_PRODUCTS
 
@@ -2749,6 +2830,14 @@ _RMCONTROL_CHOSEN: Final[FieldCondition] = {
     "field": CONF_RMCONTROL_PRODUCT,
     "operator": ConditionOperator.EXISTS,
 }
+_RMCONTROL_SIDE_CONDITIONS: Final[list[FieldCondition]] = [
+    _RMCONTROL_CHOSEN,
+    *(
+        FieldCondition(field=CONF_RMCONTROL_PRODUCT, operator=ConditionOperator.NOT_EQ,
+                       value=RMCONTROL_2141_PREFIX + code)
+        for code in sorted(_RMCONTROL_DESKS)
+    ),
+]
 _NO_RMCONTROL: Final[FieldCondition] = {
     "field": CONF_RMCONTROL_PRODUCT,
     "operator": ConditionOperator.NOT_EXISTS,
@@ -2756,12 +2845,12 @@ _NO_RMCONTROL: Final[FieldCondition] = {
 
 
 def _rmcontrol_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
-    from .beds.rmcontrol.products_2141 import PRODUCTS_2141
+    from .beds.rmcontrol.products_2141 import product_choices
     from .beds.rmcontrol.profiles import RICHMAT_PRODUCT_CODES
 
     return {
         "": "None: Richmat remote controls",
-        **{RMCONTROL_2141_PREFIX + code: f"{code} (RMControl 21.4.1)" for code in PRODUCTS_2141},
+        **{RMCONTROL_2141_PREFIX + code: f"{name} (RMControl 21.4.1)" for code, name in product_choices().items()},
         **{code: code for code in RICHMAT_PRODUCT_CODES if code not in _RMCONTROL_DESKS},
     }
 
@@ -2774,7 +2863,18 @@ def _rmcontrol_default(data: Mapping[str, Any]) -> Any:
     """
     if CONF_RMCONTROL_PRODUCT in data and data[CONF_RMCONTROL_PRODUCT] is None:
         return REQUIRED
-    return ""
+    return data.get(CONF_RMCONTROL_PRODUCT, "")
+
+
+def _rmcontrol_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if CONF_RMCONTROL_PRODUCT not in data or data[CONF_RMCONTROL_PRODUCT] is not None or discovered is None:
+        return dict(data)
+    from .beds.rmcontrol.discovery import current_suggested_product
+
+    product = current_suggested_product(discovered.name, russian=hass.config.language == "ru")
+    return {**data, CONF_RMCONTROL_PRODUCT: RMCONTROL_2141_PREFIX + product} if product else dict(data)
 
 
 def _richmat_remotes(data: Mapping[str, Any]) -> Mapping[Any, str]:
@@ -5349,6 +5449,19 @@ def _adjustable_bed_layout_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _sleep_spa_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    name = data.get(CONF_BLE_DEVICE_NAME, "")
+    normalized = name.strip().upper() if isinstance(name, str) else ""
+    if not sleep_spa.saved_receiver(normalized) and not normalized.startswith("SMARTBED"):
+        return {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+    if (
+        data.get(CONF_PROTOCOL_VARIANT) == sleep_spa.HISTORICAL_VARIANT
+        and not normalized.startswith(sleep_spa.HISTORICAL_PREFIXES)
+    ):
+        return {CONF_PROTOCOL_VARIANT: "sleep_spa_historical_receiver"}
+    return {}
+
+
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     **dict.fromkeys((BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE), SetupProfile(
         owns={
@@ -6067,6 +6180,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 250,
         },
     ),
+    BED_TYPE_LEGGETT_GEN2: SetupProfile(
+        questions=(Question(CONF_LEGGETT_GEN2_SPLIT_HEAD, default=False),),
+        seed=_leggett_gen2_seed,
+    ),
     # The legacy app's model code, protocol mode and confirmed characteristics.
     BED_TYPE_LEGGETT_LP_LEGACY: _asking(
         BED_TYPE_LEGGETT_LP_LEGACY,
@@ -6449,11 +6566,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_RICHMAT,
         questions=(
             Question(CONF_RMCONTROL_PRODUCT, _rmcontrol_products, _rmcontrol_default),
-            Question(CONF_RMCONTROL_SIDE, _RMCONTROL_SIDES, "left", when=_RMCONTROL_CHOSEN),
+            Question(CONF_RMCONTROL_SIDE, _RMCONTROL_SIDES, "left", when=_RMCONTROL_SIDE_CONDITIONS),
             Question(CONF_RICHMAT_REMOTE, _richmat_remotes, RICHMAT_REMOTE_AUTO, when=_NO_RMCONTROL),
             Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_RICHMAT), "auto", advanced=True),
         ),
         validate=_richmat_errors,
+        seed=_rmcontrol_seed,
         imports=("beds.rmcontrol.products_2141",),
     ),
     BED_TYPE_BEST_MATTRESS_POWER: _asking(
@@ -7676,6 +7794,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             validate=_comfy_errors, seed=_comfy_seed, imports=("profiles.comfy",),
         ) for bed_type in (BED_TYPE_KOMFYD, BED_TYPE_COMFYDS)
     },
+    BED_TYPE_KOMFYD_SEATING: _asking(
+        BED_TYPE_KOMFYD_SEATING,
+        owns={**_BASE[BED_TYPE_KOMFYD_SEATING].owns, CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(CONF_KOMFYD_SEATING_CONFIGURED, default=False),),
+        check=_komfyd_seating_errors,
+        seed=_komfyd_seating_seed,
+        imports=("profiles.komfyd_seating",),
+    ),
     BED_TYPE_ISLEEP: _asking(
         BED_TYPE_ISLEEP,
         owns={
@@ -8824,19 +8951,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
             CONF_DISABLE_ANGLE_SENSING: False,
-            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
         },
-        questions=(_EXACT_NAME, Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED)),
-        validate=lambda data: (
-            {} if sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME))
-            else {CONF_BLE_DEVICE_NAME: "sleep_spa_saved_receiver"}
+        questions=(
+            _EXACT_NAME,
+            Question(CONF_PRODUCT_TYPE, sleep_spa.PRODUCTS, REQUIRED),
+            Question(CONF_PROTOCOL_VARIANT, sleep_spa.VARIANTS, "auto", advanced=True),
         ),
+        validate=_sleep_spa_errors,
         derive=lambda data: {
-            CONF_MOTOR_COUNT: 4 if data[CONF_PRODUCT_TYPE] == "s9000" else 3,
-            CONF_HAS_MASSAGE: sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)) == "j47",
+            CONF_MOTOR_COUNT: sleep_spa.motor_count(
+                sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)), data[CONF_PRODUCT_TYPE],
+            ),
+            CONF_HAS_MASSAGE: bool(
+                (receiver := sleep_spa.saved_receiver(data.get(CONF_BLE_DEVICE_NAME)))
+                and (receiver.cb25 or receiver.value == "cb37_common" and data[CONF_PRODUCT_TYPE] == "s5000")
+            ),
             CONF_BLE_DEVICE_NAME: data[CONF_BLE_DEVICE_NAME].strip(),
         },
-        title=lambda _data: "Sleep Spa Technology",
+        title=lambda data: (
+            sleep_spa.HISTORICAL_LABEL
+            if data.get(CONF_PROTOCOL_VARIANT) == sleep_spa.HISTORICAL_VARIANT
+            else sleep_spa.CURRENT_LABEL
+        ),
     ),
     # An ELEVATE may itself be the main of AdjustableM5X5 lifts.
     **{

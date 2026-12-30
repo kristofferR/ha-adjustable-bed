@@ -396,7 +396,9 @@ def _cst(variant: str) -> str:
         ("Rize Beds app", {const.BED_TYPE_RIZE}),
         ("Floyd Home", {_FLOYD}),
         ("ISleep", {const.BED_TYPE_ISLEEP}),
-        ("KomfyD", {const.BED_TYPE_KOMFYD}),
+        ("KomfyD", {const.BED_TYPE_KOMFYD, const.BED_TYPE_KOMFYD_SEATING}),
+        ("KomfyD app", {const.BED_TYPE_KOMFYD}),
+        ("KomfyD seating", {const.BED_TYPE_KOMFYD_SEATING}),
         ("ComfyDS", {const.BED_TYPE_COMFYDS}),
         ("Bed Connect", {const.BED_TYPE_LINAK}),
         # POWER BOB ULTRA-O (Okin CST), Power Bob Ultra (iFlex) and Power Bob Plus

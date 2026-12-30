@@ -2693,7 +2693,9 @@ be worked around by choosing an unrelated product.
 Choose **RMControl app** under Richmat, then select your exact product marked
 **RMControl 21.4.1**. The product choices with no version label continue to use
 the 21.3.7 route. **RMControl side** sets the side byte for framed controls.
-Nordic controls use a single byte.
+Nordic controls use a single byte. RNRN and V9RM offer separate Standard and
+Split head layouts. If the phone app shows a remote picker, select the model
+and remote together, for example **ZRS0 → B8TT**.
 
 The connection needs a write-with-response characteristic and a notification
 characteristic from the six RMControl services. If several services are
@@ -2706,11 +2708,24 @@ subscribes before sending Exit Limit. A new connection selects its own roles.
 - T5RN's **Massage off** sends the command that fires after a five-second hold
   in the phone app. The app's short press sends the same command as increasing
   head massage intensity, which Home Assistant labels as an alternate button.
-- RNRN has head and foot movement, a light toggle and the light duration
-  choices shown below. The timer requires the bed to report light support.
-- ADRM supports a countdown wake action. MXRN supports weekly wake actions.
-  Both expose the shared clock and alarm actions. Timezone synchronization
-  sends epoch seconds and a whole-hour zone followed by the local calendar.
+- RNRN has head and foot movement, massage, memory, a bed speaker and a
+  control-box lock. Split head adds synchronization. RNRN, PARN, LCRN and
+  V9RM Split head offer eight light colors once the bed reports light support.
+- The model's alarm modes appear through the shared clock and alarm actions.
+  The bed's capability reply enables the Settings alarm on most models.
+  PNRN and models with a Clock button have their own entry. Repeat-alarm models
+  support one-time or weekly alarms in slots 1 to 7. The
+  [repeat alarm list action](../SERVICES.md#rmcontrol_alarm_list) reads those
+  alarms, toggles a reported row when its command is distinct, and deletes all
+  alarms in a confirmed slot. Home Assistant keeps the selected link open to
+  collect replies and shows the list as unknown when a refresh returns none.
+- HNRN, HQRN, HSRN, HURN, M7RN and MJRN offer anti-snore settings after the bed
+  reports the required capability. Set 1 to 30 nudges or a duration from 5 to
+  30 minutes in steps of 5. D1RM and D9RM have a massage timer with Off, 10, 20
+  and 30 minute choices.
+- FWRM and WFRM offer desk height, a target height in centimetres, a display
+  unit selector, up/down, reset, three memory recalls and refresh. The app's
+  desk route uses its own frames even on a Nordic connection.
 - Holding movement starts on the first 100 ms tick. Releasing before that
   tick sends nothing. A press that started sends STOP on its command side
   and starting connection. A replacement connection does not receive the
@@ -2827,11 +2842,43 @@ preceding bytes. The receiver can fragment or combine records in a notification.
 | MXRN | Yoga position | Wake action | `6B` |  |
 | MXRN | Memory position 1 | Wake action | `2E` |  |
 | MXRN | Memory position 2 | Wake action | `2F` |  |
+| RNRN | USB music on/off | Tap | `6E 01 C4 00 33` | `C4` |
+| RNRN | Control box lock | Long press | `6E 01 84 00 F3` | `84` |
 | RNRN | Bed light | Tap | `6E 01 3C 00 AB` | `3C` |
+| RNRN | Bluetooth music on/off | Tap | `6E 01 D8 00 47` | `D8` |
+| RNRN | Music volume up | Tap | `6E 01 D4 00 43` | `D4` |
+| RNRN | Music volume down | Tap | `6E 01 D5 00 44` | `D5` |
+| RNRN | Music massage off | Tap | `6E 01 DC 00 4B` | `DC` |
+| RNRN | Music massage level 1 | Tap | `6E 01 DD 00 4C` | `DD` |
+| RNRN | Music massage level 2 | Tap | `6E 01 DE 00 4D` | `DE` |
+| RNRN | Music massage level 3 | Tap | `6E 01 DF 00 4E` | `DF` |
+| RNRN | Play or pause music | Tap | `6E 01 D7 00 46` | `D7` |
+| RNRN | Previous music track | Tap | `6E 01 D2 00 41` | `D2` |
+| RNRN | Next music track | Tap | `6E 01 D3 00 42` | `D3` |
 | RNRN | Head up | Hold | `6E 01 24 00 93` | `24` |
+| RNRN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
+| RNRN | Memory position 1 | Long press | `6E 01 2B 00 9A` | `2B` |
 | RNRN | Foot up | Hold | `6E 01 26 00 95` | `26` |
 | RNRN | Head down | Hold | `6E 01 25 00 94` | `25` |
+| RNRN | Motor reset | Tap | `6E 01 31 00 A0` | `31` |
 | RNRN | Foot down | Hold | `6E 01 27 00 96` | `27` |
+| RNRN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
+| RNRN | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
+| RNRN | Anti-snore | Tap | `6E 01 46 00 B5` | `46` |
+| RNRN | Anti-snore | Long press | `6E 01 69 00 D8` | `69` |
+| RNRN | Massage mode all off | Tap | `6E 01 5E 00 CD` | `5E` |
+| RNRN | Massage head off | Tap | `6E 01 98 00 07` | `98` |
+| RNRN | Massage head intensity mode 1 | Tap | `6E 01 99 00 08` | `99` |
+| RNRN | Massage head intensity mode 2 | Tap | `6E 01 9A 00 09` | `9A` |
+| RNRN | Massage head intensity mode 3 | Tap | `6E 01 9B 00 0A` | `9B` |
+| RNRN | Massage mode change | Tap | `6E 01 48 00 B7` | `48` |
+| RNRN | Massage foot off | Tap | `6E 01 9C 00 0B` | `9C` |
+| RNRN | Massage foot intensity mode 1 | Tap | `6E 01 9D 00 0C` | `9D` |
+| RNRN | Massage foot intensity mode 2 | Tap | `6E 01 9E 00 0D` | `9E` |
+| RNRN | Massage foot intensity mode 3 | Tap | `6E 01 9F 00 0E` | `9F` |
+| RNRN | Massage 10 minute timer | Tap | `6E 01 5F 00 CE` | `5F` |
+| RNRN | Massage 20 minute timer | Tap | `6E 01 63 00 D2` | `63` |
+| RNRN | Massage 30 minute timer | Tap | `6E 01 61 00 D0` | `61` |
 | T5RN | Zero gravity | Tap | `6E 01 45 00 B4` | `45` |
 | T5RN | Zero gravity | Long press | `6E 01 66 00 D5` | `66` |
 | T5RN | Memory position 1 | Tap | `6E 01 2E 00 9D` | `2E` |
@@ -2862,6 +2909,17 @@ preceding bytes. The receiver can fragment or combine records in a notification.
 | RNRN | 1 hr | `6E 0B 0E 10 97` |
 | RNRN | 4 hr | `6E 0B 38 40 F1` |
 | RNRN | 8 hr | `6E 0B 70 80 69` |
+
+| Product | Massage timer | Framed (left) | Nordic |
+|---|---|---|---|
+| D1RM | Off | `6E 01 5E 00 CD` | `5E` |
+| D1RM | 10 min | `6E 01 5F 00 CE` | `5F` |
+| D1RM | 20 min | `6E 01 63 00 D2` | `63` |
+| D1RM | 30 min | `6E 01 61 00 D0` | `61` |
+| D9RM | Off | `6E 01 8B 00 FA` | `8B` |
+| D9RM | 10 min | `6E 01 5F 00 CE` | `5F` |
+| D9RM | 20 min | `6E 01 63 00 D2` | `63` |
+| D9RM | 30 min | `6E 01 61 00 D0` | `61` |
 <!-- /generated -->
 
 #### Evidence
@@ -4040,11 +4098,21 @@ separate Bluetooth sleep sensor, which Home Assistant does not use.
 #### Setup
 
 Choose **Best Mattress Power Base app (2.0.1)** and select your exact model.
-For BM5000, the current app's model code uses the digit zero in **V0RM**.
-Choose the saved-receiver option **VORM** only for a receiver already known by
-that code. Both entries use a single base, without a split configuration.
-Existing installations of the **Best Mattress app** profile continue to use
-the [Richmat MH controls](#richmat-mh-apps).
+The six BM models match the app's picker. BM5000 uses the digit zero in
+**V0RM**. Select **VORM** only if your receiver is already known by that
+letter-O code. The other **Saved model** options require the exact model code
+from your existing app setup. Home Assistant stores the selection for this
+receiver. Existing **Best Mattress app** entries use the
+[Richmat MH controls](#richmat-mh-apps).
+
+QLRN and QSRN have standard and split-head choices. The split-head layouts
+offer a **Controlled side** selector on framed Bluetooth transports. Other
+saved models expose Left/Right or Left/Right/Both when their app has those
+choices. QLRN also offers **Synchronize bed sides**. BGRN and P5RN use the right-side key byte
+for movement and presets by default. A queued command keeps the side selected
+when Home Assistant accepted it. If a receiver reconnects using a transport
+that cannot carry the previous side, Home Assistant refuses the side-routed
+command until a framed connection is available again.
 
 A matching Bluetooth name can suggest this app in setup. The name and service
 do not select a model. The receiver uses Nordic UART or WiLinke W1 through W5.
@@ -4056,8 +4124,18 @@ also advertises that property.
 
 #### Controls
 
-All listed receivers offer back and leg movement and flat. These are the
-additional normal-menu controls available by model.
+The table describes the normal menu for the six picker models and saved
+VORM. Saved models use the controls from their own layouts. A version-one
+receiver with an empty alternate motor menu still offers its head arrows.
+CERM, ELRM, KWRM, LPRM, AMRN and 7IRM have version-one target angles.
+AMRN, 7IRM, KWRM and LPRM also have two adjustable massage gears.
+
+Tap a stock preset to recall it. Saving a supported preset or numbered memory
+requires explicit confirmation. BM5000 V0RM includes **Reset zero gravity
+position**. BM400 and BM500 include **Sleep soothing**. NYRN holds Zero
+Gravity and TV, and RERN holds Memories 1–3. Both models also hold Flat.
+These buttons support press-and-hold on the card and the
+`adjustable_bed.hold_control` action.
 
 <!-- generated:best-mattress-power-models -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -4067,16 +4145,17 @@ additional normal-menu controls available by model.
 | BM2000 (BFRM) | head feet | zero g, anti snore, tv, lounge | – | – | – | – |
 | BM3000 (UTRM) | head feet | anti snore, zero g, memory 1, memory 2 | – | Toggle | Strength, mode, timer | – |
 | BM4000 (VSRM) | pillow | zero g, anti snore, tv, memory 1 | Countdown | Toggle | Strength, mode, timer | – |
-| BM5000 (V0RM) | lumbar, pillow | zero g, lounge, tv | – | Toggle | Strength, mode, timer | – |
-| BM400 (MQRN) | lumbar | anti snore, zero g, tv, lounge, memory 1 | Countdown | Toggle | Strength, mode, timer | – |
-| BM500 (MTRN) | lumbar | anti snore, zero g, tv, memory 1 | Countdown | Toggle | Strength, mode, timer | Toggle |
-| BM5000 saved receiver (VORM) | lumbar, pillow | – | – | – | – | – |
+| BM5000 (V0RM) | lumbar, pillow | zero g, lounge, tv, Reset zero gravity position | – | Toggle | Strength, mode, timer | – |
+| BM400 (MQRN) | lumbar | anti snore, zero g, tv, lounge, memory 1, Sleep soothing | Repeat | Toggle | Strength, mode, timer | – |
+| BM500 (MTRN) | lumbar | anti snore, zero g, tv, memory 1, Sleep soothing | Repeat | Toggle | Strength, mode, timer | Toggle |
+| BM5000 saved receiver (VORM) | lumbar, pillow | zero g, anti snore, tv, memory 1, memory 2 | – | Toggle | Strength, mode | – |
 <!-- /generated -->
 
 The table shows framed keys on the default side. Nordic uses the opcode alone.
 On BM3000, the Stop massage button shares its wire key with the app's
 10-minute timer. The timer selector offers 20 and 30 minutes on this model.
-Pressing the button leaves the timer state unknown.
+Pressing the button leaves the timer state unknown. JARN offers 10, 20 and
+30 minutes through its preset menu.
 
 <!-- generated:best-mattress-power-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -4089,6 +4168,9 @@ Pressing the button leaves the timer state unknown.
 | pillow | 6E 01 00 3F AE | 6E 01 00 40 AF |
 | lumbar | 6E 01 00 3F AE | 6E 01 00 40 AF |
 | BM5000 lumbar | 6E 01 00 41 B0 | 6E 01 00 42 B1 |
+| Reset zero gravity position | 6E 01 00 62 D1 | – |
+| Sleep soothing | 6E 01 00 86 F5 | – |
+| Memory 3 (RERN) | 6E 01 00 30 9F | 6E 01 00 2D 9C |
 | zero g | 6E 01 00 45 B4 | 6E 01 00 66 D5 |
 | anti snore | 6E 01 00 46 B5 | 6E 01 00 69 D8 |
 | tv | 6E 01 00 58 C7 | 6E 01 00 64 D3 |
@@ -4102,20 +4184,19 @@ Pressing the button leaves the timer state unknown.
 
 #### Timing
 
-Movement starts on the first hold tick and refreshes until release. When the
-hold has sent movement, the controller releases it once on the original
-connection. Alarm-capable models synchronize the Unix time and whole-hour
-zone, then the local calendar. If the receiver announces the normal protocol
-version early, this happens before the ordinary probes. Otherwise it follows
-the version reply.
+A held motor or preset waits 100 ms before its first pulse. A finite timed
+move starts its movement window when Home Assistant submits that first BLE
+write. Releasing a hold after a pulse sends one STOP on the starting
+connection and side. A movement write has a one-second GATT timeout.
+STOP has its own one-second budget, including its wait for the writer.
+A timeout is reported as an error.
+The receiver's version and selected model determine which directions and
+presets are available. A newer conflicting move can supersede a command waiting
+for validation.
 
-Home Assistant checks the protocol version on every selected receiver before
-moving an additional motor, recalling or saving a memory, synchronizing the
-clock, or changing an alarm. On a sequential two-link pair, select one side
-for those actions. A newer conflicting move takes precedence while validation
-is pending. STOP prevents a pending alarm write from starting. Once the first
-alarm frame reaches the receiver, the controller finishes the setting on that
-link or reports a failure.
+Alarm-capable models synchronize the Unix time and whole-hour zone, then
+the local calendar. An early version announcement permits clock sync
+before the ordinary probes. Otherwise it follows the version reply.
 
 <!-- generated:best-mattress-power-probes -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -4143,17 +4224,51 @@ link or reports a failure.
 
 #### Notifications
 
-Common motor reports update the positions shown on the covers. Use the cover
-directions to move the bed. The version reply determines which menu commands
-are available. A version-one reply adds one sequence of bed mode, motor angle,
-massage mode and bed light queries. The model table describes the normal menu.
+Common motor reports update covers on axes the selected menu can move.
+A version-one reply adds one sequence of bed mode, motor angle, massage
+mode and bed light queries. Check the integration diagnostics for reported
+accessory, repeat-alarm and self-test data.
+
+The light acknowledgement can expose a light strip where the model
+supports one. RGB, warm/cool and groove strip layouts use their respective
+controls. Enter the strip timer in minutes. The Groove controller sends
+the total as two bytes and reads hours and minutes separately from the
+reply. For example, a five-hour timer sends `01 2C` and reports `05 00`.
+Light therapy adds preset colors and, where available, a timer
+and white, pink or brown bed sound. D1RN, E2RN and ENRN offer the USB music
+switch. Some models also offer a Speaker media player and Bluetooth music
+control. Play and Pause need a playback report from the current connection.
+Reconnecting clears the previous playback and input indicators. The anti-snore
+controls appear after an eligible model responds to its anti-snore status query.
 
 #### Services
 
-The receiver clock reply enables the shared `adjustable_bed.set_alarm`
-action on BM4000, BM400 and BM500. Choose a wake preset supported by that model.
-The action writes a one-time countdown in two parts and can cancel it.
-`adjustable_bed.sync_clock` sets the bed's clock.
+- **Wake alarm.** Use `adjustable_bed.set_alarm` after the bed responds to
+  its clock probe. BM4000 uses a one-time countdown. BM400 and BM500 use
+  alarm numbers 1–7. On repeating-alarm models, select the slot, wake
+  action and optional weekdays. Use **Confirm slot overwrite** when
+  setting a time. An off request with a time stores a disabled schedule.
+  An off request with just the slot deletes it. Enable the diagnostic
+  **Refresh wake alarms** button to read the list. Use
+  `adjustable_bed.sync_clock` to set the bed clock.
+- **Blanket.** On a saved HMRN, the blanket power report enables its
+  settings. Enable and press the diagnostic **Refresh blanket settings**
+  button before editing the settings switches.
+  `adjustable_bed.best_mattress_blanket` sets both zone temperatures or
+  delayed shutoff. `adjustable_bed.best_mattress_blanket_sleep`
+  sets or restores a sleep schedule for one zone. Restore uses that zone's
+  enable setting and temperature mode from the latest report at the time of
+  the write.
+- **Light strip.** Use `adjustable_bed.best_mattress_strip` to set the light
+  timer in minutes. Groove Strip models offer sound-reactive and color
+  modes as selects. Warm/cool models offer tone and brightness.
+- **After-sales.** `adjustable_bed.best_mattress_after_sales` accepts the
+  movement, Flat and Stop massage controls with **Enable after-sales
+  controls** set. Confirm a request that toggles the control box lock.
+  Home Assistant checks every selected receiver before sending a command.
+  For a sequential pair, select one side at a time. A replacement command
+  checks that side on the connection it will use after the previous movement
+  releases.
 
 #### Evidence
 

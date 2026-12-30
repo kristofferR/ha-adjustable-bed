@@ -326,6 +326,21 @@ async def test_save_needs_a_shown_colour_and_keeps_it_after_off(
     ]
 
 
+async def test_single_colour_light_keeps_its_model_specific_brightness_control(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    await _setup(hass, 10019)
+    light = _entity_id(hass, "light", "under_bed_lights")
+    state = hass.states.get(light)
+    assert state.state == "unknown"
+    assert state.attributes["supported_color_modes"] == ["onoff"]
+    level = _entity_id(hass, "number", "light_level")
+    assert await _call(
+        hass, mock_bleak_client, "number", "set_value", {"entity_id": level, "value": 64}
+    ) == [b"RGBSET 0:FFFFFF40"]
+    assert hass.states.get(light).state == "on"
+
+
 async def test_light_level_reports_and_powers_the_light(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):

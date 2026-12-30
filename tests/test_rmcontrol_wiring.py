@@ -1,6 +1,6 @@
 """Focused tests for the explicit RMControl opt-in and HA action boundary."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 import voluptuous as vol
@@ -204,8 +204,9 @@ async def test_snore_configuration_is_not_enable_switch(hass: HomeAssistant) -> 
     controller.rmcontrol_anti_snore_config = AsyncMock()
     controller.rmcontrol_anti_snore_switch = AsyncMock()
 
-    async def execute(call, supported, command):
+    async def execute(call, supported, command, validate):
         assert supported(controller)
+        validate(controller)
         await command(controller)
 
     data = ANTI_SNORE_SCHEMA(
@@ -218,6 +219,7 @@ async def test_snore_configuration_is_not_enable_switch(hass: HomeAssistant) -> 
     )
     with patch("custom_components.adjustable_bed.beds.rmcontrol.services._execute", side_effect=execute):
         await handle_rmcontrol_anti_snore(ServiceCall(hass, DOMAIN, "rmcontrol_anti_snore", data))
+    assert controller.validate_anti_snore_config.call_args_list == [call("count", 3)] * 2
     controller.rmcontrol_anti_snore_config.assert_awaited_once_with("count", 3)
     controller.rmcontrol_anti_snore_switch.assert_not_awaited()
 

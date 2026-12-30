@@ -102,7 +102,7 @@ _FOLLOW_REPLY_SECONDS = 1.0
 _FOLLOW_ASKS = 2
 _FOLLOW_BOUND_SECONDS = 90.0
 # How long the next command waits for the answer to a release already under way.
-_RELEASE_ANSWER_SECONDS = 0.5
+RELEASE_ANSWER_SECONDS = 0.5
 
 CONTROLLER_GESTURE_RELEASE: ContextVar[bool] = ContextVar("controller_gesture_release", default=False)
 MOVEMENT_RELEASE: ContextVar[bool] = ContextVar("movement_release", default=False)
@@ -830,7 +830,7 @@ class BedController(GattWriter):
                 failure = err
 
         try:
-            await settled_within(run(), _RELEASE_ANSWER_SECONDS)
+            await settled_within(run(), RELEASE_ANSWER_SECONDS)
         except asyncio.CancelledError:
             if failure is not None:
                 notify_release_failed(self._coordinator)
@@ -2765,8 +2765,8 @@ class BedController(GattWriter):
         """
         return None
 
-    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
-        """Read the current link options before evaluating ``alarm_capability``."""
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> tuple[int, int] | None:
+        """Read current link options and optionally return a prepared record identity."""
         return None
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:

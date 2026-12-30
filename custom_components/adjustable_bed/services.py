@@ -48,7 +48,9 @@ from homeassistant.util import dt as dt_util
 
 from .adapter import select_adapter
 from .alarm import (
+    ALARM_LIGHT_COLORS,
     ALARM_LIGHT_EFFECTS,
+    ALARM_MASSAGE_MODES,
     ALARM_SOUNDS,
     ALARM_WRITE_ADMISSION,
     MASSAGE_ZONES,
@@ -2535,6 +2537,8 @@ async def _timed_move_plan(
                         await end_movement(lambda: _stop_fn(ctrl))
 
                 controller_timed_out = False
+                travel_expired = False
+                fallback_released = False
                 try:
                     await ctrl.prepare_for_movement()
                     if _hold_control is not None:
@@ -2553,6 +2557,7 @@ async def _timed_move_plan(
                         except TimeoutError:
                             if controller_timed_out or not deadline.expired():
                                 raise
+                            travel_expired = True
                 finally:
                     # Release is outside the movement ceiling. Keep the wire lane
                     # until it settles even if the caller is cancelled during STOP.
@@ -2560,12 +2565,18 @@ async def _timed_move_plan(
                     # Leave a completed controller release for its admitted
                     # external STOP owner to consume after this wrapper returns.
                     if ctrl.timed_move_owns_release is not True and (context is None or not context.cleanup_stop_sent):
+                        writes_before = context.write_count if context is not None else 0
                         stop_task = asyncio.create_task(release_on_origin())
                         try:
                             await asyncio.shield(stop_task)
                         except asyncio.CancelledError:
                             await stop_task
                             raise
+                        # A skipped fallback (for example on a replaced link)
+                        # cannot recover a failed controller release.
+                        fallback_released = context is not None and context.write_count > writes_before
+                if travel_expired and context is not None and not fallback_released:
+                    context.raise_if_release_failed()
 
         return (
             timed_movement,
@@ -4248,6 +4259,8 @@ def _check_alarm(
         raise invalid("alarm_sound_not_supported", device_name=device_name, sound=alarm.sound)
     for name, value, choices in (
         ("light_effect", alarm.light_effect, capability.light_effects),
+        ("light_color", alarm.light_color, capability.light_colors),
+        ("massage_mode", alarm.massage_mode, capability.massage_modes),
         ("light_duration", alarm.light_duration, capability.light_durations),
     ):
         if name in given and value not in choices:
@@ -4381,9 +4394,15 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     # Each physical side's scheduling and any options that need a live read.
     plans: dict[int, AlarmCapability] = {}
     live_capabilities: set[int] = set()
+    prepared_records: dict[int, tuple[int, int]] = {}
 
     def validate_alarm(target: BedChild, controller: BedController) -> AlarmRequest:
-        return _check_alarm(target.name, controller, alarm, given)
+        request = _check_alarm(target.name, controller, alarm, given)
+        if (identity := prepared_records.get(id(target))) is not None:
+            request = dataclasses.replace(request, record_identity=identity)
+            if controller.alarm_record_identity(request) != identity:
+                raise _bed_changed()
+        return request
 
     # Released sequential pairs require Yoga in both saved capability snapshots,
     # on both preparation links and again at each write. Never relax the first
@@ -4407,7 +4426,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         if controller.alarm_capability_requires_live is True:
             await controller.async_prepare_alarm_capability()
         if links.requires_live(controller):
-            await controller.prepare_alarm_capability(alarm)
+            identity = await controller.prepare_alarm_capability(alarm)
+            if identity is not None:
+                prepared_records[id(target)] = identity
         capability = controller.alarm_capability
         if capability is None:
             raise invalid("alarm_not_supported", device_name=target.name)
@@ -4445,7 +4466,8 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         )
         try:
             finished = await _write_checked_alarms(
-                call, selection, plans, live_capabilities, alarm, given, links
+                call, selection, plans, live_capabilities, alarm, given, links,
+                validate_alarm, prepared_records,
             )
         except BaseException:
             await _release_preflighted(preflighted)
@@ -4481,6 +4503,8 @@ async def _write_checked_alarms(
     alarm: AlarmRequest,
     given: Collection[str],
     links: _LiveCommandChecks,
+    validate_prepared: Callable[[BedChild, BedController], AlarmRequest],
+    prepared_records: Mapping[int, tuple[int, int]],
 ) -> bool:
     """Prepare every side, verify the whole selection, then write each target.
 
@@ -4495,7 +4519,7 @@ async def _write_checked_alarms(
         links.require_current()
         sessions.update({
             id(child): _CheckedSession(
-                controller, _connection_generation(child), _check_alarm(child.name, controller, alarm, given),
+                controller, _connection_generation(child), validate_prepared(child, controller),
             )
             for child, (controller, _session) in links.pending.items()
         })
@@ -4672,9 +4696,21 @@ async def _write_checked_alarms(
                 if not unchanged(admitted):
                     raise _AlarmWriteStopped
 
+            def submitted_setting(submitted: bool) -> None:
+                # A receiver may refresh its prepared list immediately after this write.
+                if submitted:
+                    written.add(id(child))
+                    links.finished(controller)
+                else:
+                    written.discard(id(child))
+                    links.record(child, controller)
+
             try:
                 with (
-                    check_first_frame(admit_first_setting) as admit,
+                    check_first_frame(
+                        admit_first_setting,
+                        on_submission=submitted_setting if id(child) in prepared_records else None,
+                    ) as admit,
                     ALARM_WRITE_ADMISSION.set(admit),
                 ):
                     await controller.configure_alarm(request)
@@ -5099,6 +5135,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.baseremote.services import register_services as register_baseremote_services
     from .beds.bedgear.services import async_register_bedgear_services
     from .beds.bedtech.services import register_services as register_bedtech_services
+    from .beds.best_mattress_power.services import (
+        register_services as register_best_mattress_services,
+    )
     from .beds.bryte.services import register_services as register_bryte_services
     from .beds.casper_base.services import async_register_casper_base_services
     from .beds.cheerssleep.services import register_services as register_cheerssleep_services
@@ -5230,6 +5269,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
 
     return (
         register_vibradorm_services,
+        register_best_mattress_services,
         register_thrivesleep_services,
         async_register_ambient_services,
         async_register_bedgear_services,
@@ -5533,6 +5573,8 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional(ATTR_SOUND): vol.In(ALARM_SOUNDS),
                 vol.Optional("light"): cv.boolean,
                 vol.Optional("light_effect"): vol.In(ALARM_LIGHT_EFFECTS),
+                vol.Optional("light_color"): vol.In(ALARM_LIGHT_COLORS),
+                vol.Optional("massage_mode"): vol.In(ALARM_MASSAGE_MODES),
                 vol.Optional("light_duration"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirm_custom_position"): cv.boolean,
                 vol.Optional("confirm_slot_overwrite"): cv.boolean,

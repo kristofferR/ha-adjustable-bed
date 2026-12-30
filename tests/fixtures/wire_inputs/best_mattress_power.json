@@ -99,6 +99,67 @@
     "best_mattress_power:nordic": {
       "bed_type": "best_mattress_power",
       "protocol_variant": "MTRN"
+    },
+    "best_mattress_power:HMRN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "HMRN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:D1RN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "D1RN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:QLRN_split_head": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "QLRN_split_head",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:KWRM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "KWRM",
+      "layout_id": "best_mattress_power",
+      "receiver_options": {
+        "version": 1
+      }
+    },
+    "best_mattress_power:RERN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "RERN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:NYRN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "NYRN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:J3RN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "J3RN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:legacy-strip": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "VSRM",
+      "layout_id": "best_mattress_power",
+      "receiver_options": {
+        "strip": true
+      }
+    },
+    "best_mattress_power:JZRN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "JZRN",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:CFRM": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "CFRM",
+      "layout_id": "best_mattress_power"
+    },
+    "best_mattress_power:JARN": {
+      "bed_type": "best_mattress_power",
+      "protocol_variant": "JARN",
+      "layout_id": "best_mattress_power"
     }
   }
 }

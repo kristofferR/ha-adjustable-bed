@@ -2,10 +2,19 @@
 
 from scripts.wire_calls import cover, method, set_value, steps, stop
 
-from . import Notify, Recipe, Route
+from . import Notify, ReadDenied, Recipe, Route
 
 _NUS = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _SONIC = "0000ff99-0000-1000-8000-00805f9b34fb"
+_DESK = "00001002-0000-1000-8000-00805f9b34fb"
+_REVISION = "00002a28-0000-1000-8000-00805f9b34fb"
+_MAKER = "00002a29-0000-1000-8000-00805f9b34fb"
+_CB24_VARIANTS = frozenset(("cb2420", "cb1221", "cb1221_light", "cb2422", "cb2442", "cb2454", "cb2420_open"))
+_F23_VARIANTS = frozenset(("f23", "cb254257", "cb254206", "kneading"))
+_CB25_VARIANTS = frozenset(("cb25_star", "cb254202")) | _F23_VARIANTS
+_DESK_VARIANTS = frozenset(("desk_bt", "dot_desk"))
+_TV_VARIANTS = frozenset(("topsky", "topsky_73p", "dot_tv"))
+_PASSIVE = _CB24_VARIANTS | _CB25_VARIANTS | _DESK_VARIANTS | _TV_VARIANTS | {"cb37", "elevate", "dot_sonic"}
 
 _CB37 = bytes.fromhex("2a000005810901ffff00002225124b")
 _SOFTWARE = bytes.fromhex("2a0000058200")
@@ -27,7 +36,7 @@ class Receiver:
 
     def __init__(self, variant: str, options: dict) -> None:
         self.variant = variant
-        self.notify_uuid = _SONIC if variant == "dot_sonic" else _NUS
+        self.notify_uuid = {"dot_sonic": _SONIC, "dot_desk": _DESK}.get(variant, _NUS)
         self.motion: dict[int, tuple[int, int, int]] = {}
         self.positions = {1: [50, 50, 50], 2: [50, 50, 50]}
         self.locked = {1: False, 2: False}
@@ -36,6 +45,7 @@ class Receiver:
         self.timers = dict.fromkeys(self.thermal, 15)
         self.modes = {1: 1, 2: 1}
         self.sonic_on = dict.fromkeys((1, 2), options.get("sonic_initially_on", True))
+        self.stereo = dict.fromkeys((1, 2), 1)
         self.have_notify = False
         self.options = options
         self.programming = False
@@ -46,10 +56,21 @@ class Receiver:
             if uuid != self.notify_uuid:
                 raise ValueError(f"Unexpected subscription {uuid}")
             self.have_notify = True
+            self._initial_feedback(notify)
         elif action in ("unsubscribe", "disconnect"):
             self.have_notify = False
         elif action == "write":
             self._write(data, now_ms, notify)
+        elif action == "read":
+            if self.variant not in _CB25_VARIANTS | {"elevate"}:
+                raise ValueError(f"Unexpected Device Information read on {self.variant}")
+            if uuid == _REVISION:
+                return b"175"
+            if uuid == _MAKER and self.variant != "elevate":
+                if self.options.get("manufacturer_error"):
+                    raise ReadDenied("Manufacturer name unavailable")
+                return self.options.get("manufacturer", "sTaR").encode()
+            raise ValueError(f"Unexpected Device Information read {uuid}")
         elif action not in ("before", "after"):
             raise ValueError(f"Unexpected receiver {action} on {uuid}")
         return b""
@@ -57,6 +78,27 @@ class Receiver:
     def _publish(self, value: bytes, notify: Notify) -> None:
         if self.have_notify:
             notify(self.notify_uuid, value)
+
+    def _initial_feedback(self, notify: Notify) -> None:
+        if self.variant in _TV_VARIANTS:
+            self._publish(bytes.fromhex("aea700000400010000"), notify)
+        elif self.variant in _CB25_VARIANTS:
+            self._publish(bytes.fromhex("a50d00001122334455667700000000000001"), notify)
+            self._publish(bytes.fromhex("a50b000000003527010032320500130000000000"), notify)
+            if self.variant == "kneading":
+                self._publish(bytes.fromhex("a50f00010101001e"), notify)
+            if self.variant == "cb254257":
+                self._publish(bytes.fromhex("5abc10020000"), notify)
+        elif self.variant in _CB24_VARIANTS:
+            status = "b0" if self.variant in ("cb2420", "cb2420_open") else "0b"
+            self._publish(bytes.fromhex(f"a5{status}0000012c00020600000000010000"), notify)
+        elif self.variant == "dot_air":
+            self._publish(_reply(1, 6, 7, bytes((1, 10, 9, 10, 100, 120, 2))), notify)
+            self._publish(bytes.fromhex("a55a00ff0e01f00102040104010902031001050201020304"), notify)
+        elif self.variant == "dot_sonic":
+            self._publish(bytes.fromhex("a55a0002120c01010001020000001f0000000000fa00016e0003"), notify)
+        elif self.variant == "yoga_5":
+            self._publish(_reply(1, 10, 1, bytes((1, 15, 8, 50))), notify)
 
     def _travel(self, seat: int, direction: tuple[int, int] | None, now: int) -> None:
         if (previous := self.motion.pop(seat, None)) is not None:
@@ -70,7 +112,7 @@ class Receiver:
     def _write(self, data: bytes, now: int, notify: Notify) -> None:
         if self.variant == "cb37":
             if data in (_CB37, bytes.fromhex("2a000005810902ffff00002225124b")):
-                page = 1 if data == _CB37 else 2
+                page = self.options.get("primary_page", 1) if data == _CB37 else 2
                 reply = bytearray(_CB37_RESPONSE)
                 reply[7] = page
                 self._publish(bytes(reply), notify)
@@ -79,9 +121,17 @@ class Receiver:
             elif data[:6] != bytes.fromhex("aa0000030108") or len(data) != 14:
                 raise ValueError(f"Unexpected CB37 write {data.hex()}")
             return
-        if self.variant == "elevate":
-            if data != bytes.fromhex("5a0b00a5"):
-                raise ValueError(f"Unexpected Elevate write {data.hex()}")
+        if self.variant in _CB25_VARIANTS | {"elevate"}:
+            if data == bytes.fromhex("5a0b00a5"):
+                if self.variant == "elevate" or self.options.get("manufacturer", "star").lower() == "star":
+                    return
+            if self.variant in _F23_VARIANTS and len(data) == 11 and data[:3] == b"\x5a\x14\x07" and data[-1] == 0xA5:
+                return
+            raise ValueError(f"Unexpected Star write {data.hex()}")
+        if self.variant in _DESK_VARIANTS:
+            if data != bytes.fromhex("0000aa1000000055"):
+                raise ValueError(f"Unexpected desk startup write {data.hex()}")
+            self._publish(bytes.fromhex("aa0a003701"), notify)
             return
         if self.variant.startswith("dot_0") or self.variant == "palliser":
             self._legacy(data, now, notify)
@@ -116,11 +166,14 @@ class Receiver:
         elif group == 12:
             if opcode == 1:
                 mode = 1 if self.variant == "dot_sonic" else 3
-                report = bytes((self.sonic_on[seat],)) + _SONIC_FEEDBACK_TAIL
-                self._publish(_reply(seat, group, 1, report, mode=mode), notify)
+                report = bytearray(bytes((self.sonic_on[seat],)) + _SONIC_FEEDBACK_TAIL)
+                report[2] = self.stereo[seat]
+                self._publish(_reply(seat, group, 1, bytes(report), mode=mode), notify)
             elif opcode in (6, 7):
                 self.sonic_on[seat] = opcode == 6
-            elif opcode not in (2, 3, 8, 9, 10, 16, 17, 18, 19, 23, 25, 26, 30, 33, 35):
+            elif opcode in (8, 9, 10):
+                self.stereo[seat] = {8: 1, 9: 3, 10: 0}[opcode]
+            elif opcode not in (2, 3, 16, 17, 18, 19, 23, 25, 26, 30, 33, 35):
                 raise ValueError(f"Unexpected sound operation {data.hex()}")
         else:
             raise ValueError(f"Unexpected seating operation {data.hex()}")
@@ -146,7 +199,10 @@ class Receiver:
 
     def _legacy(self, data: bytes, now: int, notify: Notify) -> None:
         if data == b"\x00\xb0":
-            self._publish(bytes((0xA5, 0x0B, 0, self.locked[1], 0, self.modes[1], 0, 0)), notify)
+            reply = bytes((0xA5, 0x0B, 0, self.locked[1], 0, self.modes[1], 0, 0))
+            if self.variant == "palliser":
+                reply += bytes.fromhex("00003366772a01")
+            self._publish(reply, notify)
             return
         if len(data) != 7 or data[:2] != b"\x05\x02":
             raise ValueError(f"Unexpected legacy write {data.hex()}")
@@ -191,12 +247,12 @@ class Receiver:
             if name == "sync_clock":
                 return "The receiver exposes no writer for the clock frame."
         if not declared and error == "ServiceValidationError":
-            if self.variant in ("dot_sonic", "cb37", "elevate") and name in (
+            if self.variant in _PASSIVE and name in (
                 "back_up",
                 "back_down",
             ):
                 return "The receiver has no seat motor interface."
-            if self.variant in ("dot_00", "dot_sonic", "cb37", "elevate") and name in (
+            if self.variant in _PASSIVE | {"dot_00"} and name in (
                 "memory_recall_1",
                 "memory_program_1",
             ):
@@ -279,12 +335,16 @@ def build(route: Route) -> Recipe | None:
         )
     early_version = variant == "ashley" and route.receiver_options.get("early_version")
     wait = 12200 if variant == "cb37" else 300
-    startup = ("async_on_connect",) if early_version else ("async_on_connect", {"wait_ms": wait})
-    motor = variant not in ("dot_sonic", "cb37", "elevate")
+    immediate_clock = variant in _F23_VARIANTS
+    if early_version or immediate_clock:
+        startup = ("async_on_connect",)
+    else:
+        startup = ("async_on_connect", {"wait_ms": wait})
+    motor = variant not in _PASSIVE
     return Recipe(
         Receiver(variant, dict(route.receiver_options)),
         startup=startup,
-        first_command="cover:recline_open" if early_version else None,
+        first_command="cover:recline_open" if early_version else "sync_clock" if immediate_clock else None,
         blocked_hold=not motor,
         lease_control="recline_out" if motor else None,
         renew=(1200, 800) if motor else None,

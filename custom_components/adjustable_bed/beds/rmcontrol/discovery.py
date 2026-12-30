@@ -34,3 +34,26 @@ def scan_words(app: str) -> tuple[str, ...]:
 def scan_matches(app: str, name: str | None) -> bool:
     """Whether the app lists a bed advertising this name."""
     return name is not None and any(word in name for word in scan_words(app))
+
+
+@cache
+def current_scan_words() -> tuple[str, ...]:
+    from .products_2141 import scan_products
+
+    return (*KEYWORDS, *sorted(scan_products()))
+
+
+def current_suggested_product(name: str, *, russian: bool = False) -> str | None:
+    """Resolve the advertising prefix only after the 21.4.1 scan and flavor gates."""
+    from .products_2141 import LAYOUT_PRODUCTS, product_choices
+
+    if not any(word in name for word in current_scan_words()) or len(name) < 4:
+        return None
+    # Keyword-only results still require a product choice. A chooser or
+    # split-head product also needs the user to pick its effective layout.
+    code = name[:4]
+    if russian and code == "OTRM":
+        code = "O0RM"
+    if code in product_choices() and code not in LAYOUT_PRODUCTS:
+        return code
+    return None

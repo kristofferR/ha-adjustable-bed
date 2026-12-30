@@ -245,6 +245,33 @@
  "binary_sensor:flexirest_zero_g_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:flexsteel_cup_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_heat_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_kneading_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_leg_massage_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_massage_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_moving": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_rgb_light_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:flexsteel_sonic_active": {
+  "card_section": "hidden"
+ },
  "binary_sensor:flexsteel_sonic_online": {
   "card_section": "hidden"
  },
@@ -541,6 +568,9 @@
  },
  "binary_sensor:sleep_spa_light_on": {
   "card_section": "lighting"
+ },
+ "binary_sensor:sleep_spa_massage_active": {
+  "card_section": "hidden"
  },
  "binary_sensor:sleep_spa_moving": {
   "card_section": "hidden"
@@ -2781,6 +2811,51 @@
  "button:kingkoil_status_query": {
   "card_section": "utility"
  },
+ "button:komfyd_seating_footrest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "button:komfyd_seating_footrest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "button:komfyd_seating_headrest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "button:komfyd_seating_headrest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "button:komfyd_seating_lock": {
+  "card_section": "utility"
+ },
+ "button:komfyd_seating_lumbar_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_lumbar"
+ },
+ "button:komfyd_seating_lumbar_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_lumbar"
+ },
+ "button:komfyd_seating_query": {
+  "card_section": "hidden"
+ },
+ "button:komfyd_seating_reclined": {
+  "card_section": "presets"
+ },
+ "button:komfyd_seating_unlock": {
+  "card_section": "utility"
+ },
+ "button:komfyd_seating_upright": {
+  "card_section": "presets"
+ },
  "button:konfurt_massage": {
   "card_section": "massage"
  },
@@ -4696,10 +4771,6 @@
   "card_role": "up",
   "card_motor": "sleep_spa_lumbar"
  },
- "button:sleep_spa_next": {
-  "card_section": "audio",
-  "card_role": "next"
- },
  "button:sleep_spa_pillow_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4709,14 +4780,6 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "sleep_spa_pillow"
- },
- "button:sleep_spa_play": {
-  "card_section": "audio",
-  "card_role": "play_pause"
- },
- "button:sleep_spa_previous": {
-  "card_section": "audio",
-  "card_role": "previous"
  },
  "button:sleep_spa_reading": {
   "card_section": "presets"
@@ -6424,6 +6487,18 @@
   "card_section": "motors",
   "card_motor": "kingkoil_head_b"
  },
+ "cover:komfyd_seating_footrest": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "cover:komfyd_seating_headrest": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "cover:komfyd_seating_lumbar": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_lumbar"
+ },
  "cover:langjue_foot": {
   "card_section": "motors",
   "card_motor": "langjue_foot"
@@ -6491,6 +6566,10 @@
  "cover:lumbar_lower": {
   "card_section": "motors",
   "card_motor": "lumbar_lower"
+ },
+ "cover:lumbar_pillow": {
+  "card_section": "motors",
+  "card_motor": "lumbar_pillow"
  },
  "cover:lumbar_upper": {
   "card_section": "motors",
@@ -6643,6 +6722,10 @@
  "cover:pillow": {
   "card_section": "motors",
   "card_motor": "pillow"
+ },
+ "cover:pillow_2": {
+  "card_section": "motors",
+  "card_motor": "pillow_2"
  },
  "cover:qms_trimix_back": {
   "card_section": "motors",
@@ -8059,6 +8142,9 @@
   "card_section": "motors",
   "card_motor": "right_back"
  },
+ "number:rmcontrol_desk_target_height": {
+  "card_section": "utility"
+ },
  "number:sensai_left_back_firmness": {
   "card_section": "firmness"
  },
@@ -8177,6 +8263,9 @@
  "number:sleep_spa_back_position": {
   "card_section": "motors",
   "card_motor": "sleep_spa_back"
+ },
+ "number:sleep_spa_both": {
+  "card_section": "massage"
  },
  "number:sleep_spa_cutoff": {
   "card_section": "audio"
@@ -8758,6 +8847,27 @@
  "select:bedsmart_side": {
   "card_section": "motors"
  },
+ "select:best_mattress_color_mode": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_groove_mode": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_snore_position": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_strip_tone": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_color": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_sound": {
+  "card_section": "utility"
+ },
+ "select:best_mattress_therapy_timer": {
+  "card_section": "utility"
+ },
  "select:bevmarks_massage_mode": {
   "card_section": "massage"
  },
@@ -8971,6 +9081,9 @@
  "select:flexsteel_air_mode": {
   "card_section": "utility"
  },
+ "select:flexsteel_air_pattern": {
+  "card_section": "utility"
+ },
  "select:flexsteel_playback_mode": {
   "card_section": "audio"
  },
@@ -9106,6 +9219,9 @@
  },
  "select:kingsdown_right_preset": {
   "card_section": "firmness"
+ },
+ "select:komfyd_active_seat": {
+  "card_section": "utility"
  },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
@@ -9357,6 +9473,18 @@
  },
  "select:rmbed_control_mode": {
   "card_section": "utility"
+ },
+ "select:rmcontrol_anti_snore_count": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_anti_snore_time": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_desk_unit": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_light_color": {
+  "card_section": "lighting"
  },
  "select:ruf_richmat_legacy_command_mode": {
   "card_section": "utility"
@@ -10094,6 +10222,12 @@
  "sensor:berun_massage_timer_index": {
   "card_section": "hidden"
  },
+ "sensor:best_mattress_speaker_bluetooth": {
+  "card_section": "hidden"
+ },
+ "sensor:best_mattress_speaker_usb": {
+  "card_section": "hidden"
+ },
  "sensor:betterliving2_massage_feet": {
   "card_section": "massage"
  },
@@ -10653,10 +10787,31 @@
  "sensor:flexirest_wave": {
   "card_section": "hidden"
  },
+ "sensor:flexsteel_foot_position": {
+  "card_section": "hidden"
+ },
  "sensor:flexsteel_hardware": {
   "card_section": "hidden"
  },
+ "sensor:flexsteel_head_position": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_lumbar_position": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_receiver_model": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_receiver_motor_count": {
+  "card_section": "hidden"
+ },
  "sensor:flexsteel_software": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_tv_horizontal": {
+  "card_section": "hidden"
+ },
+ "sensor:flexsteel_tv_vertical": {
   "card_section": "hidden"
  },
  "sensor:fsm_relax_hardware_version": {
@@ -11055,6 +11210,9 @@
  },
  "sensor:kingkoil_timer_ui": {
   "card_section": "massage"
+ },
+ "sensor:komfyd_seating_lock_status": {
+  "card_section": "hidden"
  },
  "sensor:konfurt_alarm_hour": {
   "card_section": "hidden"
@@ -11771,6 +11929,9 @@
  "sensor:rize_remedy_ii_save_acknowledged": {
   "card_section": "utility"
  },
+ "sensor:rmcontrol_alarms": {
+  "card_section": "hidden"
+ },
  "sensor:ronco_motion_alarm": {
   "card_section": "hidden"
  },
@@ -12020,10 +12181,22 @@
  "sensor:sleep_smarter_firmware": {
   "card_section": "hidden"
  },
+ "sensor:sleep_spa_foot": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_spa_head": {
+  "card_section": "hidden"
+ },
  "sensor:sleep_spa_input": {
   "card_section": "hidden"
  },
+ "sensor:sleep_spa_massage_remaining": {
+  "card_section": "hidden"
+ },
  "sensor:sleep_spa_model": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_spa_revision": {
   "card_section": "hidden"
  },
  "sensor:sleep_spa_usb_track": {
@@ -13625,6 +13798,9 @@
   "card_section": "utility"
  },
  "switch:rize_motion": {
+  "card_section": "utility"
+ },
+ "switch:rmcontrol_anti_snore": {
   "card_section": "utility"
  },
  "switch:ruf_richmat_sleep_left_intervention": {

@@ -609,6 +609,16 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = DEFAULT_LAYOUTS[bed_type]
     if bed_type == const.BED_TYPE_SYMPHONY_SLEEP:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "600E", const.CONF_PROTOCOL_VARIANT: "box1"})
+    if bed_type == const.BED_TYPE_KOMFYD_SEATING:
+        coordinator.entry.data.update({
+            "address": coordinator.address,
+            const.CONF_PRODUCT_TYPE: 5,
+            const.CONF_KAIDI_ROOM_ID: 0x12345678,
+            const.CONF_KAIDI_SOFA_ACU_NO: 0x1823,
+            const.CONF_KOMFYD_SEATING_RECEIVER: coordinator.address,
+            const.CONF_KOMFYD_SEATING_CONFIGURED: True,
+        })
+
     if bed_type in (const.BED_TYPE_ISLEEP, const.BED_TYPE_RIZE, const.BED_TYPE_KOMFYD, const.BED_TYPE_COMFYDS):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PRODUCT_TYPE: 129, const.CONF_KAIDI_ROOM_ID: 10000})
     if bed_type == const.BED_TYPE_ERGOMOTION_SYNC:

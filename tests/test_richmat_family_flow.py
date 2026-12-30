@@ -252,13 +252,16 @@ async def test_rmcontrol_asks_its_product_and_side(hass):
     result, _finish = await answer(flow, "rmcontrol")
     assert result["step_id"] == "profile_questions"
     shown = fields(result)
-    # The product has no default: the app's exact code is required.
-    assert isinstance(shown[const.CONF_RMCONTROL_PRODUCT], vol.Required)
-    assert flow._manual_data[const.CONF_RMCONTROL_PRODUCT] is None
-    assert shown[const.CONF_RMCONTROL_SIDE].visible == {
-        "field": const.CONF_RMCONTROL_PRODUCT,
-        "operator": "exists",
-    }
+    # The current app's name rules suggest a product, and setup accepts a manual choice.
+    assert isinstance(shown[const.CONF_RMCONTROL_PRODUCT], vol.Optional)
+    assert flow._manual_data[const.CONF_RMCONTROL_PRODUCT] == "21.4.1:BURM"
+    assert shown[const.CONF_RMCONTROL_SIDE].visible == [
+        {"field": const.CONF_RMCONTROL_PRODUCT, "operator": "exists"},
+        *(
+            {"field": const.CONF_RMCONTROL_PRODUCT, "operator": "not_eq", "value": desk}
+            for desk in ("21.4.1:FWRM", "21.4.1:WFRM")
+        ),
+    ]
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_profile_questions(
             {const.CONF_RMCONTROL_PRODUCT: "A3RM", const.CONF_RMCONTROL_SIDE: "right"}
@@ -270,6 +273,18 @@ async def test_rmcontrol_asks_its_product_and_side(hass):
     )
     # The form's own settings stay.
     assert saved[const.CONF_MOTOR_COUNT] == 3
+
+
+@pytest.mark.parametrize("product", ["FWRM", "WFRM"])
+async def test_rmcontrol_desk_can_complete_setup_without_a_side_answer(hass, product):
+    flow = setup_flow(hass, name=f"{product} Desk")
+    result, _finish = await answer(flow, "rmcontrol")
+    assert result["step_id"] == "profile_questions"
+    selected = f"21.4.1:{product}"
+    assert flow._manual_data[const.CONF_RMCONTROL_PRODUCT] == selected
+    with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
+        await flow.async_step_profile_questions({const.CONF_RMCONTROL_PRODUCT: selected})
+    assert finish.call_args.args[0][const.CONF_RMCONTROL_PRODUCT] == selected
 
 
 @pytest.mark.parametrize(

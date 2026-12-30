@@ -189,6 +189,7 @@ from .const import (
     BED_TYPE_KINGSDOWN,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -589,6 +590,7 @@ from .profiles import (
     relax_remote,
     reverie_remote,
     sleep_smarter,
+    sleep_spa,
     ss_sleep,
     swiss_sense,
 )
@@ -1337,6 +1339,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RIZE: "Rize Beds app",
     BED_TYPE_ISLEEP: "ISleep app",
     BED_TYPE_KOMFYD: "KomfyD app",
+    BED_TYPE_KOMFYD_SEATING: "KomfyD seating",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
     BED_TYPE_AI_MATTRESS: "AI MATTRESS (Cloud Steward)",
@@ -1415,7 +1418,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEP_NUMBER: "Sleep Number Fuzion (Climate 360, FlexFit)",
     BED_TYPE_SLEEP_NUMBER_MCR: "Sleep Number older base (i8, 360 FlexFit 2)",
     BED_TYPE_SLEEPSTAR: "SleepSpa S9000AI (SLEEPSTAR)",
-    BED_TYPE_SLEEP_SPA: "Sleep Spa Technology (S5000 / S9000)",
+    BED_TYPE_SLEEP_SPA: sleep_spa.CURRENT_LABEL,
     BED_TYPE_SLEEPYS_BOX15: "Sleepy's Elite BOX15 control box",
     BED_TYPE_SLEEPYS_BOX24: "Sleepy's Elite BOX24 control box",
     BED_TYPE_SLEEPYS_BOX25: "Sleepy's Elite BOX25 control box",
@@ -1468,6 +1471,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_SLEEP_SPA, sleep_spa.HISTORICAL_VARIANT): sleep_spa.HISTORICAL_LABEL,
     (BED_TYPE_ADAPTIQ, ADAPTIQ_VARIANT_V2): adaptiq.V2_LABEL,
     (BED_TYPE_SUTA, SUTA_VARIANT_32337): "SUTA Smart Home app (3.23.37)",
     (BED_TYPE_ERGOBQ, ERGOBQ_VARIANT_1_9): "ErgoBQ BED app (1.9)",
@@ -2650,10 +2654,26 @@ def _detect_with_first_pass(
     service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
 ) -> DetectionResult:
     """Classify an advertisement using the shared discovery hints."""
+    flexsteel_signal = None
+    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
+        from .profiles.flexsteel_pulse import identify
+
+        name = advertised_local_name(service_info) or service_info.name
+        if (model := identify(name, service_info.manufacturer_data)) is not None:
+            flexsteel_signal = f"name:flexsteel_{model.key}"
+
     if first.name(BED_TYPE_SMARTOFFICE):
         name = smartoffice_app.receiver_name(advertised_local_name(service_info), service_info.name)
         if (model := smartoffice_app.office_model(name)) is not None:
-            return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [f"name:smartoffice_{model}"])
+            signal = f"name:smartoffice_{model}"
+            if flexsteel_signal is not None:
+                return DetectionResult(
+                    BED_TYPE_SMARTOFFICE, 0.5, [signal, flexsteel_signal],
+                    ambiguous_types=[BED_TYPE_FLEXSTEEL_PULSE],
+                )
+            return DetectionResult(BED_TYPE_SMARTOFFICE, 0.95, [signal])
+    if flexsteel_signal is not None:
+        return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [flexsteel_signal])
     if first.service(BED_TYPE_ADAPTIQ):
         signal = (
             "service:adaptiq_v2"
@@ -2709,12 +2729,6 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
     if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
-    if first.name(BED_TYPE_FLEXSTEEL_PULSE):
-        from .profiles.flexsteel_pulse import identify
-
-        name = advertised_local_name(service_info) or service_info.name
-        if (model := identify(name, service_info.manufacturer_data)) is not None:
-            return DetectionResult(BED_TYPE_FLEXSTEEL_PULSE, 0.99, [f"name:flexsteel_{model.key}"])
     if first.name(BED_TYPE_SOFASIS_HOME):
         return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):
@@ -3864,6 +3878,21 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
         result.signals.append("advertisement:easy_rest_receiver_candidate")
+    if (
+        first.name(BED_TYPE_SLEEP_SPA)
+        and any(
+            uuid.lower() == NORDIC_UART_SERVICE_UUID
+            for uuid in service_info.service_uuids or ()
+        )
+        and sleep_spa.saved_receiver(*sleep_spa.scan_identity(service_info))
+        and BED_TYPE_SLEEP_SPA not in (result.ambiguous_types or ())
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_SLEEP_SPA, 0.3
+        elif result.bed_type != BED_TYPE_SLEEP_SPA:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SLEEP_SPA]
+        result.signals.append("advertisement:sleep_spa_receiver_candidate")
     # BANVILLE's scan requires both the platform name and manufacturer data.
     # Its names and unconstrained manufacturer records are shared with other apps.
     device_name = getattr(getattr(service_info, "device", None), "name", None)
@@ -4568,6 +4597,11 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_REVERIE_PAIRLINK, confidence=1.0, signals=signals
         )
     elif kaidi_adv:
+        from .profiles.komfyd_seating import seating_record
+
+        kaidi_apps = [BED_TYPE_ISLEEP, BED_TYPE_RIZE, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS]
+        if seating_record(service_info.address, service_info.manufacturer_data):
+            kaidi_apps.append(BED_TYPE_KOMFYD_SEATING)
         if has_floyd_product:
             signals.append("product:floyd_139")
         signals.append(f"manufacturer_payload:kaidi_type_{kaidi_adv.adv_type}")
@@ -4588,7 +4622,7 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_KAIDI,
             confidence=confidence,
             signals=signals,
-            ambiguous_types=[BED_TYPE_ISLEEP, BED_TYPE_RIZE, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS],
+            ambiguous_types=kaidi_apps,
         )
 
     if DEWERTOKIN_SERVICE_UUID.lower() in service_uuids:

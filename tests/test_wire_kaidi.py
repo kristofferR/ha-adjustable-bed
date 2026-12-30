@@ -144,6 +144,8 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
                 request = trace.operations[trigger - 1]
                 assert (uuid, request.characteristic, time) == (NOTIFY, WRITE, request.at_ms + 7)
         app = info["bed_type"]
+        if app == "komfyd_seating":
+            continue  # Seating holds posture controls and has no standalone STOP frame.
         header, press, cleanup, stop_all = _ROUTES.get(sid, _ROUTES[app])
         legacy = header == _SEAT
         finite = sid in ("kaidi:floyd", "kaidi:seat_1_2", "kaidi:type134")
@@ -447,3 +449,45 @@ async def test_replay_identifies_changed_addresses_owners_and_enrollment() -> No
     assert failures[floyd].startswith("command after_reconnect:raise write 2")
     assert "published" in failures[comfy] and "other" in failures[comfy]
     assert "reconnect:button:rize_enroll requires a disconnected client" in failures[rize]
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+@pytest.mark.parametrize(
+    ("model", "hold", "release", "moves", "recall", "save", "lock", "unlock"),
+    (
+        (None, "21", "1e", {}, (), (), (), ()),
+        ("single_preset", "1f", "1c", {}, (), (), (), ()),
+        ("two_seats", "21", "1e", {"headrest_open": ("0a", "0c"), "footrest_open": ("0d", "0f"),
+                                  "lumbar_open": ("19", "1b")}, ("3a",), ("38",), ("3f",), ("42", "46")),
+        ("three_seats", "21", "1e", {"recline_open": ("0e", "0f"), "recline_close": ("0d", "0f")},
+                                   ("32",), ("30",), ("3e",), ("41", "46")),
+        ("fresh_selectors", "21", "1e", {"footrest_open": ("16", "18"), "lumbar_open": ("19", "1b")},
+                                       ("3a",), ("38",), ("3f",), ("42", "46")),
+    ),
+)
+def test_komfyd_seating_full_matches_ordinary_wire_rows(
+    instant, model, hold, release, moves, recall, save, lock, unlock,
+):
+    snapshot = wire_store.load(family="kaidi")
+    case = snapshot["scenarios"][f"komfyd_seating:{model}" if model else "komfyd_seating"]
+    wire_store.require_full(case)
+    trace = timeline(case, snapshot["chars"], instant)
+    header = "0378563412204433221101"
+
+    def frames(*codes):
+        return [f"{header}{code}0000" for code in codes]
+
+    assert _frames(trace, "connect")[-1:] == frames("46")
+    assert _frames(trace, "lease:expire") == _frames(trace, "lease:stop") == frames(hold, release)
+    assert case["commands"]["lease:expire"]["ended_ms"] == 2000
+    assert case["commands"]["lease:stop"]["ended_ms"] == 1375
+    assert _frames(trace, "stop_all") == _frames(trace, "seating:select") == []
+    assert _frames(trace, "memory_recall_1") == frames(
+        *(("29", "29") if model == "three_seats" else ("29",))
+    )
+    assert _frames(trace, "seating:recall") == frames(*recall)
+    assert _frames(trace, "seating:save") == frames(*save)
+    assert _frames(trace, "seating:lock") == frames(*lock)
+    assert _frames(trace, "seating:unlock") == frames(*unlock)
+    for motion, codes in moves.items():
+        assert _frames(trace, f"seating:{motion}") == frames(*codes)

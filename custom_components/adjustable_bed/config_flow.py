@@ -287,6 +287,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -459,6 +460,8 @@ from .const import (
     CONF_KAIDI_RESOLVED_VARIANT,
     CONF_LATTOFLEX_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_LEGGETT_GEN2_PRODUCT_ID,
+    CONF_LEGGETT_GEN2_SPLIT_HEAD,
     CONF_LEGS_MAX_ANGLE,
     CONF_LIMOSS_REMOTE_STATE,
     CONF_LIMOSS_REMOTE_THEME,
@@ -625,6 +628,7 @@ from .discovery_settings import (
 from .errors import (
     BedNotConnectedError,
     HildingAndersResponseBackendError,
+    SmartOfficeSlotUnavailable,
     SmartrestManagementBackendError,
 )
 from .fitting_apps import connected_service_uuids, fitting_app_choices
@@ -1521,6 +1525,8 @@ _RECEIVER_OWN_KEYS: Final = frozenset(
         CONF_JENSEN_PIN,
         CONF_TEC_MOON_UNIT_ID,
         CONF_KAIDI_RESOLVED_VARIANT,
+        CONF_LEGGETT_GEN2_PRODUCT_ID,
+        CONF_LEGGETT_GEN2_SPLIT_HEAD,
         CONF_LIMOSS_REMOTE_STATE,
         "capabilities",
         *RUNTIME_BOND_KEYS,
@@ -1920,6 +1926,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SLEEPTRACKER,
         BED_TYPE_ISLEEP,
         BED_TYPE_KOMFYD,
+        BED_TYPE_KOMFYD_SEATING,
         BED_TYPE_COMFYDS,
         BED_TYPE_RIZE,
         "rize_home",
@@ -2590,6 +2597,8 @@ def _configure_questions(
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT, BED_TYPE_SIMMONS_PLUS,
+        # Setup and Reconfigure identify the Gen2 receiver before offering split head.
+        BED_TYPE_LEGGETT_GEN2,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):
@@ -3698,6 +3707,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Their unqualified row is its own app choice, even on an entry using another variant.
         if variant is None and bed_type in (
             BED_TYPE_ADAPTIQ, BED_TYPE_ERGOBQ, BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS,
+            BED_TYPE_SLEEP_SPA,
         ):
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
@@ -4021,17 +4031,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             require_receiver(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_SPA:
-            from .beds.sleep_spa.transport import require_gatt_roles, require_receiver
+            from .beds.sleep_spa.transport import (
+                receiver_advertisement,
+                require_gatt_roles,
+                require_receiver,
+            )
+            from .profiles.sleep_spa import HISTORICAL_VARIANT
 
             address = data[CONF_ADDRESS]
-            observed = async_last_advertised_name(self.hass, address)
+            observed, manufacturer = receiver_advertisement(self.hass, address)
             if observed is None:
                 device = bluetooth.async_ble_device_from_address(
                     self.hass, address, connectable=True
                 )
                 observed = device.name if device is not None else None
-            require_receiver(data.get(CONF_BLE_DEVICE_NAME), observed)
-            require_gatt_roles(client)
+            receiver = require_receiver(
+                data.get(CONF_BLE_DEVICE_NAME),
+                observed,
+                manufacturer,
+                historical=data.get(CONF_PROTOCOL_VARIANT) == HISTORICAL_VARIANT,
+            )
+            require_gatt_roles(client, receiver)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
             from .beds.tec_moon import select_link
@@ -4280,43 +4300,48 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     ) -> AsyncGenerator[None]:
         """Release the old runtime under its normal locks for one validation task."""
         staged = staged or self._pending_entry or self._manual_data
-        verify_proxy = self._requires_medeli_lace_proxy_teardown(staged)
-        if verify_proxy and staged is not None:
-            lock = async_get_connect_lock(self.hass, staged[CONF_ADDRESS])
-            retained = lock.retained_setup_client
-            if retained is not None or lock.proxy_disconnect_pending:
-                # A previous flow may still own the address. The normal
-                # migration lock rejects either kind of outstanding link.
-                if self._operation is not None:
-                    self.async_report_action(SetupAction.DISCONNECTING)
-                try:
-                    if retained is not None:
-                        await lock.async_release_setup_client(expected_client=retained)
-                    if lock.proxy_disconnect_pending:
-                        await lock.async_confirm_proxy_disconnect()
-                except Exception as err:
-                    raise BedNotConnectedError("setup_connection_still_connected") from err
-                if lock.retained_setup_client is not None or lock.proxy_disconnect_pending:
-                    raise BedNotConnectedError("setup_connection_still_connected")
-        if self._migration is None:
-            yield
-            return
-        from .coordinator import AdjustableBedCoordinator
-        from .paired_coordinator import SingleAddressPairedCoordinator
+        with contextlib.ExitStack() as observations:
+            if staged is not None and staged.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
+                from .beds.smartoffice_discovery import observe_receiver
 
-        runtime = self._migration_runtime()
-        if isinstance(runtime, AdjustableBedCoordinator | SingleAddressPairedCoordinator):
-            gate = (
-                runtime.async_transport_operation("profile_migration", proxy_disconnect_timeout=_PROBE_TIMEOUT_SECONDS)
-                if verify_proxy
-                else runtime.async_transport_operation("profile_migration")
-            )
-            async with gate:
+                observations.callback(observe_receiver(self.hass, staged[CONF_ADDRESS]))
+            verify_proxy = self._requires_medeli_lace_proxy_teardown(staged)
+            if verify_proxy and staged is not None:
+                lock = async_get_connect_lock(self.hass, staged[CONF_ADDRESS])
+                retained = lock.retained_setup_client
+                if retained is not None or lock.proxy_disconnect_pending:
+                    # A previous flow may still own the address. The normal
+                    # migration lock rejects either kind of outstanding link.
+                    if self._operation is not None:
+                        self.async_report_action(SetupAction.DISCONNECTING)
+                    try:
+                        if retained is not None:
+                            await lock.async_release_setup_client(expected_client=retained)
+                        if lock.proxy_disconnect_pending:
+                            await lock.async_confirm_proxy_disconnect()
+                    except Exception as err:
+                        raise BedNotConnectedError("setup_connection_still_connected") from err
+                    if lock.retained_setup_client is not None or lock.proxy_disconnect_pending:
+                        raise BedNotConnectedError("setup_connection_still_connected")
+            if self._migration is None:
                 yield
-        else:
-            assert self._manual_data is not None
-            async with async_get_connect_lock(self.hass, self._manual_data[CONF_ADDRESS]):
-                yield
+                return
+            from .coordinator import AdjustableBedCoordinator
+            from .paired_coordinator import SingleAddressPairedCoordinator
+
+            runtime = self._migration_runtime()
+            if isinstance(runtime, AdjustableBedCoordinator | SingleAddressPairedCoordinator):
+                gate = (
+                    runtime.async_transport_operation("profile_migration", proxy_disconnect_timeout=_PROBE_TIMEOUT_SECONDS)
+                    if verify_proxy
+                    else runtime.async_transport_operation("profile_migration")
+                )
+                async with gate:
+                    yield
+            else:
+                assert self._manual_data is not None
+                async with async_get_connect_lock(self.hass, self._manual_data[CONF_ADDRESS]):
+                    yield
 
     def _migration_runtime(self) -> object:
         """Return the loaded runtime of the receiver being changed, if any.
@@ -4511,6 +4536,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = dict(self._pending_entry)
         data.pop(CONF_PROFILE_REVIEW_PENDING, None)
         options = migration_options(data, migration_options(self._migration.data, entry.options))
+        if (
+            self._pair_mode is None
+            and data[CONF_BED_TYPE] == self._migration.data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+            and CONF_NAME not in self._migration.data
+            and CONF_NAME not in self._migration.options
+        ):
+            # The wizard's title fallback is for display. Keep this layout change
+            # from also changing an older entry's configured name.
+            data.pop(CONF_NAME, None)
         for key in (
             *VIBRADORM_APP_CONFIG_KEYS,
             *VMATBASIC_CONFIG_KEYS,
@@ -4588,6 +4622,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for _side, _saved, staged in receivers:
             if error := self._bed_control_reconfigure_error(staged):
                 return self.async_abort(reason=error)
+            if staged.get(CONF_BED_TYPE) == BED_TYPE_KOMFYD_SEATING:
+                profile = setup_profile_for(staged)
+                if profile is None or profile.errors(staged, FlowContext(self.hass)):
+                    return await self._async_show_migration_confirm(
+                        errors={"base": "komfyd_seating_receiver"}
+                    )
             if not support_selection_valid(self.hass, staged, entry.entry_id):
                 return self.async_abort(reason="linak_support_unavailable")
             if is_bed_control_6_2(staged) and isinstance(support := staged.get(CONF_LINAK_SUPPORT_ENTRY), str) and support != "none":
@@ -4597,6 +4637,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for _side, _saved, staged in receivers:
             self._record_selected_app_intent(dict(staged))
         current, selection = self._migration_review_labels(receivers[0][2])
+        if self._pair_mode is None and data[CONF_BED_TYPE] == BED_TYPE_LEGGETT_GEN2:
+            profile = setup_profile_for(data)
+            assert profile is not None and profile.seed is not None
+            latest = profile.seed(self.hass, data, self._discovery_info)
+            if latest.get(CONF_LEGGETT_GEN2_PRODUCT_ID) != data.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+                self._manual_data = latest
+                return await self.async_step_profile_questions()
         self.hass.config_entries.async_update_entry(entry, data=data, options=options)
         # The setup this change leaves is what Reconfigure switches back to.
         try:
@@ -5478,7 +5525,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         asking = self._asking
         profile = asking[0] if asking is not None else setup_profile_for(data)
         assert profile is not None and profile.questions
+        gen2_setup = asking is None and data.get(CONF_BED_TYPE) == BED_TYPE_LEGGETT_GEN2
+        if gen2_setup and self._pair_mode is not None:
+            return await self._async_finish_family_route()
         await async_import_profile(self.hass, profile)
+        displayed_product = data.get(CONF_LEGGETT_GEN2_PRODUCT_ID)
         if profile.seed is not None:
             # Relax Motion's older page reads a different advertisement byte.
             # Apply the submitted page before suggesting its numeric identity.
@@ -5489,6 +5540,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._manual_data = data = profile.seed(self.hass, seed_data, self._discovery_info)
             if asking is None and data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_ASSIST_PRO:
                 profile = setup_profile_for(data) or profile
+        if gen2_setup:
+            from .beds.leggett.gen2_profiles import configured_split_head_product
+
+            if configured_split_head_product(data) is None:
+                return await self._async_finish_family_route()
+            if displayed_product != data.get(CONF_LEGGETT_GEN2_PRODUCT_ID):
+                # A submitted answer belongs to the product shown on the form.
+                user_input = None
         context = FlowContext(self.hass, verifiable=self._verification_possible())
         if data.get(CONF_BED_TYPE) == "relax_motion" and user_input is not None:
             user_input = {**user_input, CONF_PRODUCT_TYPE: data.get(CONF_PRODUCT_TYPE)}
@@ -8652,6 +8711,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             if not evidence.is_fresh or device is None:
                 raise NotAdvertisingError(evidence.status)
+            source = evidence.source
 
         bed_type = self._manual_data.get(CONF_BED_TYPE) if self._manual_data else None
         protocol_variant = (
@@ -8759,8 +8819,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # there raises the TypeError this reports as "pairing not
                 # supported" - for a mode that never needed pairing support.
                 connect_kwargs["pair"] = True
+            client_class = BleakClient
+            if bed_type == BED_TYPE_SMARTOFFICE and self._manual_data is not None:
+                from .beds.smartoffice_discovery import SmartOfficeBleakClient, async_select_route
+
+                route = await async_select_route(
+                    self.hass, address, protocol_variant or "",
+                    self._manual_data.get(CONF_BLE_DEVICE_NAME, ""), preferred_adapter,
+                )
+                if route is not None:
+                    client_class = SmartOfficeBleakClient
+                    device = route.require_device()
+                    connect_kwargs["smartoffice_route"] = route
             client = await establish_connection(
-                BleakClient,
+                client_class,
                 device,
                 address,
                 max_attempts=1,
@@ -9915,6 +9987,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 {"sensai_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) else {}
             ),
+            smartoffice_target=self._pending_entry.get(CONF_BLE_DEVICE_NAME, ""),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -10501,6 +10574,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         stareep_app_profile: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
         sensai_name: object = None,
+        smartoffice_target: str = "",
         sealy_smart_life_name: object = None,
         svenson_layout: str | None = None,
         cheers_smart_butler_selection: Mapping[str, object] | None = None,
@@ -11101,14 +11175,35 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         probe_options["lift_bed_route"] = lift_bed_route
                         report.predicted_path = evidence.path
                     _report(SetupAction.CONNECTING)
+                    smartoffice_excluded: set[str] = set()
+                    smartoffice_source: str | None = None
 
                     async def connect_probe(candidate: BLEDevice) -> BleakClient:
+                        nonlocal smartoffice_source
+                        client_class = probe_client_class
+                        smartoffice_options: dict[str, Any] = {}
+                        if bed_type == BED_TYPE_SMARTOFFICE:
+                            from .beds.smartoffice_discovery import (
+                                SmartOfficeBleakClient,
+                                async_select_route,
+                            )
+
+                            route = await async_select_route(
+                                self.hass, address, protocol_variant or "", smartoffice_target, preferred_adapter,
+                                excluded=smartoffice_excluded,
+                            )
+                            if route is not None:
+                                client_class = SmartOfficeBleakClient
+                                candidate = route.require_device()
+                                smartoffice_options["smartoffice_route"] = route
+                                smartoffice_source = route.scanner.source
+                                report.predicted_path = async_path_for_source(self.hass, smartoffice_source, rssi=route.rssi)
                         jerome_timeout = (
                             bed_traits(bed_type, protocol_variant).connection_timeout
                             if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE else None
                         )
                         attempt = establish_connection(
-                            probe_client_class,
+                            client_class,
                             candidate,
                             address,
                             max_attempts=1,
@@ -11139,6 +11234,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 *_ROLE_CHECK_TYPES, BED_TYPE_ZINUS,
                             ),
                             **probe_options,
+                            **smartoffice_options,
                         )
                         if jerome_timeout is None:
                             return await attempt
@@ -11176,8 +11272,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                     client_tracker(client)
                                 require_fresh_proxy_reconnect(client, previous, cleared, expected_peer=address)
                             break
-                        except BleakOutOfConnectionSlotsError:
-                            if attempt or client is not None or evidence.source is None:
+                        except (BleakOutOfConnectionSlotsError, SmartOfficeSlotUnavailable) as error:
+                            if attempt or client is not None:
+                                raise
+                            rejected_source = error.source if isinstance(error, SmartOfficeSlotUnavailable) else smartoffice_source
+                            if rejected_source is not None:
+                                smartoffice_excluded.add(rejected_source)
+                                continue
+                            if evidence.source is None:
                                 raise
                             if mattress_gate is not None:
                                 alternate, available = mattress_gate(excluded={evidence.source})

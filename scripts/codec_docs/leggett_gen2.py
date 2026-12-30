@@ -24,6 +24,25 @@ from custom_components.adjustable_bed.profiles import lp_comfort as app
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 
+def gen2_movement() -> str:
+    return _block(_table(
+        ("Motor", "Raise", "Lower", "Release"),
+        (
+            (label, *(f"`{frame.decode('ascii')}`" for frame in frames))
+            for label, *frames in (
+                ("Head", Gen2.MOTOR_HEAD_UP, Gen2.MOTOR_HEAD_DOWN, Gen2.MOTOR_HEAD_STOP),
+                ("Feet", Gen2.MOTOR_FEET_UP, Gen2.MOTOR_FEET_DOWN, Gen2.MOTOR_FEET_STOP),
+                ("Pillow", Gen2.MOTOR_PILLOW_UP, Gen2.MOTOR_PILLOW_DOWN, Gen2.MOTOR_PILLOW_STOP),
+                ("Lumbar", Gen2.MOTOR_LUMBAR_UP, Gen2.MOTOR_LUMBAR_DOWN, Gen2.MOTOR_LUMBAR_STOP),
+                (
+                    "Second head", Gen2.MOTOR_SECOND_HEAD_UP, Gen2.MOTOR_SECOND_HEAD_DOWN,
+                    Gen2.MOTOR_SECOND_HEAD_STOP,
+                ),
+            )
+        ),
+    ))
+
+
 def lp_comfort() -> str:
     return _block(
         _table(
@@ -133,4 +152,7 @@ def _light_features(light: app.Light | None) -> str:
     return ", ".join(features)
 
 
-BLOCKS: list[Block] = [("docs/beds/leggett-platt.md", "lp-comfort", lp_comfort)]
+BLOCKS: list[Block] = [
+    ("docs/beds/leggett-platt.md", "gen2-movement", gen2_movement),
+    ("docs/beds/leggett-platt.md", "lp-comfort", lp_comfort),
+]

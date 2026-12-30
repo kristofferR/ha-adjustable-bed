@@ -135,6 +135,7 @@ from .const import (
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -326,7 +327,15 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, relax_remote, richmat_blbm, richmat_remote_apps, smartoffice, zleep
+from .profiles import (
+    flexsteel_pulse,
+    heka,
+    relax_remote,
+    richmat_blbm,
+    richmat_remote_apps,
+    smartoffice,
+    zleep,
+)
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
@@ -1137,6 +1146,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_HUSH_SLEEP_SXB: _NO_ANGLES,
     BED_TYPE_ISLEEP: _NO_ANGLES_SCOPED,
     BED_TYPE_KOMFYD: _NO_ANGLES_SCOPED,
+    BED_TYPE_KOMFYD_SEATING: replace(
+        _NO_ANGLES_SCOPED, cancellation_only_stop=True, session_bound_stop=True,
+        scoped_hold_release=True, allow_position_estimates=False,
+    ),
     BED_TYPE_COMFYDS: _NO_ANGLES_SCOPED,
     BED_TYPE_RIZE: _NO_ANGLES_SCOPED,
     BED_TYPE_JENSEN: _PERCENT_FEEDBACK_SCOPED,
@@ -1436,6 +1449,7 @@ _SLEEP_RECEIVER_BED_TYPES: Final = ("richmat_nisco", "richmat_mlily_supreme", "b
 # Bed types that are not adjustable beds. Every other bed type is a bed.
 _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_FLEXSTEEL_PULSE: DeviceKind.SEAT,
+    BED_TYPE_KOMFYD_SEATING: DeviceKind.SEAT,
     "smart_comfort_synargy": DeviceKind.SEAT,
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
@@ -1491,8 +1505,17 @@ _KINDS: Final[dict[str, DeviceKind]] = {
 # SmartBed headboards recall bed positions and CHEERS storage platforms are
 # part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
-    (BED_TYPE_FLEXSTEEL_PULSE, "cb37"): DeviceKind.BED,
+    **{
+        (BED_TYPE_FLEXSTEEL_PULSE, key): DeviceKind.BED
+        for key, model in flexsteel_pulse.MODELS.items()
+        if model.wire in (
+            flexsteel_pulse.Wire.CB24, flexsteel_pulse.Wire.CB25,
+            flexsteel_pulse.Wire.CB37, flexsteel_pulse.Wire.F23,
+        )
+    },
     (BED_TYPE_FLEXSTEEL_PULSE, "elevate"): DeviceKind.LIFT,
+    **{(BED_TYPE_FLEXSTEEL_PULSE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
+       for key, model in smartoffice.OFFICE_MODELS.items()},
     **{(BED_TYPE_SMARTOFFICE, key): DeviceKind.DESK if model.desk else DeviceKind.TV_LIFT
        for key, model in smartoffice.OFFICE_MODELS.items()},
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,

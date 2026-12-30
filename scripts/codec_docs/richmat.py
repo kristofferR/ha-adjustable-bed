@@ -1119,9 +1119,10 @@ def render_rmcontrol_2141_commands() -> str:
                 rows.append((code, name, "Wake action", _hex(bytes((detail.short_opcode,))), ""))
                 continue
             gesture = "Hold" if detail.operate == "sustainPress" else "Tap"
-            rows.append((code, name, gesture, _hex(action(detail.short_opcode, 0, False)),
-                         _hex(action(detail.nordic_short_opcode, 0, True))))
-            if detail.operate == "shortAndLongPress":
+            if detail.operate != "longPress" and detail.short_opcode != 0xD9:
+                rows.append((code, name, gesture, _hex(action(detail.short_opcode, 0, False)),
+                             _hex(action(detail.nordic_short_opcode, 0, True))))
+            if detail.operate in ("shortAndLongPress", "longPress"):
                 rows.append((code, name, "Long press", _hex(action(detail.long_opcode, 0, False)),
                              _hex(action(detail.long_opcode, 0, True))))
 
@@ -1138,6 +1139,12 @@ def render_rmcontrol_2141_commands() -> str:
             for code, timers in (("ADRM", rmcontrol_2141.LIGHT_TIMERS),
                                  ("RNRN", rmcontrol_2141.RNRN_LIGHT_TIMERS))
             for label, seconds in timers.items()
+        )),
+        _table(("Product", "Massage timer", "Framed (left)", "Nordic"), (
+            (code, f"{minutes} min" if minutes else "Off",
+             _hex(action(opcode, 0, False)), _hex(action(opcode, 0, True)))
+            for code, values in rmcontrol_2141.MASSAGE_COUNTDOWNS.items()
+            for minutes, opcode in values.items()
         )),
     )
 

@@ -1,8 +1,9 @@
 """Generate Okin seating transport, command and model reference tables."""
 
-from custom_components.adjustable_bed.codec import okin_5a, okin_cb37
+from custom_components.adjustable_bed.codec import okin_5a, okin_cb37, smartoffice_desk
 from custom_components.adjustable_bed.codec import okin_seating as codec
 from custom_components.adjustable_bed.profiles import flexsteel_pulse as app
+from custom_components.adjustable_bed.profiles.smartoffice import DESK_GATT
 
 from ._common import _block, _hex, _table
 
@@ -16,6 +17,7 @@ def transports() -> str:
             (
                 ("Nordic UART", *(f"`{uuid}`" for uuid in app.NUS)),
                 ("Okin SF06", *(f"`{uuid}`" for uuid in app.DOT_SONIC)),
+                ("DotDesk", *(f"`{uuid}`" for uuid in DESK_GATT)),
             ),
         )
     )
@@ -28,8 +30,8 @@ def models() -> str:
             (
                 (
                     model.label,
-                    f"`{model.prefix}`",
-                    "Okin SF06" if model.wire == app.Wire.SONIC else "Nordic UART",
+                    ", ".join(f"`{prefix}`" for prefix in (model.prefix, *app.STAR_ALIASES.get(model.key, ()))),
+                    {"dot_sonic": "Okin SF06", "dot_desk": "DotDesk"}.get(model.key, "Nordic UART"),
                 )
                 for model in app.MODELS.values()
             ),
@@ -67,7 +69,9 @@ def commands() -> str:
                     ("Air massage on", 11, 2, b""),
                     ("Air massage off", 11, 3, b""),
                     ("Air massage timer, 15 minutes", 11, 5, b"\x0f"),
-                    ("Air massage mode 2", 11, 7, b"\x02"),
+                    ("Air massage Climb", 11, 7, b"\x01"),
+                    ("Air massage Pulse", 11, 7, b"\x02"),
+                    ("Air massage Wave", 11, 7, b"\x03"),
                     ("Read ventilation", 13, 1, b""),
                     ("Ventilation on", 13, 2, b""),
                     ("Ventilation off", 13, 3, b""),
@@ -142,7 +146,9 @@ def commands() -> str:
                     okin_cb37.clock((26, 12, 29, 2, 4, 26, 40), 1),
                 ),
                 ("CB37 software version", okin_cb37.QUERY_SOFTWARE),
-                ("Star Elevate keep-connection", okin_5a.request(0x0B)),
+                ("Star keep-connection", okin_5a.WAKE),
+                ("F23 local clock, 2026-12-29 12:34:56", okin_5a.clock((0x4A, 12, 29, 2, 12, 34, 56))),
+                ("DeskBt and DotDesk startup, sent twice", smartoffice_desk.frame(0x1000)),
             ),
         ),
     )

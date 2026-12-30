@@ -797,8 +797,18 @@ class CommandContext:
     # A STOP for this command's own motors ended it, so that one reports whether
     # the bed was told to stop. Another side's or motor's STOP does not.
     stop_reports_release: bool = False
-    # Any frame went out for this operation, its own or not.
-    wrote: bool = False
+    # Includes cleanup writes, even if cancellation interrupted the first command frame.
+    write_count: int = 0
+
+    @property
+    def wrote(self) -> bool:
+        """Any frame went out for this operation, its own or not."""
+        return self.write_count > 0
+
+    def raise_if_release_failed(self) -> None:
+        """Report a failed release unless an admitted STOP owns its result."""
+        if self.release_error is not None and not self.stop_reports_release:
+            raise self.release_error
 
     def start_hold(self, action: str, session_is_current: Callable[[], bool]) -> None:
         """Bind a controller's hold and notify the lane that owns this command."""
@@ -1114,7 +1124,7 @@ def note_frame_written(cancel_event: asyncio.Event | None) -> None:
     context = current_command_context()
     if context is None or _preparing_link(context):
         return
-    context.wrote = True
+    context.write_count += 1
     context.awaits_release = _frame_owner(cancel_event) is not None
     if context.awaits_release:
         context.frames_written += 1
@@ -1271,7 +1281,7 @@ def note_write_not_counted() -> None:
     say which it is (tests/test_frame_delivery_guard.py).
     """
     if (context := current_command_context()) is not None and not _preparing_link(context):
-        context.wrote = True
+        context.write_count += 1
         context.awaits_release = False
 
 

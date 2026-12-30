@@ -24,10 +24,21 @@ STOP: Final = _command(1, 2)
 QUERY_ALARM: Final = _query(3, 0x81, 1, 0)
 QUERY_CONFIG: Final = configuration(1)
 QUERY_SOFTWARE: Final = _query(5, 0x82, 0)
+QUERY_LIGHT: Final = _query(4, 0x81, 0)
+QUERY_MASSAGE: Final = _query(2, 0x81, 1, 1)
+LIGHT_CYCLE: Final = _command(4, 2, 1, 1, 1)
 
 
 def motion(mask: int) -> bytes:
     return _command(1, 1, *mask.to_bytes(4, "little"))
+
+
+def light(mode: int, value: int, rgb: tuple[int, int, int] = (0, 0, 0), level: int = 0) -> bytes:
+    return _command(4, 1, mode, value, *rgb, level)
+
+
+def massage(key: int) -> bytes:
+    return _command(2, 1, key)
 
 
 def remote_key(mask: int) -> bytes:

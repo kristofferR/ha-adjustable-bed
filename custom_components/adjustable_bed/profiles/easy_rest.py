@@ -51,6 +51,8 @@ MASSAGE_KEYS: Final = MappingProxyType({
 })
 WAKE_ACTIONS: Final = MappingProxyType({"zero_g": 1, "memory_1": 5, "massage": 8})
 _PREFIX: Final = "smartbed"
+_CB37_PREFIXES: Final = ("7", "94", "a2", "e4", *(group + digit for group in "bcd" for digit in "1246"))
+_CB37_EXCEPTIONS: Final = ("7404", "7405")
 _DOT_SELECTORS: Final = (b"DOT\x00\x00", b"DOT\x00\x01", b"DOT\x00\x02", b"DOT\x00\x04", b"DOT\x00\x31")
 
 
@@ -94,11 +96,16 @@ ELEVATE_MOVEMENT: Final = dict(zip(tuple(MOVEMENT)[:6], range(0x40, 0x46), stric
 
 def _is_cb37(suffix: str) -> bool:
     """The bedding classifier checks CB37 before considering CB24 Dot."""
-    return (
-        (suffix.startswith("7") and not suffix.startswith(("7404", "7405")))
-        or suffix.startswith(("94", "a2", "e4"))
-        or (suffix[:1] in {"b", "c", "d"} and suffix[1:2] in {"1", "2", "4", "6"})
-    )
+    return suffix.startswith(_CB37_PREFIXES) and not suffix.startswith(_CB37_EXCEPTIONS)
+
+
+def smartbed_name_needs_complete_field(name: str) -> bool:
+    """Tell whether extending a SMARTBED name could switch the CB37 branch."""
+    name = name.lower()
+    if not name.startswith(_PREFIX):
+        return False
+    suffix = name[len(_PREFIX):]
+    return any(boundary != suffix and boundary.startswith(suffix) for boundary in (*_CB37_PREFIXES, *_CB37_EXCEPTIONS))
 
 
 def is_p1(local_name: str | None, manufacturer_data: Mapping[int, bytes]) -> bool:
