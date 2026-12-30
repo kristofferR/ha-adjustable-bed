@@ -1,0 +1,2264 @@
+{
+  "mindcloud": [
+    {
+      "id": "single-head-up",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "up"
+      },
+      "expected_bytes": "AA0AC70505050514141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-head-down",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "down"
+      },
+      "expected_bytes": "AA0AC70305030514141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-foot-up",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "up",
+        "is_head": false
+      },
+      "expected_bytes": "AA0AC70406040614141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-foot-down",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "down",
+        "is_head": false
+      },
+      "expected_bytes": "AA0AC70404040414141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-head-slider",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "slider",
+        "value": 75
+      },
+      "expected_bytes": "AA0AC70F050F0514141412",
+      "builder": "lift"
+    },
+    {
+      "id": "shared-foot-slider",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 1,
+        "action": "slider",
+        "is_head": false,
+        "value": 61
+      },
+      "expected_bytes": "AA0AC7060C080C14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-right-head",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "slider",
+        "value": 83,
+        "left": false
+      },
+      "expected_bytes": "AA0AC70605100514141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-left-foot-quirk",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "slider",
+        "is_head": false,
+        "value": 70
+      },
+      "expected_bytes": "AA0AC70605080514141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-all-up",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "all_up"
+      },
+      "expected_bytes": "AA0AC70506050614141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-all-down",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "all_down"
+      },
+      "expected_bytes": "AA0AC70304030414141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-flat",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "flat"
+      },
+      "expected_bytes": "AA0AC70000000014141412",
+      "builder": "lift"
+    },
+    {
+      "id": "shared-left-flat",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 1,
+        "action": "flat"
+      },
+      "expected_bytes": "AA0AC70000080014141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-right-flat",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "flat",
+        "left": false
+      },
+      "expected_bytes": "AA0AC70600000014141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-memory",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "memory",
+        "saved": [
+          11,
+          12
+        ]
+      },
+      "expected_bytes": "AA0AC70B0C0B0C14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "missing-memory-field",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "memory",
+        "saved": [
+          null,
+          12
+        ]
+      },
+      "expected_bytes": "AA0AC7040C040C14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-left-memory",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "memory",
+        "saved": [
+          13,
+          14
+        ]
+      },
+      "expected_bytes": "AA0AC70D0E080E14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "shared-right-memory",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 1,
+        "action": "memory",
+        "left": false,
+        "saved": [
+          19,
+          20
+        ]
+      },
+      "expected_bytes": "AA0AC70614131414141412",
+      "builder": "lift"
+    },
+    {
+      "id": "single-tv",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "tv"
+      },
+      "expected_bytes": "AA0AC7140A140A14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-left-tv",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "tv"
+      },
+      "expected_bytes": "AA0AC7140A080A14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "dual-right-relax",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 2,
+        "action": "relax",
+        "left": false
+      },
+      "expected_bytes": "AA0AC7060A0A0A14141412",
+      "builder": "lift"
+    },
+    {
+      "id": "limits",
+      "inputs": {
+        "builder": "lift",
+        "state": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "mode": 0,
+        "action": "tv",
+        "limits": [
+          15,
+          9
+        ]
+      },
+      "expected_bytes": "AA0AC7140A140A14140F09",
+      "builder": "lift"
+    },
+    {
+      "id": "hardness-head_foot-l",
+      "inputs": {
+        "builder": "hardness",
+        "zone": "head_foot",
+        "left": true,
+        "level": 34,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C523141E281412",
+      "builder": "hardness"
+    },
+    {
+      "id": "hardness-head_foot-r",
+      "inputs": {
+        "builder": "hardness",
+        "zone": "head_foot",
+        "left": false,
+        "level": 34,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A231E281412",
+      "builder": "hardness"
+    },
+    {
+      "id": "hardness-waist-l",
+      "inputs": {
+        "builder": "hardness",
+        "zone": "waist",
+        "left": true,
+        "level": 34,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A1423281412",
+      "builder": "hardness"
+    },
+    {
+      "id": "hardness-waist-r",
+      "inputs": {
+        "builder": "hardness",
+        "zone": "waist",
+        "left": false,
+        "level": 34,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A141E231412",
+      "builder": "hardness"
+    },
+    {
+      "id": "probe-l",
+      "inputs": {
+        "builder": "probe",
+        "left": true,
+        "level": 110,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C56E141E281412",
+      "builder": "probe"
+    },
+    {
+      "id": "probe-r",
+      "inputs": {
+        "builder": "probe",
+        "left": false,
+        "level": 110,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A6E1E281412",
+      "builder": "probe"
+    },
+    {
+      "id": "heat-0",
+      "inputs": {
+        "builder": "heat",
+        "level": 0
+      },
+      "expected_bytes": "AA05C4001412",
+      "builder": "heat"
+    },
+    {
+      "id": "heat-1",
+      "inputs": {
+        "builder": "heat",
+        "level": 1
+      },
+      "expected_bytes": "AA05C4011412",
+      "builder": "heat"
+    },
+    {
+      "id": "heat-2",
+      "inputs": {
+        "builder": "heat",
+        "level": 2
+      },
+      "expected_bytes": "AA05C4021412",
+      "builder": "heat"
+    },
+    {
+      "id": "heat-3",
+      "inputs": {
+        "builder": "heat",
+        "level": 3
+      },
+      "expected_bytes": "AA05C4031412",
+      "builder": "heat"
+    },
+    {
+      "id": "heat-4",
+      "inputs": {
+        "builder": "heat",
+        "level": 4
+      },
+      "expected_bytes": "AA05C4041412",
+      "builder": "heat"
+    },
+    {
+      "id": "heat-5",
+      "inputs": {
+        "builder": "heat",
+        "level": 5
+      },
+      "expected_bytes": "AA05C4051412",
+      "builder": "heat"
+    },
+    {
+      "id": "wakeup",
+      "inputs": {
+        "builder": "schedule",
+        "kind": "wakeup",
+        "hour": 6,
+        "minute": 35,
+        "days": [
+          0,
+          4,
+          6
+        ]
+      },
+      "expected_bytes": "AA08D106235103001412",
+      "builder": "schedule"
+    },
+    {
+      "id": "tonify",
+      "inputs": {
+        "builder": "schedule",
+        "kind": "tonify",
+        "hour": 6,
+        "minute": 5,
+        "days": [
+          1,
+          3
+        ]
+      },
+      "expected_bytes": "AA07C806050A00001412",
+      "builder": "schedule"
+    },
+    {
+      "id": "mode-00",
+      "inputs": {
+        "builder": "mode",
+        "anti_snore": false,
+        "child": false,
+        "gravida": false
+      },
+      "expected_bytes": "AA0AD8000000000000001412",
+      "builder": "mode"
+    },
+    {
+      "id": "mode-01",
+      "inputs": {
+        "builder": "mode",
+        "anti_snore": true,
+        "child": false,
+        "gravida": false
+      },
+      "expected_bytes": "AA0AD8010000000000001412",
+      "builder": "mode"
+    },
+    {
+      "id": "mode-04",
+      "inputs": {
+        "builder": "mode",
+        "anti_snore": false,
+        "child": false,
+        "gravida": true
+      },
+      "expected_bytes": "AA0AD8040000000000001412",
+      "builder": "mode"
+    },
+    {
+      "id": "mode-08",
+      "inputs": {
+        "builder": "mode",
+        "anti_snore": false,
+        "child": true,
+        "gravida": true
+      },
+      "expected_bytes": "AA0AD8080000000000001412",
+      "builder": "mode"
+    },
+    {
+      "id": "mode-09",
+      "inputs": {
+        "builder": "mode",
+        "anti_snore": true,
+        "child": true,
+        "gravida": true
+      },
+      "expected_bytes": "AA0AD8090000000000001412",
+      "builder": "mode"
+    },
+    {
+      "id": "voice-flat",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 15
+      },
+      "expected_bytes": "AA0AC7000000001412",
+      "builder": "voice"
+    },
+    {
+      "id": "traction-l-1",
+      "inputs": {
+        "builder": "raw",
+        "order": "07061700001400"
+      },
+      "expected_bytes": "070617000014001412",
+      "builder": "raw"
+    },
+    {
+      "id": "traction-l-0",
+      "inputs": {
+        "builder": "raw",
+        "order": "07061700000A00"
+      },
+      "expected_bytes": "07061700000A001412",
+      "builder": "raw"
+    },
+    {
+      "id": "traction-r-1",
+      "inputs": {
+        "builder": "raw",
+        "order": "07061700000014"
+      },
+      "expected_bytes": "070617000000141412",
+      "builder": "raw"
+    },
+    {
+      "id": "traction-r-0",
+      "inputs": {
+        "builder": "raw",
+        "order": "0706170000000A"
+      },
+      "expected_bytes": "0706170000000A1412",
+      "builder": "raw"
+    },
+    {
+      "id": "voice-heat-on",
+      "inputs": {
+        "builder": "voice",
+        "action": 8,
+        "flags": 64,
+        "amount": 0
+      },
+      "expected_bytes": "AA05C4011412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-heat-off",
+      "inputs": {
+        "builder": "voice",
+        "action": 8,
+        "flags": 128,
+        "amount": 0
+      },
+      "expected_bytes": "AA05C4001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-heat-level",
+      "inputs": {
+        "builder": "voice",
+        "action": 10,
+        "flags": 0,
+        "amount": 3
+      },
+      "expected_bytes": "AA05C4031412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 15,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7070A0F121412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-07",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 7,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC707070F0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0b",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 11,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7040A0C121412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 13,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7070A0C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-05",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 5,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC707070C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-09",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 9,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7040A0C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 14,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070F121412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-06",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 6,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070F0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0a",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 10,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070C121412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 15,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70104090C1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-07",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 7,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70107090F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0b",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 11,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704040C0C1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 13,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC701040C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-05",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 5,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC701070C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-09",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 9,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704040C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 14,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70407090C1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-06",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 6,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70407090F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0a",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 10,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070C0C1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 15,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7030303031412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-07",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 7,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70307030F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-0b",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 11,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704030C031412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 13,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC703030C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-05",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 5,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC703070C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-09",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 9,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704030C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 14,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7040703031412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-06",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 6,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70407030F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-2-0a",
+      "inputs": {
+        "builder": "voice",
+        "action": 2,
+        "flags": 10,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070C031412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-33",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 51,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C5192D3C5F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-23",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 35,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C5192D375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-13",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 19,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C518283C5F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-31",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 49,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C519283C5B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-21",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 33,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51928375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-11",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 17,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C518283C5B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-32",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 50,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C5182D375F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-22",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 34,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C5182D375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-12",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 18,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51828375F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-33",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 51,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51423325A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-23",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 35,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51423375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-13",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 19,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51828325A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-31",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 49,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51428325B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-21",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 33,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51428375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-11",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 17,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51828325B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-32",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 50,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51823375A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-22",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 34,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51823375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-12",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 18,
+        "amount": 3
+      },
+      "expected_bytes": "AA08C51828375A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-33",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 51,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C53F3F3F3F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-23",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 35,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C53F3F375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-13",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 19,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C518283F3F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-31",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 49,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C53F283F5B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-21",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 33,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C53F28375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-11",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 17,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C518283F5B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-32",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 50,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C5183F373F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-22",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 34,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C5183F375B1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-5-12",
+      "inputs": {
+        "builder": "voice",
+        "action": 5,
+        "flags": 18,
+        "amount": 63.9
+      },
+      "expected_bytes": "AA08C51828373F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-07",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 7,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70007000F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-0b",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 11,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704000C001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 13,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC700000C001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-05",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 5,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC700070C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-09",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 9,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704000C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 14,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC7040000001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-06",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 6,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC70407000F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-12-0a",
+      "inputs": {
+        "builder": "voice",
+        "action": 12,
+        "flags": 10,
+        "amount": 3
+      },
+      "expected_bytes": "AA0AC704070C001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-13-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 13,
+        "flags": 15,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7000000001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-14-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 14,
+        "flags": 15,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7110011001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-15-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 15,
+        "flags": 15,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC70A0A0A0A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-16-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 16,
+        "flags": 15,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7140A140A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-16-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 16,
+        "flags": 13,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7140A0C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-16-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 16,
+        "flags": 14,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC70407140A1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-17-0f",
+      "inputs": {
+        "builder": "voice",
+        "action": 17,
+        "flags": 15,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7110611061412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-17-0d",
+      "inputs": {
+        "builder": "voice",
+        "action": 17,
+        "flags": 13,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC711060C0F1412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-17-0e",
+      "inputs": {
+        "builder": "voice",
+        "action": 17,
+        "flags": 14,
+        "amount": 0
+      },
+      "expected_bytes": "AA0AC7040711061412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-0-0f-clamp",
+      "inputs": {
+        "builder": "voice",
+        "action": 0,
+        "flags": 15,
+        "amount": 30
+      },
+      "expected_bytes": "AA0AC7141414141412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-1-0f-clamp",
+      "inputs": {
+        "builder": "voice",
+        "action": 1,
+        "flags": 15,
+        "amount": 22
+      },
+      "expected_bytes": "AA0AC7000000001412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-3-33-clamp",
+      "inputs": {
+        "builder": "voice",
+        "action": 3,
+        "flags": 51,
+        "amount": 99
+      },
+      "expected_bytes": "AA08C5646464641412",
+      "builder": "voice"
+    },
+    {
+      "id": "voice-4-33-clamp",
+      "inputs": {
+        "builder": "voice",
+        "action": 4,
+        "flags": 51,
+        "amount": 99
+      },
+      "expected_bytes": "AA08C5141414141412",
+      "builder": "voice"
+    },
+    {
+      "id": "probe-1-l",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": true,
+        "stage": 1,
+        "measured": 95,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C514141E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-2-l",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": true,
+        "stage": 2,
+        "measured": 10,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C550141E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-3-l",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": true,
+        "stage": 3,
+        "measured": 90,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C51E141E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-4-l",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": true,
+        "stage": 4,
+        "measured": 40,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C537141E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-1-r",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": false,
+        "stage": 1,
+        "measured": 95,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A141E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-2-r",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": false,
+        "stage": 2,
+        "measured": 10,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A501E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-3-r",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": false,
+        "stage": 3,
+        "measured": 90,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A1E1E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "probe-4-r",
+      "inputs": {
+        "builder": "probe_stage",
+        "left": false,
+        "stage": 4,
+        "measured": 40,
+        "target": 55,
+        "settings": [
+          10,
+          20,
+          30,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A371E281412",
+      "builder": "probe_stage"
+    },
+    {
+      "id": "manufacturer-head",
+      "inputs": {
+        "builder": "manufacturer_heat",
+        "level": 2,
+        "head_default": 29.9
+      },
+      "expected_bytes": "AA05C4021D12",
+      "builder": "manufacturer_heat"
+    },
+    {
+      "id": "manufacturer-foot",
+      "inputs": {
+        "builder": "manufacturer_heat",
+        "level": 2,
+        "foot_default": 10.9
+      },
+      "expected_bytes": "AA05C402140A",
+      "builder": "manufacturer_heat"
+    }
+  ],
+  "cisleep": [
+    {
+      "id": "lift-mirrored",
+      "inputs": {
+        "fields": [
+          7,
+          12,
+          7,
+          12
+        ]
+      },
+      "expected_bytes": "AA0AC7070C070C1412",
+      "builder": "lift"
+    },
+    {
+      "id": "lift-shared-foot",
+      "inputs": {
+        "fields": [
+          3,
+          12,
+          9,
+          12
+        ]
+      },
+      "expected_bytes": "AA0AC7030C090C1412",
+      "builder": "lift"
+    },
+    {
+      "id": "lift-independent",
+      "inputs": {
+        "fields": [
+          3,
+          6,
+          9,
+          12
+        ]
+      },
+      "expected_bytes": "AA0AC70306090C1412",
+      "builder": "lift"
+    },
+    {
+      "id": "flat",
+      "inputs": {
+        "name": "flat",
+        "bed_mode": 0
+      },
+      "expected_bytes": "AA0AC7000000001412",
+      "builder": "preset"
+    },
+    {
+      "id": "tv-default",
+      "inputs": {
+        "name": "tv",
+        "bed_mode": 0
+      },
+      "expected_bytes": "AA0AC7140A140A1412",
+      "builder": "preset"
+    },
+    {
+      "id": "tv-mode-8",
+      "inputs": {
+        "name": "tv",
+        "bed_mode": 8
+      },
+      "expected_bytes": "AA0AC70A050A051412",
+      "builder": "preset"
+    },
+    {
+      "id": "yoga-default",
+      "inputs": {
+        "name": "yoga",
+        "bed_mode": 0
+      },
+      "expected_bytes": "AA0AC70A140A141412",
+      "builder": "preset"
+    },
+    {
+      "id": "yoga-mode-9",
+      "inputs": {
+        "name": "yoga",
+        "bed_mode": 9
+      },
+      "expected_bytes": "AA0AC7050A050A1412",
+      "builder": "preset"
+    },
+    {
+      "id": "phone",
+      "inputs": {
+        "name": "phone",
+        "bed_mode": 0
+      },
+      "expected_bytes": "AA0AC7110611061412",
+      "builder": "preset"
+    },
+    {
+      "id": "free",
+      "inputs": {
+        "name": "free",
+        "bed_mode": 0
+      },
+      "expected_bytes": "AA0AC70A0A0A0A1412",
+      "builder": "preset"
+    },
+    {
+      "id": "free-mode-8",
+      "inputs": {
+        "name": "free",
+        "bed_mode": 8
+      },
+      "expected_bytes": "AA0AC7050505051412",
+      "builder": "preset"
+    },
+    {
+      "id": "voice-flat",
+      "inputs": {
+        "literal": "AA0AC7000000001412"
+      },
+      "expected_bytes": "AA0AC7000000001412",
+      "builder": "hex_octets"
+    },
+    {
+      "id": "manual-firmness-left-hf",
+      "inputs": {
+        "prior": [
+          5,
+          10,
+          15,
+          20
+        ],
+        "value": 23,
+        "field": 0
+      },
+      "expected_bytes": "AA08C5190A0F14",
+      "builder": "hardness_slider"
+    },
+    {
+      "id": "manual-firmness-right-waist",
+      "inputs": {
+        "prior": [
+          5,
+          10,
+          15,
+          40
+        ],
+        "value": 21,
+        "field": 3
+      },
+      "expected_bytes": "AA08C5050A0F14",
+      "builder": "hardness_slider"
+    },
+    {
+      "id": "fitting-firmness-left",
+      "inputs": {
+        "fields": [
+          40,
+          35,
+          25,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C528231928",
+      "builder": "hardness"
+    },
+    {
+      "id": "fitting-firmness-right",
+      "inputs": {
+        "fields": [
+          10,
+          55,
+          25,
+          40
+        ]
+      },
+      "expected_bytes": "AA08C50A371928",
+      "builder": "hardness"
+    },
+    {
+      "id": "traction-left-on",
+      "inputs": {
+        "enabled": true,
+        "left": true
+      },
+      "expected_bytes": "07061700001400",
+      "builder": "traction"
+    },
+    {
+      "id": "traction-left-off",
+      "inputs": {
+        "enabled": false,
+        "left": true
+      },
+      "expected_bytes": "07061700000A00",
+      "builder": "traction"
+    },
+    {
+      "id": "traction-right-on",
+      "inputs": {
+        "enabled": true,
+        "left": false
+      },
+      "expected_bytes": "07061700000014",
+      "builder": "traction"
+    },
+    {
+      "id": "traction-right-off",
+      "inputs": {
+        "enabled": false,
+        "left": false
+      },
+      "expected_bytes": "0706170000000A",
+      "builder": "traction"
+    },
+    {
+      "id": "heat-off",
+      "inputs": {
+        "level": 0
+      },
+      "expected_bytes": "AA05C400",
+      "builder": "temperature"
+    },
+    {
+      "id": "heat-level-1",
+      "inputs": {
+        "level": 1
+      },
+      "expected_bytes": "AA05C401",
+      "builder": "temperature"
+    },
+    {
+      "id": "custom-mode-00",
+      "inputs": {
+        "selection": 0
+      },
+      "expected_bytes": "AA0AD800000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-01",
+      "inputs": {
+        "selection": 1
+      },
+      "expected_bytes": "AA0AD801000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-02",
+      "inputs": {
+        "selection": 2
+      },
+      "expected_bytes": "AA0AD802000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-03",
+      "inputs": {
+        "selection": 3
+      },
+      "expected_bytes": "AA0AD803000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-04",
+      "inputs": {
+        "selection": 4
+      },
+      "expected_bytes": "AA0AD804000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-08",
+      "inputs": {
+        "selection": 8
+      },
+      "expected_bytes": "AA0AD808000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-09",
+      "inputs": {
+        "selection": 9
+      },
+      "expected_bytes": "AA0AD809000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "custom-mode-0f",
+      "inputs": {
+        "selection": 15
+      },
+      "expected_bytes": "AA0AD80F000000000000",
+      "builder": "custom_mode"
+    },
+    {
+      "id": "wake-schedule",
+      "inputs": {
+        "hour": 6,
+        "minute": 42,
+        "week_bits": "01010101"
+      },
+      "expected_bytes": "AA08D1062A551400",
+      "builder": "wake_alarm"
+    },
+    {
+      "id": "wake-disable",
+      "inputs": {
+        "hour": 6,
+        "minute": 42,
+        "week_bits": "00000000"
+      },
+      "expected_bytes": "AA08D1062A001400",
+      "builder": "wake_alarm"
+    },
+    {
+      "id": "lift-feedback-overrides-one-axis",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "field": 0,
+        "value": 7.9
+      },
+      "expected_bytes": "AA0AC70706090C1412",
+      "builder": "lift_from_feedback"
+    },
+    {
+      "id": "voice-flat-left",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 13
+      },
+      "expected_bytes": "AA0AC7000009001412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-right",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 14
+      },
+      "expected_bytes": "AA0AC7030000001412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-head",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 7
+      },
+      "expected_bytes": "AA0AC70006000C1412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-foot",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 11
+      },
+      "expected_bytes": "AA0AC7030009001412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-left-head",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 5
+      },
+      "expected_bytes": "AA0AC70006090C1412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-left-foot",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 9
+      },
+      "expected_bytes": "AA0AC70300090C1412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-right-head",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 6
+      },
+      "expected_bytes": "AA0AC70306000C1412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-flat-right-foot",
+      "inputs": {
+        "packet": "BB1431050309060C01000F000000062A410000",
+        "flags": 10
+      },
+      "expected_bytes": "AA0AC7030609001412",
+      "builder": "voice_flat"
+    },
+    {
+      "id": "voice-heat-0",
+      "inputs": {
+        "level": 0
+      },
+      "expected_bytes": "AA05C400",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "voice-heat-1",
+      "inputs": {
+        "level": 1
+      },
+      "expected_bytes": "AA05C401",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "voice-heat-2",
+      "inputs": {
+        "level": 2
+      },
+      "expected_bytes": "AA05C402",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "voice-heat-3",
+      "inputs": {
+        "level": 3.75
+      },
+      "expected_bytes": "AA05C403",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "voice-heat-4",
+      "inputs": {
+        "level": 4
+      },
+      "expected_bytes": "AA05C404",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "voice-heat-5",
+      "inputs": {
+        "level": 5
+      },
+      "expected_bytes": "AA05C405",
+      "builder": "voice_heat"
+    },
+    {
+      "id": "firmness-v2-right-waist",
+      "inputs": {
+        "general": "BB123101042828000000005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "value": 21,
+        "slider": 1,
+        "left": false,
+        "bed_version": 2
+      },
+      "expected_bytes": "AA08C528281914",
+      "builder": "manual_firmness"
+    },
+    {
+      "id": "firmness-v3-fixed-left",
+      "inputs": {
+        "general": "BB123101042828000000005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "value": 23,
+        "slider": 0,
+        "left": false,
+        "bed_version": 3
+      },
+      "expected_bytes": "AA08C519281928",
+      "builder": "manual_firmness"
+    },
+    {
+      "id": "firmness-v3-fixed-right",
+      "inputs": {
+        "general": "BB123101042828000000005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "value": 100,
+        "slider": 1,
+        "left": true,
+        "bed_version": 3
+      },
+      "expected_bytes": "AA08C528641928",
+      "builder": "manual_firmness"
+    },
+    {
+      "id": "fitting-phase-0",
+      "inputs": {
+        "general": "BB123101042828000000005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "left": true,
+        "phase": 0,
+        "target": 55
+      },
+      "expected_bytes": "AA08C56E281928",
+      "builder": "fitting_frame"
+    },
+    {
+      "id": "fitting-phase-1",
+      "inputs": {
+        "general": "BB12310104282800005F005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "left": true,
+        "phase": 1,
+        "target": 55
+      },
+      "expected_bytes": "AA08C514281928",
+      "builder": "fitting_frame"
+    },
+    {
+      "id": "fitting-phase-2",
+      "inputs": {
+        "general": "BB12310104282800001E005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "left": true,
+        "phase": 2,
+        "target": 55
+      },
+      "expected_bytes": "AA08C550281928",
+      "builder": "fitting_frame"
+    },
+    {
+      "id": "fitting-phase-3",
+      "inputs": {
+        "general": "BB123101042828000046005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "left": true,
+        "phase": 3,
+        "target": 55
+      },
+      "expected_bytes": "AA08C51E281928",
+      "builder": "fitting_frame"
+    },
+    {
+      "id": "fitting-phase-4",
+      "inputs": {
+        "general": "BB123101042828000028005F1E00000000",
+        "waist": "BB0D31061928000010200000",
+        "left": true,
+        "phase": 4,
+        "target": 55
+      },
+      "expected_bytes": "AA08C537281928",
+      "builder": "fitting_frame"
+    }
+  ]
+}

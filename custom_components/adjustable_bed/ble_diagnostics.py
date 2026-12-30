@@ -141,6 +141,8 @@ _PRIVATE_CHARACTERISTICS = {
     *auto_pilot_2.PRIVATE,
     *emma_motion_codec.PRIVATE,
     *sofasis_codec.PRIVATE,
+    # SHUS and YZM P1 share a status channel that can return either sleeper's vital signs.
+    shus_codec.NOTIFY_UUID,
     # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
     king_care.WRAPPED.notify,
     king_care.WRAPPED.write,
@@ -1555,9 +1557,8 @@ class BLEDiagnosticRunner:
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             or self._private_relax_remote_value(uuid, payload)
-            # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
             or self._private_zxa_channel(uuid, payload)
-            or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
+            or self._private_sensai_channel(uuid)
             or self._private_sleepyq_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None

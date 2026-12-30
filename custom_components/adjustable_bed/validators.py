@@ -37,6 +37,7 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_DAUPHIN,
@@ -77,6 +78,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_LUNA,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOVITA,
@@ -168,7 +170,7 @@ from .const import (
     ZLEEP_BED_TYPES,
     ZSERIES_VARIANTS,
 )
-from .profiles import adaptiq, relax_remote, smartoffice
+from .profiles import adaptiq, relax_remote, smartoffice, yzm_p1
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
@@ -383,6 +385,8 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HEKA: HEKA_VARIANTS,
     **dict.fromkeys(ZLEEP_BED_TYPES, ZLEEP_VARIANTS),
     BED_TYPE_FITBED: FITBED_TYPES,
+    BED_TYPE_MINDCLOUD: yzm_p1.LAYOUTS,
+    BED_TYPE_CISLEEP: yzm_p1.LAYOUTS,
     "btvibro": {key: app.label for key, app in BTVIBRO_APPS.items()},
     BED_TYPE_ORTHOWELL_SMART: ORTHOWELL_DIALECTS,
     **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},

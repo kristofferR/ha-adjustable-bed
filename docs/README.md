@@ -56,6 +56,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |
 | [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep, EasyCtrl, RMT-Relax, CHEERS Z series (BG200 and BH200), GERBRSI, Sofaland and Enwo apps on the P1 carrier | |
+| [CISleep and MindCloud](beds/mindcloud-cisleep.md) | YZM P1 lift, firmness, fitting, heat and schedules | |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO | |
 | [Emma Motion](beds/emma-motion.md) | The Emma Remote Control app and the Emma Motion mattress | |
 | [Emons Motion Bed](beds/emons.md) | Emons Motion Bed app for M0, M1 and M2 E-motion mattresses | |

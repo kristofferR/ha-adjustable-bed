@@ -44,6 +44,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BTVIBRO,
     BED_TYPE_CASPER_BASE,
+    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_COMFORTBASE_ORE,
@@ -88,6 +89,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_MAJESTICHOME,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MORPHEUS,
@@ -316,6 +318,8 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 # Hardware details of each side's device, by side (paired_devices.py).
 KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_MINDCLOUD: "智慧云",
+    BED_TYPE_CISLEEP: "CISleep",
     BED_TYPE_KOMFYD_SEATING: "KomfyD seating",
     BED_TYPE_SMARTOFFICE: "OKIN SmartOffice",
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",

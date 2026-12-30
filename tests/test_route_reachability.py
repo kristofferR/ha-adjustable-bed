@@ -34,6 +34,8 @@ import pytest
 from tests.entity_sends import Operation, entity_sends, layouts, scenario, scenario_ids
 from tests.test_sleep_assist_pro_catalog import CASES as SLEEP_ASSIST_PRO_CASES
 from tests.test_sleep_assist_pro_catalog import check_picker_reachability
+from tests.test_yzm_p1 import general_status, lift_status, waist_status
+from tests.test_yzm_p1 import launch as launch
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -4725,3 +4727,57 @@ def test_adjustable_bed_layouts_reach_every_current_literal(instant: int) -> Non
         if frame not in observed[table, layout]:
             missing.append((table, action, layout, side, frame))
     assert missing == []
+
+
+@pytest.mark.parametrize(("profile", "version", "zones", "traction"), [
+    ("mindcloud", 1, (0, 1), False),
+    ("mindcloud", 2, (0, 1, 2, 3), False),
+    ("mindcloud", 3, (0, 1), True),
+    ("mindcloud", 6, (0, 1, 2, 3), False),
+    ("mindcloud", 31, (0, 1), False),
+    ("mindcloud", 32, (0, 1, 2, 3), False),
+    ("mindcloud", 33, (0, 1), True),
+    ("mindcloud", 36, (), False),
+    ("mindcloud", 37, (), False),
+    ("mindcloud", 38, (), False),
+    ("mindcloud", 39, (), False),
+    ("cisleep", 1, (0, 1), False),
+    ("cisleep", 2, (0, 1, 2, 3), False),
+    ("cisleep", 3, (0, 1), True),
+])
+async def test_yzm_p1_product_firmness_and_traction(launch, profile, version, zones, traction):
+    home = await launch(profile, "split", f"YZM_{version:02}")
+    initial = (10, 20, 30, 40)
+    suffix = "1412" if profile == "mindcloud" else ""
+    for zone in range(4):
+        assert (("number", f"yzm_firmness_{zone}") in home.entities) == (zone in zones)
+        if zone in zones:
+            home.push(general_status(initial), waist_status(initial))
+            levels = list(initial)
+            levels[zone] = 35
+            assert await home.number(f"yzm_firmness_{zone}", 34) == [
+                "AA08C5" + bytes(levels).hex().upper() + suffix
+            ]
+            home.settle_targets()
+    for side, on, off in (("left", "1400", "0A00"), ("right", "0014", "000A")):
+        key = f"yzm_traction_{side}"
+        assert (("switch", key) in home.entities) == traction
+        if traction:
+            assert await home.switch(key, True) == ["0706170000" + on + suffix]
+            assert await home.switch(key, False) == ["0706170000" + off + suffix]
+
+
+@pytest.mark.parametrize("layout", ["mirrored", "shared_foot", "split"])
+@pytest.mark.parametrize(("profile", "tv"), [("mindcloud", "AA0AC70306140A1412"), ("cisleep", "AA0AC703060A001412")])
+async def test_yzm_p1_scoped_preset_routes(launch, layout, profile, tv):
+    home = await launch(profile, layout)
+    for preset, scope, packet in (
+        ("sleep", "all", "AA0AC7000000001412"),
+        ("get_up", "all", "AA0AC7110011001412"),
+        ("relax", "all", "AA0AC70A0A0A0A1412"),
+        ("tv", "right", tv),
+        ("reading", "left", "AA0AC71106090C1412"),
+    ):
+        home.push(lift_status(cisleep=profile == "cisleep"))
+        assert await home.action("yzm_p1_lift", action=preset, scope=scope) == [packet]
+        home.settle_targets()
