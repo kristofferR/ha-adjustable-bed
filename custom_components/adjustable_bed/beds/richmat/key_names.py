@@ -220,6 +220,12 @@ class KeyNames:
         """Show an app's button as the key it presses; any other button is unchanged."""
         label = (spec.translation_placeholders or {}).get("action", "")
         code = spec.key_code
+        if (
+            code is None and spec.save_preset_slot is not None
+            and spec.key == f"program_memory_{spec.save_preset_slot}"
+        ):
+            # A confirmed replacement still saves the preset printed on the remote.
+            code = self.presets.get(spec.key, _PRESETS.get(spec.key))
         if code is None:
             # Some apps call the off key "Start/Stop".
             off = spec.translation_key == "massage_all_toggle"

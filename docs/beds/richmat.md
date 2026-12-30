@@ -2712,6 +2712,12 @@ subscribes before sending Exit Limit. A new connection selects its own roles.
 - RNRN has head and foot movement, massage, memory, a bed speaker and a
   control-box lock. Split head adds synchronization. RNRN, PARN, LCRN and
   V9RM Split head offer eight light colors once the bed reports light support.
+- If your strip has a color picker but no power key, Home Assistant turns it
+  on with the last known color. The first time, if no color is known, it uses white.
+- You can recall a preset with `button.press`. To replace a saved position,
+  confirm on the card or use [`adjustable_bed.press_confirmed`](../SERVICES.md#press_confirmed)
+  on its Save button. When saving a numbered memory with
+  [`adjustable_bed.save_preset`](../SERVICES.md#movement-and-memory), set `confirmed: true`.
 - The model's alarm modes appear through the shared clock and alarm actions.
   The bed's capability reply enables the Settings alarm on most models.
   PNRN and models with a Clock button have their own entry. Repeat-alarm models

@@ -1240,10 +1240,16 @@ def _mixed_confirmed_save(
         if spec is None:
             return None
         replacements.append(spec)
+    common = replacements[0]
+    shown = _shown_spec((common, names) for names in _key_names(children))
     return PairedBedCombinedButton(
         coordinator,
-        replace(description, press_fn=lambda controller: controller.program_memory_confirmed(slot)),
-        spec=replacements[0],
+        replace(
+            description, card=shown.card,
+            press_fn=lambda controller: controller.program_memory_confirmed(slot),
+        ),
+        spec=common,
+        shown=shown,
     )
 
 
@@ -1278,6 +1284,11 @@ def _combined_controller_buttons_for(
         ]
         if len(matches) != len(children):
             continue
+
+        # Either side can require confirmation for the same catalog button.
+        # Keep the shared action independent of which receiver is on the left.
+        if not spec.enforce_confirmation and any(match.enforce_confirmation for match in matches):
+            spec = replace(spec, requires_confirmation=True, enforce_confirmation=True)
 
         async def press(ctrl: BedController, common: ControllerButtonSpec = spec) -> None:
             current = _combined_spec(ctrl, common)

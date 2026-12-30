@@ -22,7 +22,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
 from .beds.cancellation import settled_within
 from .beds.octo.runtime import octo_controller
@@ -329,6 +329,9 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             controller.supports_explicit_light_off_control or controller.supports_light_state_feedback
         )
         self._default_rgb_color = _normalize_rgb_color(default_rgb)
+        self._turn_on_rgb = (
+            _normalize_rgb_color(controller.initial_light_turn_on_color) if controller is not None else None
+        )
         # The native maximum sets the brightness buckets and state readback.
         self._light_level_max: int | None = (
             controller.light_level_max
@@ -347,7 +350,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         current_rgb = controller.current_light_rgb_color if controller is not None else None
         if current_rgb is None:
             current_rgb = coordinator.controller_state.get(UNDER_BED_LIGHTS_RGB)
-        self._attr_rgb_color = _normalize_rgb_color(current_rgb) or self._default_rgb_color
+        self._set_rgb(_normalize_rgb_color(current_rgb) or self._default_rgb_color)
         if ColorMode.RGBW in supported_modes:
             # Keep RGB, RGBW and intensity independent when both records exist.
             current_rgbw = (
@@ -401,6 +404,19 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             or self.entity_description.key not in controller.unavailable_controller_entity_keys
         )
 
+    def _set_rgb(self, rgb: tuple[int, int, int] | None) -> None:
+        """Keep a turn-on choice separate from feedback cleared by a disconnect."""
+        self._attr_rgb_color = rgb
+        if self._turn_on_rgb is not None and rgb is not None and any(rgb):
+            self._turn_on_rgb = rgb
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData | None:
+        """Home Assistant omits RGB from the state of an off light."""
+        if self._turn_on_rgb is None:
+            return None
+        return RestoredExtraData({"turn_on_rgb": self._turn_on_rgb})
+
     async def async_added_to_hass(self) -> None:
         """Restore the last light state and subscribe to live light state."""
         await super().async_added_to_hass()
@@ -409,6 +425,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         # callback can fire immediately with live bed state, which must win over
         # the older restored value rather than be overwritten by it.
         if (last_state := await self.async_get_last_state()) is not None:
+            if self._turn_on_rgb is not None and (extra := await self.async_get_last_extra_data()):
+                remembered = _normalize_rgb_color(extra.as_dict().get("turn_on_rgb"))
+                if remembered is not None and any(remembered):
+                    self._turn_on_rgb = remembered
             if not self._preserves_unknown_power:
                 self._attr_is_on = last_state.state == STATE_ON
             if self._attr_color_mode == ColorMode.RGBW:
@@ -418,7 +438,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             else:
                 restored_rgb = _normalize_rgb_color(last_state.attributes.get(ATTR_RGB_COLOR))
                 if restored_rgb is not None:
-                    self._attr_rgb_color = restored_rgb
+                    self._set_rgb(restored_rgb)
             restored_brightness = last_state.attributes.get(ATTR_BRIGHTNESS)
             if self._light_level_max is not None and type(restored_brightness) is int:
                 self._attr_brightness = restored_brightness
@@ -533,13 +553,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     changed = True
         feedback_modes = active_modes if dynamic_modes else {ColorMode.RGB, ColorMode.RGBW}
         rgb = _normalize_rgb_color(state.get(UNDER_BED_LIGHTS_RGB))
-        if (
-            UNDER_BED_LIGHTS_RGB in state
-            and ColorMode.RGB in feedback_modes
-            and rgb != self._attr_rgb_color
-        ):
-            self._attr_rgb_color = rgb
-            changed = True
+        if UNDER_BED_LIGHTS_RGB in state and ColorMode.RGB in feedback_modes:
+            # A live color can already be displayed when it supersedes restored data.
+            changed |= rgb != self._attr_rgb_color
+            self._set_rgb(rgb)
         rgbw = _normalize_rgbw_color(state.get(UNDER_BED_LIGHTS_RGBW))
         if (
             UNDER_BED_LIGHTS_RGBW in state
@@ -678,7 +695,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         requested_rgb = _normalize_rgb_color(kwargs.get(ATTR_RGB_COLOR))
         if requested_rgb is None and self._attr_rgb_color == (0, 0, 0):
             # Black is not a color to turn on with.
-            requested_rgb = self._default_rgb_color or (255, 255, 255)
+            requested_rgb = self._turn_on_rgb or self._default_rgb_color or (255, 255, 255)
         if ctrl.uses_native_rgb_power is True:
             brightness = kwargs.get(ATTR_BRIGHTNESS)
             level = (
@@ -694,7 +711,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             else:
                 await ctrl.lights_on()
             return self._shown_on
-        target_rgb = requested_rgb or self._attr_rgb_color or self._default_rgb_color
+        target_rgb = requested_rgb or self._attr_rgb_color or self._turn_on_rgb or self._default_rgb_color
         # Turning on from off resends the known brightness: the bed may not keep
         # its level across a power-on, or may have lost it across an HA restart.
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
@@ -742,7 +759,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         def shown() -> None:
             self._attr_color_mode = ColorMode.RGB
             self._attr_is_on = True
-            self._attr_rgb_color = target_rgb
+            self._set_rgb(target_rgb)
             if level is not None and self._light_level_max is not None:
                 self._attr_brightness = _level_to_brightness(level, self._light_level_max)
 

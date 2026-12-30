@@ -1436,6 +1436,11 @@ class BedController(GattWriter):
         return frozenset((mode,))
 
     @property
+    def initial_light_turn_on_color(self) -> tuple[int, int, int] | None:
+        """For lights powered by color alone, start here and remember the last usable RGB."""
+        return None
+
+    @property
     def default_light_rgb_color(self) -> tuple[int, int, int] | None:
         """Return the default RGB color used when turning lights on.
 
