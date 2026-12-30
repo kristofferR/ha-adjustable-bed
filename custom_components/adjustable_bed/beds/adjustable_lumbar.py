@@ -2058,7 +2058,9 @@ class AdjustableBedAppController(_AdjustableAppController):
                 )
         if self.layout in ("normal", "base", "massage") and self._short:
             for action in ("save_zero_g",) if self.layout != "massage" else _NUMBERED_SAVE_VOICE:
-                buttons.append(_button(f"voice_{action}", _voice_label(action), save=True))
+                # The voice shortcut is a separate preset, not the memory tile's held save.
+                label = f"{_voice_label(action)} (voice shortcut)"
+                buttons.append(_button(f"voice_{action}", label, save=True))
         if self.layout == "massage":
             for action in _NUMBERED:
                 buttons.append(
