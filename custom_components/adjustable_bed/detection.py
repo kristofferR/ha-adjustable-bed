@@ -1166,7 +1166,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEPONE: "SLEEPONE AI / SE SLEEP app (bed, mattress or pillow)",
     BED_TYPE_FITBED: "FitBed app (AI Mattress)",
     BED_TYPE_MINDCLOUD: "智慧云 app (MindCloud, iOS P1)",
-    BED_TYPE_CISLEEP: "CISleep app (iOS P1)",
+    BED_TYPE_CISLEEP: "CI Sleep app (iOS P1)",
     BED_TYPE_GLAMOUR_SMART_BED: "Smart Bed app (Glamour air mattress)",
     BED_TYPE_MLS_SLEEP: "MLS Sleep app",
     BED_TYPE_RUIMENGSI_SLEEP: "瑞梦思Sleep app (Ruimengsi)",

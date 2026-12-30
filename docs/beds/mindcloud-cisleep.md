@@ -165,7 +165,7 @@ See `tests/fixtures/yzm_p1_vectors.json` and `tests/test_yzm_p1.py`.
 
 #### Setup
 
-Choose **CISleep app (iOS P1)** and the layout for the receiver. Independent
+Choose **CI Sleep app (iOS P1)** and the layout for the receiver. Independent
 left and right axes are the default. The layout controls which slider targets
 share the same level. App presets continue to send mirrored targets.
 

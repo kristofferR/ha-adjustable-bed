@@ -1535,3 +1535,68 @@ async def test_scanner_caches_setup_and_reconfigure_match_runtime(
         assert "finish" not in options_of(fields["action"])
         manager.async_abort(result["flow_id"])
     mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+
+def test_picker_labels_keep_isleep_separate_and_both_p1_apps_findable():
+    from custom_components.adjustable_bed.detection import get_bed_type_options
+
+    options = get_bed_type_options()
+    for query, expected in (
+        ("ISleep", {"isleep"}),
+        ("CI Sleep", {"cisleep"}),
+        ("MindCloud", {"mindcloud"}),
+        ("智慧云", {"mindcloud"}),
+    ):
+        found = {option["value"] for option in options if query.lower() in option["label"].lower()}
+        assert found == expected, query
+
+
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_mindcloud_advanced_limits_work_in_reconfigure_and_configure(
+    hass, monkeypatch, mock_bleak_client, mock_bluetooth_service_info,
+    mock_async_ble_device_from_address,
+):
+    from custom_components.adjustable_bed import config_flow
+    from tests.form_helpers import past_fitting_apps
+    from tests.test_config_flow import _advance_progress, _fresh_gate
+
+    _patch_scanner_caches(mock_bluetooth_service_info, monkeypatch, ADDRESS, "YZM_02", mfg=True)
+    monkeypatch.setattr(config_flow, "get_discovered_service_info", lambda *_a, **_kw: [])
+    monkeypatch.setattr(config_flow.AdjustableBedConfigFlow, "_verification_possible", lambda _: True)
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
+    monkeypatch.setattr(config_flow, "read_ble_device_info", AsyncMock(return_value=(None, None)))
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", AsyncMock(return_value=mock_bleak_client))
+    mock_bleak_client.services = FakeServices(GATT)
+    mock_async_ble_device_from_address.return_value.name = ADDRESS
+    evidence, device = _fresh_gate("local", -60)
+    device.name, device.address = ADDRESS, ADDRESS
+    monkeypatch.setattr(config_flow, "async_gate_connection", lambda *_a, **_kw: (evidence, device))
+    monkeypatch.setattr(
+        config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)),
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=5,
+        unique_id=ADDRESS,
+        data={"address": ADDRESS, "name": "Bed", "bed_type": "linak"},
+    )
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.flow
+    result = await manager.async_init(DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id})
+    result = await past_fitting_apps(hass, result)
+    result = await manager.async_configure(result["flow_id"], {"bed_type": "mindcloud"})
+    assert result["step_id"] == "profile_questions", result
+    section = result["data_schema"].schema[
+        next(marker for marker in result["data_schema"].schema if marker == "advanced")
+    ]
+    assert {"yzm_head_limit", "yzm_foot_limit"} <= {
+        str(marker.schema) for marker in section.schema.schema
+    }
+    result = await manager.async_configure(
+        result["flow_id"],
+        {"protocol_variant": "split", "advanced": {"yzm_head_limit": "28", "yzm_foot_limit": "17"}},
+    )
+    result = await _advance_progress(hass, result)
+    assert result["step_id"] == "migration_confirm", result
+    manager.async_abort(result["flow_id"])

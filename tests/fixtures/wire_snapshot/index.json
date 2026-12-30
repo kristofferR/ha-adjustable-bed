@@ -3955,10 +3955,12 @@
       "solace:woosa"
     ],
     "yzm_p1": [
-      "cisleep_p1_split",
-      "mindcloud_p1_mirrored",
-      "mindcloud_p1_shared_foot",
-      "mindcloud_p1_split"
+      "cisleep",
+      "cisleep:mirrored",
+      "cisleep:shared_foot",
+      "mindcloud",
+      "mindcloud:shared_foot",
+      "mindcloud:split"
     ],
     "zinus": [
       "zinus",

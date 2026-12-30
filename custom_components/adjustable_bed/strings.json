@@ -812,9 +812,7 @@
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
           "bryte_environment": "Bed environment",
-          "suta_intretech_pin": "Bluetooth PIN",
-          "yzm_head_limit": "Head lift limit",
-          "yzm_foot_limit": "Foot lift limit"
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -941,9 +939,7 @@
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
           "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
-          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456.",
-          "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
-          "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
           "advanced": {
@@ -977,7 +973,9 @@
               "agingplace_bed_mode": "Sensor display mode",
               "sleep_assistant_identity": "Device identity",
               "sleep_assistant_parameters": "Selected model settings",
-              "cb24_bed_selection": "Bed side"
+              "cb24_bed_selection": "Bed side",
+              "yzm_head_limit": "Head lift limit",
+              "yzm_foot_limit": "Foot lift limit"
             },
             "data_description": {
               "jiecang_app_transport": "Automatic finds the bed's connection. Change it only if setup can't reach the bed.",
@@ -1005,7 +1003,9 @@
               "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
               "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
               "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
-              "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides."
+              "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides.",
+              "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+              "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
             }
           }
         }
