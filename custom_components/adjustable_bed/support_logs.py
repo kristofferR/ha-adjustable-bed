@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import logging
 import re
 from collections import deque
@@ -16,7 +17,7 @@ from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_CLOSE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 
-from .codec import zleep
+from .codec import ai_zhimian, zleep
 from .const import DOMAIN
 from .diagnostic_payloads import PRIVATE_COMPANIES
 
@@ -46,6 +47,19 @@ _PRIVATE_AD = re.compile(
     + "|".join(f"{company}|0x{company:04x}" for company in sorted(PRIVATE_COMPANIES))
     + rf")\b|service[ _]?data.*?\b{zleep.ADVERTISEMENT}['\"]?\s*:"
 )
+# Skip quoted data (including the BlueZ signature 'a{qv}') and stop at the
+# dictionary's closing brace. A source address can also contain "06:".
+_MANUFACTURER_FIELD = re.compile(r"""(?i)manufacturer[ _]?data['"]?""")
+_QUOTED = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
+_MANUFACTURER_ITEM = re.compile(
+    r"""(?i)[{,]\s*['"]?(0x[0-9a-f]{1,4}|[0-9]{1,5})['"]?\s*:\s*|(\})|"""
+    + _QUOTED
+)
+# Bounded to a single advertising field. No evaluation of arbitrary log text.
+_MANUFACTURER_BYTES = re.compile(
+    r"""(?:<[\w.]*Variant \(['"]ay['"], |bytearray\()?"""
+    r"""b(['"])((?:\\x[\da-fA-F]{2}|\\[\\'"nrt]|(?!\1)[^\\\r\n]){0,254})\1"""
+)
 _BLE_GATT_PAYLOAD = re.compile(
     r"(?im)(\b(?:read|reading|write|writing|notification(?:\s+from)?|notify(?:\s+from)?)"
     r"\s+(?:gatt\s+)?(?:characteristic|descriptor)\b"
@@ -58,7 +72,7 @@ _BLE_NOTIFICATION_PAYLOAD = re.compile(
 _GATT_NOTIFY_PAYLOAD = re.compile(
     r"(\b(?:GATT notify from \S+ \([^)\r\n]*\)|Notification on \S+): )[0-9a-fA-F]+"
 )
-_BYTES_REPR = r"b(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")"
+_BYTES_REPR = rf"b{_QUOTED}"
 # Bleak's BlueZ backend logs D-Bus signals (values in Variants) and its cached
 # properties (values unpacked), GATT values included.
 _DBUS_GATT_VALUE = re.compile(
@@ -73,9 +87,26 @@ _FAILED_BLE_WRITE_PAYLOAD = re.compile(
 DATA_SUPPORT_LOGS: HassKey[SupportLogBuffer] = HassKey("adjustable_bed_support_logs")
 
 
+def _private_manufacturer_log(message: str) -> bool:
+    """Preserve other uses of shared company IDs when we can read the record."""
+    for field in _MANUFACTURER_FIELD.finditer(message):
+        for match in _MANUFACTURER_ITEM.finditer(message, field.end()):
+            if match[2]:
+                break
+            if not match[1]:
+                continue
+            company = int(match[1], 16 if match[1].lower().startswith("0x") else 10)
+            if company not in (ai_zhimian.TAGGED, ai_zhimian.COMPACT) and company & 0xFF != 6:
+                continue
+            raw = _MANUFACTURER_BYTES.match(message, match.end())
+            if raw is None or ai_zhimian.matches(company, codecs.escape_decode(raw[2].encode())[0]):
+                return True
+    return False
+
+
 def sanitize_log_message(message: str) -> str:
     """Keep connection details while removing credentials and BLE payloads."""
-    if _PRIVATE_AD.search(message):
+    if _PRIVATE_AD.search(message) or _private_manufacturer_log(message):
         return "Bluetooth advertisement data **REDACTED**"
     message = _SECRETS.sub(r"\1**REDACTED**", message)
     message = _BLE_GATT_PAYLOAD.sub(r"\1**REDACTED**", message)

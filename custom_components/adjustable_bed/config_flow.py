@@ -621,6 +621,7 @@ from .detection import (
     resolve_bed_type_choice,
     suggested_app,
 )
+from .diagnostic_payloads import public_manufacturer_data
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
@@ -693,10 +694,8 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
-from .profiles import cheers_smart_bed as cheers
-from .profiles import ergoguest as ergoguest_app
-from .profiles import ergomotion_sync as sync_app
 from .profiles import (
+    ai_zhimian,
     gmmotors_302,
     lp_control,
     relax_remote,
@@ -706,6 +705,9 @@ from .profiles import (
     smartoffice,
     svenson,
 )
+from .profiles import cheers_smart_bed as cheers
+from .profiles import ergoguest as ergoguest_app
+from .profiles import ergomotion_sync as sync_app
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
@@ -6234,7 +6236,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Address: %s", discovery_info.address)
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
-        _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
+        _LOGGER.debug(
+            "  Manufacturer IDs: %s", list(public_manufacturer_data(discovery_info.manufacturer_data))
+        )
         _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
@@ -7706,6 +7710,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             label = f"{info.name or unknown} ({address})"
             if (bed_type := detect_bed_type(info)) is not None:
                 label += f" · {_family_name(info, bed_type)}"
+            if step_id == "diagnostic" and (hint := ai_zhimian.scan_hints(info)):
+                label += f" · {hint['ai_zhimian_scan']['app_candidate']}?"
             if getattr(info, "connectable", True) is False:
                 label += f" ({not_connectable})"
             rows.append((bed_type is None, SelectOptionDict(value=address, label=label)))

@@ -97,11 +97,13 @@ from .diagnostic_payloads import (
     format_payload,
     new_connection_attempt_details,
     payload_ascii_preview,
+    public_manufacturer_data,
     summarize_repeated_payloads,
 )
 from .errors import BedNotConnectedError
 from .profiles import (
     ai_bed,
+    ai_zhimian,
     avocado_plus,
     bryte,
     ergo_wellness,
@@ -433,11 +435,8 @@ class BLEDiagnosticRunner:
             or service_uuid.lower() == transport.service_uuid
         )
 
-    def _private_medeli_lace_channel(self, uuid: str, service_uuid: object, payload: bytes) -> bool:
-        # Roles are property-selected. A capture can start on a headerless
-        # continuation even when the selected receiver has no config entry.
-        if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
-            return self.coordinator.bed_type in medeli_lace.PROFILES
+    def _capture_names(self) -> list[str]:
+        """The selected name can differ from a packet or an earlier scanner's name."""
         names = [
             getattr(self._selected_ble_device, "name", None),
             getattr(self._extract_backend_device(), "name", None),
@@ -449,6 +448,13 @@ class BLEDiagnosticRunner:
                 getattr(getattr(snapshot, "device", None), "name", None),
                 advertised_local_name(snapshot),
             ))
+        return [name for name in names if isinstance(name, str)]
+
+    def _private_medeli_lace_channel(self, uuid: str, service_uuid: object, payload: bytes) -> bool:
+        # Roles are property-selected. A capture can start on a headerless
+        # continuation even when the selected receiver has no config entry.
+        if self.coordinator is not None and self.coordinator.bed_type != BED_TYPE_DIAGNOSTIC:
+            return self.coordinator.bed_type in medeli_lace.PROFILES
         # AI-Thinker is also a HEKA name. The exception applies only to
         # this reply, never subsequent fragments on the same connection.
         public_heka = (
@@ -456,21 +462,19 @@ class BLEDiagnosticRunner:
             and service_uuid.lower() == heka.SERVICE and heka_codec.public_reply(payload)
         )
         return any(
-            isinstance(name, str)
-            and any(profile.matches(name) for profile in medeli_lace.PROFILES.values())
+            any(profile.matches(name) for profile in medeli_lace.PROFILES.values())
             and not (public_heka and heka.advertised(name) == "ai")
-            for name in names
+            for name in self._capture_names()
         )
 
     def _private_sleepyq_channel(self, uuid: str) -> bool:
-        """SleepyQ encrypts both sleepers' rates with a public key, on a shared channel."""
+        """SleepyQ and AI智眠 carry private readings on these shared channels."""
         if uuid not in (sleepyq.codec.NOTIFY_UUID, sleepyq.codec.WRITE_UUID):
             return False
-        seen = (self._selected_ble_device, *(snapshot for snapshot, _ in self._advertisement_snapshots))
         return self.coordinator is not None and self.coordinator.bed_type == "sleepyq" or any(
-            isinstance(name := getattr(device, "name", None), str)
-            and name.startswith((sleepyq.PREFIX, *sleepyq.OTHER_NAMES))
-            for device in seen
+            name.startswith((sleepyq.PREFIX, *sleepyq.OTHER_NAMES))
+            or name.upper().startswith(ai_zhimian.PREFIXES)
+            for name in self._capture_names()
         )
 
     @functools.cached_property
@@ -1962,6 +1966,7 @@ class BLEDiagnosticRunner:
     ) -> dict[str, Any]:
         """Convert a Bluetooth service snapshot to a dictionary."""
         snapshot = {
+            **ai_zhimian.scan_hints(service_info),
             "captured_at": datetime.now(UTC).isoformat(),
             "address": service_info.address.upper(),
             "name": service_info.name,
@@ -1977,7 +1982,9 @@ class BLEDiagnosticRunner:
                 selected_for_connection and self._using_non_connectable_fallback
             ),
         }
-        kaidi_advertisement = extract_kaidi_advertisement(service_info.manufacturer_data)
+        kaidi_advertisement = extract_kaidi_advertisement(
+            public_manufacturer_data(service_info.manufacturer_data)
+        )
         if kaidi_advertisement is not None:
             snapshot["kaidi"] = kaidi_advertisement_to_dict(kaidi_advertisement)
         return snapshot
@@ -2099,7 +2106,19 @@ class BLEDiagnosticRunner:
         """Serialize backend details into a JSON-friendly structure."""
         if not isinstance(details, dict):
             return {}
-        return {str(key): self._serialize_value(value) for key, value in details.items()}
+        result = {}
+        for key, value in details.items():
+            # BlueZ duplicates the advertisement under props. Only retain
+            # recognizable records here, never opaque backend objects.
+            if str(key).lower().replace("_", "") == "manufacturerdata":
+                if not isinstance(value, dict):
+                    continue
+                value = public_manufacturer_data({
+                    company: bytes(payload) for company, payload in value.items()
+                    if isinstance(company, int) and isinstance(payload, (bytes, bytearray))
+                })
+            result[str(key)] = self._serialize_value(value)
+        return result
 
     def _extract_pairing_info(self, details: dict[str, Any]) -> dict[str, Any]:
         """Extract pairing-related flags from backend details."""
@@ -2152,7 +2171,7 @@ class BLEDiagnosticRunner:
         if isinstance(value, datetime):
             return value.isoformat()
         if isinstance(value, dict):
-            return {str(key): self._serialize_value(val) for key, val in value.items()}
+            return self._extract_backend_details(value)
         if isinstance(value, (list, tuple, set)):
             return [self._serialize_value(item) for item in value]
         return str(value)

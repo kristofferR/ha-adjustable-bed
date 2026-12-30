@@ -38,6 +38,7 @@ from .bluetooth_freshness import (
     has_fresh_complete_local_name_matching,
 )
 from .bluetooth_transport import advertised_local_name
+from .codec import ai_zhimian
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
     ADAPTIQ_VARIANT_V2,
@@ -564,6 +565,7 @@ from .const import (
     # Detection result type
     DetectionResult,
 )
+from .diagnostic_payloads import public_manufacturer_data
 from .discovery_hints import (
     EXCLUDED_DEVICE_PATTERNS,
     GENERIC_SHARED_SERVICE_UUIDS,
@@ -4484,7 +4486,7 @@ def _detect_bed_type_detailed(
         service_info.name,
     )
     _LOGGER.debug("  Service UUIDs: %s", service_uuids)
-    _LOGGER.debug("  Manufacturer IDs: %s", list(service_info.manufacturer_data or {}))
+    _LOGGER.debug("  Manufacturer IDs: %s", list(public_manufacturer_data(service_info.manufacturer_data)))
 
     # Parse Kaidi metadata up front so validated Kaidi advertisements are not
     # discarded by the generic "mouse" exclusion before protocol detection.
@@ -4534,7 +4536,9 @@ def _detect_bed_type_detailed(
     # The complete payload predicate ignores company ID, even a known family ID.
     if not _vmatbasic_checked and len(service_info.manufacturer_data or {}) == 1:
         company, payload = next(iter(service_info.manufacturer_data.items()))
-        if manufacturer_payload_matches(payload):
+        # A receiver identifier can itself begin BA BE 11 11. Do not
+        # advertise it as a VMAT match or expose it as a manufacturer ID.
+        if manufacturer_payload_matches(payload) and not ai_zhimian.matches(company, payload):
             # The payload outranks a bare company-family hint, but not a bed
             # identified by its own service UUID or name: the same BABE record
             # is also VMAT revision-3 hardware, which stays on its controller.

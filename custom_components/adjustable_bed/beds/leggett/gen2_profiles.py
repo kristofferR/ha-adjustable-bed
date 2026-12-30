@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Final, Literal
 
+from ...codec import ai_zhimian
 from ...const import (
     CONF_LEGGETT_GEN2_PRODUCT_ID,
     CONF_PAIR_ID,
@@ -232,10 +233,11 @@ def compute_product_id(manufacturer_data: Mapping[int, bytes] | None) -> int | N
     """
     if not manufacturer_data:
         return None
-    first = next(iter(manufacturer_data.values()))
+    company, first = next(iter(manufacturer_data.items()))
     # Use the app's first manufacturer value where it carries the bed marker.
     # Some scanners insert other records first, so keep the known company ID as fallback.
-    if len(first) >= 6 and first[:2] in _GEN2_PREFIXES:
+    # XP or CP can also be part of an unrelated receiver's identifier.
+    if len(first) >= 6 and first[:2] in _GEN2_PREFIXES and not ai_zhimian.matches(company, first):
         return int.from_bytes(first[-4:], "little")
     payload = manufacturer_data.get(MANUFACTURER_ID_LEGGETT_GEN2)
     if payload is None or len(payload) < 6 or payload[:2] not in _GEN2_PREFIXES:

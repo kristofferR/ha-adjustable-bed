@@ -39,6 +39,7 @@ from ...const import (
     VARIANT_AUTO,
 )
 from ...controller_state import StateKey, StateUpdate, sided
+from ...diagnostic_payloads import public_manufacturer_data
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.kaidi import (
     DEFAULT_PRODUCT_FAMILY,
@@ -121,13 +122,13 @@ class KaidiController(BedController):
             self._target_vaddr = cached_target_vaddr
             _LOGGER.debug("Loaded cached target_vaddr=%s from entry data", cached_target_vaddr)
 
-        if self._manufacturer_data:
+        if advertised := public_manufacturer_data(self._manufacturer_data):
             _LOGGER.debug(
                 "Kaidi init manufacturer_data keys=%s, payload_lengths=%s",
-                list(self._manufacturer_data.keys()),
-                {k: len(v) for k, v in self._manufacturer_data.items()},
+                list(advertised),
+                {k: len(v) for k, v in advertised.items()},
             )
-            for company_id, payload in self._manufacturer_data.items():
+            for company_id, payload in advertised.items():
                 _LOGGER.debug(
                     "  company_id=%d (0x%04X): %s",
                     company_id, company_id, payload.hex(),

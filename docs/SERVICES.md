@@ -842,6 +842,12 @@ proxies, and the latest setup or pairing attempt for that address. Debug logging
 is turned on during setup, pairing and the capture, then put back as it was. The
 action is available as soon as setup starts, before a bed is added.
 
+In **Browse unsupported Bluetooth devices**, a possible match for AI智眠
+shows **AI智眠?**. The report's advertisement section includes the app's
+scan result and any protocol or bed version it can infer from that packet.
+Several apps use these Bluetooth names and services. This hint helps identify
+the receiver without selecting a controller or enabling AI智眠 commands.
+
 See [Getting Help](GETTING_HELP.md) for the capture procedure, privacy details,
 and how to download the report.
 
