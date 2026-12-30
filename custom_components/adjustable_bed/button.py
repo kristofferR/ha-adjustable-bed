@@ -55,6 +55,7 @@ from .const import (
     BED_TYPE_MOTOSLEEP,
     BED_TYPE_OCTO,
     BED_TYPE_TIMOTION_AHF,
+    BED_TYPE_WSILVER_PRODUCTS,
     DOMAIN,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -1021,7 +1022,7 @@ def _has_dynamic_buttons(runtime: EntityRuntime) -> bool:
     controller = runtime.capability_controller
     if controller is not None:
         return controller.has_dynamic_buttons
-    return runtime.bed_type in (BED_TYPE_ADJUSTABLE_BED, BED_TYPE_MOTOSLEEP) or (
+    return runtime.bed_type in (BED_TYPE_ADJUSTABLE_BED, BED_TYPE_MOTOSLEEP, BED_TYPE_WSILVER_PRODUCTS) or (
         runtime.bed_type == "linak"
         and entry_profile_id(runtime.entry.data) in {"linak:tempur_relax", "linak:bed_control_6_2"}
     )
@@ -1190,6 +1191,10 @@ def _combined_spec(
             and not (candidate.diagnostic or candidate.release_only)
             and (candidate.combine_confirmed or not candidate.requires_confirmation)
             and candidate.key == common.key
+            and (
+                candidate.name == common.name
+                or controller.command_capabilities_require_live(f"button:{common.key}") is not True
+            )
             and candidate.card == common.card
             and candidate.translation_key == common.translation_key
             and candidate.translation_placeholders == common.translation_placeholders
@@ -1382,6 +1387,8 @@ def _combined_motor_buttons_for(
             # Sides of different models can name the same motor key differently.
             if spec.translation_key != first.translation_key:
                 first = replace(first, translation_key=key)
+            if spec.opens_only and not first.opens_only:
+                first = replace(first, opens_only=True)
             if not spec.entity_registry_enabled_default:
                 first = replace(first, entity_registry_enabled_default=False)
             specs_by_key[key] = first
@@ -1534,8 +1541,14 @@ def _own_button_name(
     description: AdjustableBedButtonEntityDescription,
 ) -> str | None:
     """Return the bed's own name for a memory or preset button, if there is one."""
-    slot = description.memory_slot
     controller = coordinator.controller or coordinator.capability_controller
+    return _controller_button_name(controller, description)
+
+
+def _controller_button_name(
+    controller: BedController | None, description: AdjustableBedButtonEntityDescription,
+) -> str | None:
+    slot = description.memory_slot
     if controller is not None and description.key in (names := controller.preset_button_names):
         return names[description.key]
     # A button that shows its key's own name has a card placement of its own.
@@ -1551,6 +1564,19 @@ def _own_button_name(
     if name is None or (not name and not controller.memory_slot_names_allow_blank):
         return None
     return f"Save {name}" if description.is_program_button else name
+
+
+def _same_button_target(
+    description: AdjustableBedButtonEntityDescription, original: object, current: str | None,
+) -> bool:
+    """An explicit Memory N and the translated default refer to the same slot."""
+    if original == current:
+        return True
+    if description.memory_slot is None:
+        return False
+    slot = f"Memory {description.memory_slot}"
+    default = f"Save {slot}" if description.is_program_button else slot
+    return original in (None, default) and current in (None, default)
 
 
 class AdjustableBedProductButton(AdjustableBedEntity, ButtonEntity):
@@ -1659,6 +1685,7 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
         # "Memory 3". Setting _attr_name overrides the translated name; the
         # translation still applies whenever the bed reports nothing.
         slot_name = _own_button_name(coordinator, description)
+        self.capability_layout = slot_name
         controller = coordinator.controller or coordinator.capability_controller
         # Editable labels must fall back to the translation after being forgotten.
         if slot_name is not None and getattr(controller, "supports_memory_naming", False) is not True:
@@ -1724,6 +1751,19 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             _LOGGER.warning("No press function defined for button: %s", self.entity_description.key)
             return
         press_fn = _check_solace_button(self.entity_description, self.entity_description.press_fn)
+        if self._coordinator.bed_type == BED_TYPE_WSILVER_PRODUCTS:
+            description = self.entity_description
+
+            def check_page(live: BedController) -> None:
+                if (
+                    not _should_add_button(description, live, True)
+                    or not _same_button_target(
+                        description, self.capability_layout, _controller_button_name(live, description)
+                    )
+                ):
+                    raise invalid("option_unavailable")
+
+            press_fn = _guard_button(press_fn, check_page)
         if _moves_untimed(self.entity_description.key):
             press_fn = invalidate_on_command(self.hass, press_fn)
         await self._coordinator.async_execute_controller_command(
@@ -1897,16 +1937,26 @@ def _guard_save(
     press: Callable[[BedController], Coroutine[Any, Any, None]], selection: _Selection,
 ) -> Callable[[BedController], Coroutine[Any, Any, None]]:
     """Give each writer its own final check, even when both sides share one button."""
+    return _guard_button(press, lambda _controller: selection.require_running())
+
+
+def _guard_button(
+    press: Callable[[BedController], Coroutine[Any, Any, None]], validate: Callable[[BedController], None],
+) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+    """Validate against the writing connection, including after reconnect."""
     async def guarded(controller: BedController) -> None:
-        selection.require_running()
-        with check_first_frame(selection.require_running):
+        validate(controller)
+        with check_first_frame(lambda: validate(controller)):
             await press(controller)
 
     return guarded
 
 
-def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec) -> None:
+def _describe_controller_action(
+    entity: ControllerActionButton | PairedBedCombinedButton, spec: ControllerButtonSpec,
+) -> None:
     """Name and file a controller's action alike on a side and on a pair's parent."""
+    entity.capability_layout = (spec.name, spec.translation_key, spec.translation_placeholders)
     if spec.diagnostic:
         entity._attr_entity_category = EntityCategory.DIAGNOSTIC
     elif spec.config or spec.card.role is CardRole.SAVE:
@@ -2009,8 +2059,7 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             if selection.targets != (self._confirmation_target(),):
                 raise BedNotConnectedError
             selection.require_running()
-            press = _guard_save(press, selection)
-        await self._async_press(press)
+        await self._async_press(self._guard_current_action(press, selection))
 
     def prepared_confirmation_target(self) -> tuple[BedTarget, str, ControllerButtonSpec]:
         """Resolve this button's original physical receiver before any awaits."""
@@ -2038,11 +2087,27 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         """Execute the named action with its declared replacement policy."""
         if self._spec.enforce_confirmation or self._current_spec().enforce_confirmation:
             raise invalid(self._spec.confirmation_key or "button_confirmation_required")
-        await self._async_press(self._spec.press_fn)
+        await self._async_press(self._guard_current_action(self._spec.press_fn))
 
-    async def _async_press(
-        self, press_fn: Callable[[BedController], Coroutine[Any, Any, None]]
-    ) -> None:
+    def _guard_current_action(
+        self, press_fn: Callable[[BedController], Coroutine[Any, Any, None]], selection: _Selection | None = None,
+    ) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+        if self._coordinator.bed_type == BED_TYPE_WSILVER_PRODUCTS:
+            def check_page(live: BedController) -> None:
+                if selection is not None:
+                    selection.require_running()
+                # Two pages can reuse the same key for different actions.
+                current = next((s for s in live.controller_button_specs if s.key == self._spec.key), None)
+                if current is None or not live.controller_button_available(self._spec.key):
+                    raise invalid("option_unavailable")
+                shown = _shown_spec([(current, live.key_names)])
+                if (shown.name, shown.translation_key, shown.translation_placeholders) != self.capability_layout:
+                    raise invalid("option_unavailable")
+
+            return _guard_button(press_fn, check_page)
+        return _guard_save(press_fn, selection) if selection is not None else press_fn
+
+    async def _async_press(self, press_fn: Callable[[BedController], Coroutine[Any, Any, None]]) -> None:
         if self._spec.release_only:
             controller = self._coordinator.capability_controller
             if controller is not None:
@@ -2279,6 +2344,10 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             self._attr_translation_placeholders = dict(description.placeholders)
         if spec is not None:
             _describe_controller_action(self, shown or spec)
+        elif description.memory_slot is not None:
+            self.capability_layout = tuple(
+                _own_button_name(child, description) for child in coordinator.children.values()
+            )
         if isinstance(coordinator, SingleAddressPairedCoordinator):
             self._attr_extra_state_attributes = {"bed_side": SIDE_BOTH}
 
@@ -2550,18 +2619,37 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 sequential_error="solace_audio_requires_concurrent",
             )
             return
-        if selection is not None:
-            press_fn = _guard_save(press_fn, selection)
         slot = description.memory_slot or (self._spec.card.slot if self._spec is not None else None)
         action = "yoga" if description.key == "preset_yoga" else "memory" if slot else None
-        if action is not None and any(
+        button_action = f"button:{description.key}"
+        if any(
             (controller := child.capability_controller) is not None
-            and controller.command_capabilities_require_live(action) is True
+            and controller.command_capabilities_require_live(button_action) is True
+            for child in self._coordinator.children.values()
+        ):
+            action = button_action
+        def needs_live(controller: BedController, action: str) -> bool:
+            if action == "memory" and slot is not None:
+                return controller.memory_slot_requires_live(slot, saving=False) is True
+            return controller.command_capabilities_require_live(action) is True
+
+        if action is not None and any(
+            (controller := child.capability_controller) is not None and needs_live(controller, action)
             for child in self._coordinator.children.values()
         ):
             from .services import async_execute_live_checked_button
 
             def validate(controller: BedController) -> None:
+                if selection is not None:
+                    selection.require_running()
+                if action == button_action and self._spec is None and description.memory_slot is not None:
+                    original = self.capability_layout
+                    children = self._coordinator.children.values()
+                    if not isinstance(original, tuple) or len(original) != len(children) or any(
+                        not _same_button_target(description, name, _own_button_name(child, description))
+                        for name, child in zip(original, children, strict=True)
+                    ):
+                        raise invalid("option_unavailable")
                 controller.validate_button_press(description.key)
                 if self._spec is not None and (
                     not controller.controller_button_available(self._spec.key)
@@ -2584,8 +2672,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             await async_execute_live_checked_button(
                 self._coordinator, action, validate, press_fn,
                 resource=resource, cancel_running=description.cancel_movement,
+                memory_slot=slot,
             )
             return
+        if selection is not None:
+            press_fn = _guard_save(press_fn, selection)
         await self._coordinator.async_execute_controller_command(
             press_fn,
             side=SIDE_BOTH,
@@ -2691,7 +2782,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._motor_key = spec.key
         self._initial_live_check = any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.motor_press_requires_live(self._motor_key) is True
+            and controller.motor_press_requires_live(self._motor_key, self._direction) is True
             for child in coordinator.children.values()
         )
         self._hold_spec = spec.hold
@@ -2705,6 +2796,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{spec.key}_{direction}_both")
         self._attr_entity_registry_enabled_default = spec.entity_registry_enabled_default
         self._no_direction = direction == "down" and spec.opens_only
+        self.capability_layout = self._no_direction
         self._attr_device_info = coordinator.device_info
         self._card = motor_card(
             spec.translation_key, CardRole.UP if direction == "up" else CardRole.DOWN
@@ -2813,7 +2905,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             return
         move_fn = track_motor_command(self.hass, self._motor_key, self._direction, self._move_fn)
         if any(
-            controller.motor_press_requires_live(self._motor_key) is True
+            controller.motor_press_requires_live(self._motor_key, self._direction) is True
             if isinstance(controller := child.capability_controller, BedController)
             else controller is None and self._initial_live_check
             for child in self._coordinator.children.values()

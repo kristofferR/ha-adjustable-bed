@@ -1021,15 +1021,14 @@ class _LiveCommandChecks:
 def _memory_command_checks(
     targets: Sequence[tuple[BedTarget, str]], validate: Callable[[BedChild, BedController], object],
     *,
+    slot: int,
     saving: bool = False,
     linked: Collection[BedChild] = (),
     validate_selection: Callable[[], None] | None = None,
 ) -> _LiveCommandChecks:
     """Prepare both physical receivers when either slot depends on a live report."""
     def requires_live(controller: BedController) -> bool:
-        return controller.command_capabilities_require_live("memory") is True or (
-            saving and controller.command_capabilities_require_live("memory_save") is True
-        )
+        return controller.memory_slot_requires_live(slot, saving=saving) is True
 
     linked_receivers = set(linked)
     for parent, side in targets:
@@ -1554,7 +1553,7 @@ async def handle_goto_preset(call: ServiceCall) -> None:
         )
         # Validate the preset on EVERY targeted side before moving any bed, so a
         # multi-target call never half-executes.
-        links = _memory_command_checks(targets, check)
+        links = _memory_command_checks(targets, check, slot=preset)
         live = _LiveCheck(check, links)
         preflighted = await _preflight_each(
             targets, live.preflight, require_live=links.requires_live, retain_sequential_link=links.requires_live,
@@ -1741,7 +1740,7 @@ async def async_save_preset(
         # Validate that every targeted side can program this slot before
         # programming any, so a multi-target call never half-executes.
         links = _memory_command_checks(
-            targets, check, saving=True, linked=linked,
+            targets, check, slot=preset, saving=True, linked=linked,
             validate_selection=check_selection if guard_selection else None,
         )
         live = _LiveCheck(check, links)
@@ -2450,6 +2449,7 @@ async def _timed_move_plan(
         motor_specs = {
             spec.key: spec
             for spec in controller.motor_control_specs
+            if direction == "up" or not spec.opens_only
         }
         valid_motors = set(motor_specs)
 
@@ -2907,7 +2907,9 @@ async def _run_timed_move(
         require_unreplaced()
 
     def validate_motor_layout(target: BedChild, controller: BedController) -> None:
-        available = {spec.key for spec in controller.motor_control_specs}
+        available = {
+            spec.key for spec in controller.motor_control_specs if direction == "up" or not spec.opens_only
+        }
         if motor not in available:
             raise invalid(
                 "invalid_motor_for_bed_type", motor=motor, device_name=target.name,
@@ -2930,7 +2932,7 @@ async def _run_timed_move(
         and len(parent.children) > 1
         and any(
             isinstance(controller := child.capability_controller, BedController)
-            and controller.motor_press_requires_live(motor) is True
+            and controller.motor_press_requires_live(motor, direction) is True
             for child in _command_targets(parent, side)
         )
     }
@@ -2938,7 +2940,7 @@ async def _run_timed_move(
     # reservation. A batch must finish those checks before dispatching any group.
     deferred_pairs = linked_pairs if len(targets) == 1 else set()
     links = _LiveCommandChecks(
-        targets, lambda controller: controller.timed_movement_requires_live(motor) is True, validate_motor,
+        targets, lambda controller: controller.timed_movement_requires_live(motor, direction) is True, validate_motor,
         linked_receivers={child for parent in linked_pairs for child in _command_targets(parent, SIDE_BOTH)},
     )
     live_targets: list[tuple[BedTarget, str]] = []
@@ -3490,6 +3492,7 @@ async def async_execute_live_checked_button(
     *,
     resource: str | None,
     cancel_running: bool,
+    memory_slot: int | None = None,
 ) -> None:
     """Run a report-gated combined button through the profile's link checks."""
     targets: list[tuple[BedTarget, str]] = [(pair, SIDE_BOTH)]
@@ -3517,8 +3520,11 @@ async def async_execute_live_checked_button(
         validate(controller)
 
     links = (
-        _memory_command_checks(targets, check)
-        if action == "memory" else _LiveCommandChecks(targets, action, check)
+        _memory_command_checks(targets, check, slot=memory_slot)
+        if action == "memory" and memory_slot is not None else _LiveCommandChecks(
+            targets, action, check,
+            linked_receivers=_command_targets(pair, SIDE_BOTH) if action.startswith("button:") else (),
+        )
     )
     live = _LiveCheck(check, links)
     generations: dict[BedChild, int] = {}

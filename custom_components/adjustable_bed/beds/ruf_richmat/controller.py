@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable, Mapping, Sequence
+from copy import copy
 from dataclasses import replace
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.const import EntityCategory
@@ -187,7 +189,9 @@ CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calend
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
 CALL_ALARM_RESULTS: Final = StateKey[dict[int, str]]("wsilver_call_alarm_results")
 ANGLE_RANGES: Final = StateKey[dict[int, tuple[int, int]]]("wsilver_angle_ranges")
-WSILVER_SNAPSHOT_POLICY: Final = CapabilitySnapshotPolicy(reconcile_on_persistent_link=True)
+WSILVER_SNAPSHOT_POLICY: Final = CapabilitySnapshotPolicy(
+    reconcile_on_persistent_link=True, include_temporary_links=True,
+)
 
 
 def _mattress_alarm_key(side: str) -> StateKey[str | None]:
@@ -575,6 +579,8 @@ class RufRichmatController(RichmatMhController):
         self._early_events: list[Event] | None = None
         self._late_setup: asyncio.Task[None] | None = None
         self._late_setup_version: str | None = None
+        self._late_queries_incomplete = False
+        self._late_version_repeated = False
         self._capability_session: tuple[int, SessionFlags] | None = None
         self._usb_music_on: bool | None = None
         self._usb_music_revision = 0
@@ -594,6 +600,11 @@ class RufRichmatController(RichmatMhController):
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
+        return self._app == "wsilver2"
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        # A speech or version reply can change the button layout after setup.
         return self._app == "wsilver2"
 
     @property
@@ -872,9 +883,76 @@ class RufRichmatController(RichmatMhController):
     def supports_clock_sync(self) -> bool:
         return self._app == "wsilver2" and (self._call_clock() or self._calendar_page())
 
+    @cached_property
+    def _fixed_wsilver_actions(self) -> frozenset[str]:
+        """Controls with the same meaning on every page of this model."""
+        # Project the existing entity builders onto each possible layout.
+        # No session data is written back to the connected controller.
+        page = copy(self)
+        page._pending = None
+        page._normal_ready = False
+        layouts: list[set[tuple[str, str | None]]] = []
+        # Any capability response can open the VER1 call page. Speech
+        # separately adds commands, so check that page without it too.
+        for version, call_page in (("0000", False), ("0001", False), ("0001", True), (VER2, False)):
+            for speech in (False, True):
+                if version == "0001" and speech and not call_page:
+                    continue
+                page._version = version
+                page._call_page = call_page
+                page._dev = {"speech": speech}
+                keys: set[tuple[str, str | None]] = {
+                    (f"button:{spec.key}", spec.name) for spec in page.controller_button_specs
+                    if spec.key_code is not None
+                }
+                if page._flat():
+                    keys.add(("button:preset_flat", None))
+                if page.supports_light_toggle_control:
+                    keys.add(("button:toggle_light", None))
+                keys.update((f"button:preset_{name}", None) for name in page._presets())
+                for slot, name in enumerate(page.memory_slot_names, 1):
+                    # The default name and a literal "Memory 1" mean the
+                    # same slot. "Reading" on another page does not.
+                    name = name or f"Memory {slot}"
+                    keys.add((f"button:preset_memory_{slot}", name))
+                    if page.is_memory_slot_programmable(slot):
+                        keys.add((f"button:program_memory_{slot}", name))
+                for spec in page.motor_control_specs:
+                    keys.add((f"motor:{spec.key}:up", spec.translation_key))
+                    if not spec.opens_only:
+                        keys.add((f"motor:{spec.key}:down", spec.translation_key))
+                layouts.append(keys)
+        return frozenset(key for key, _ in set.intersection(*layouts))
+
+    def memory_slot_requires_live(self, slot: int, *, saving: bool) -> bool:
+        if self._app != "wsilver2":
+            return super().memory_slot_requires_live(slot, saving=saving)
+        action = "program" if saving else "preset"
+        return self.command_capabilities_require_live(f"button:{action}_memory_{slot}")
+
+    def motor_press_requires_live(self, motor: str, direction: str) -> bool:
+        if self._app != "wsilver2":
+            return super().motor_press_requires_live(motor, direction)
+        return self.command_capabilities_require_live(f"motor:{motor}:{direction}")
+
     def command_capabilities_require_live(self, action: str) -> bool:
         if action == "alarm":
             return self.alarm_capability_requires_live
+        if self._app == "wsilver2" and (action.startswith(("button:", "motor:")) or action in ("memory", "hold")):
+            if action == "button:wsilver_toggle_light_lock" or (
+                self.model and any(
+                    c.route == "B" and action == f"button:richmat_mh_{c.code:02x}"
+                    for c in self.model.controls
+                )
+            ):
+                return True
+            if action.startswith("motor:ruf_richmat_mattress_"):
+                return True
+            # A sequential pair can press a fixed key, even on a model
+            # whose version report changes other parts of the layout.
+            return bool(
+                self.model and any(c.route in ("C", "D", "S", "T") for c in self.model.controls)
+            ) and action not in self._fixed_wsilver_actions
         if self._app == "wsilver2" and action in ("richmat_mh_aroma", "richmat_mh_light_color"):
             return True
         # The calendar clock is model-defined. The call-page clock depends on
@@ -958,9 +1036,13 @@ class RufRichmatController(RichmatMhController):
             return None
         return next((row for row in self._controls() if row.code == 0x29), None)
 
-    async def _move_silver_combined_up(self) -> None:
-        control = self._silver_combined_up()
-        if control is None:
+    async def move_axis(self, key: str, direction: Literal["up", "down"]) -> None:
+        # A paired press can span the two-way and up-only layouts. Resolve
+        # the command against this side's current version at dispatch.
+        if key != "head_feet" or (control := self._silver_combined_up()) is None:
+            await super().move_axis(key, direction)
+            return
+        if direction != "up":
             raise invalid("option_unavailable")
         count = self.leased_hold_refreshes(control.keep_ms) or self._coordinator.motor_pulse_count
         await self._run_control(control, repeat_count=count)
@@ -1068,13 +1150,14 @@ class RufRichmatController(RichmatMhController):
             ),
         )
 
+    def _press_controls(self) -> tuple[Control, ...]:
+        controls = self._controls()
+        if self._app == "wsilver2" and self._light_page() == "btn_led" and self.model:
+            controls += tuple(c._replace(route="L") for c in self.model.controls if c.route == "B")
+        return controls
+
     async def tap(self, code: int) -> None:
-        control = next((c for c in self._controls() if c.code == code), None)
-        if control is None and self._app == "wsilver2" and self._light_page() == "btn_led" and self.model:
-            control = next(
-                (c._replace(route="L") for c in self.model.controls if c.route == "B" and c.code == code),
-                None,
-            )
+        control = next((c for c in self._press_controls() if c.code == code), None)
         if control is None:
             raise ValueError("This command is not on the selected app/model page")
         count = self._coordinator.motor_pulse_count if control.keep_ms else 1
@@ -1139,6 +1222,10 @@ class RufRichmatController(RichmatMhController):
         def before_press() -> None:
             nonlocal submitted
             require_session()
+            # A version report during the GATT wait can reassign the same
+            # opcode to a different motor. Check each refresh, never END.
+            if self._app == "wsilver2" and (control not in self._press_controls() or mode != self._legacy_mode):
+                raise invalid("option_unavailable")
             if check_press is not None:
                 check_press()
             # A cancelled or failed GATT write may already have reached the bed.
@@ -1293,9 +1380,17 @@ class RufRichmatController(RichmatMhController):
 
     def _cancel_late_setup(self) -> None:
         self._late_setup_version = None
+        self._late_queries_incomplete = False
+        self._late_version_repeated = False
         if self._late_setup is not None:
             self._late_setup.cancel()
             self._late_setup = None
+
+    @staticmethod
+    def _wsilver_shared_flags(session: SessionFlags | None) -> dict[str, bool]:
+        # Both layouts use the same speech report. Relearn page-specific
+        # features such as alarms and lighting under the new version.
+        return {"speech": True} if session and session.dev.get("speech") else {}
 
     def _schedule_late_setup(self, version: str) -> None:
         """Queue a version transition behind any current command on this link."""
@@ -1306,35 +1401,56 @@ class RufRichmatController(RichmatMhController):
             return
         self._cancel_late_setup()
         self._late_setup_version = version
+        self._late_queries_incomplete = True
         generation = self._coordinator.connection_generation
+        # The new version takes effect now. A command or STOP can preempt
+        # the follow-up queries, but cannot put the receiver on its old page.
+        if self._version != version:
+            shared = self._wsilver_shared_flags(self._capability_session_snapshot())
+            self._normal_ready = False
+            self._normal_values.clear()
+            self._ranges.clear()
+            self._measured_angles.clear()
+            self._publish_setup(SessionFlags(
+                version=version, waist=self._waist, dev=shared,
+                call_page=version == "0001" and bool(shared),
+            ))
 
         def current() -> bool:
             return self._owns_gatt(client) and self._coordinator.connection_generation == generation
 
         async def initialize(_controller: object) -> None:
-            if not current():
+            if not current() or (session := self._capability_session_snapshot()) is None:
                 return
-            pending = self._pending = SessionFlags(version=version, waist=self._waist)
-            self._normal_ready = False
-            self._normal_values.clear()
-            self._ranges.clear()
+            # Include replies delivered while the queries waited for the lane.
+            pending = self._pending = replace(session, dev=dict(session.dev))
             try:
                 await self._run_init_queries(pending)
+                if self._pending is pending and current():
+                    self._late_queries_incomplete = False
             finally:
                 if self._pending is pending:
                     self._pending = None
-            if current():
-                self._publish_setup(pending)
+                    if current() and pending != session:
+                        self._publish_setup(pending)
 
         async def run_when_idle() -> None:
             try:
+                await self._coordinator.command_scheduler.async_wait_for_stop_settlement()
+                if not current():
+                    return
                 await self._coordinator.async_execute_controller_command(
                     initialize, cancel_running=False, read_positions_after_operation=False,
                     expected_controller=self, admit_if=current,
                 )
             finally:
                 if current() and self._late_setup_version == version:
+                    self._late_setup = None
                     self._late_setup_version = None
+                    # A repeated announcement can arrive between STOP
+                    # admission and cancellation of the current query.
+                    if self._late_queries_incomplete and self._late_version_repeated:
+                        self._schedule_late_setup(self._version)
 
         self._late_setup = self._coordinator.hass.async_create_background_task(
             run_when_idle(), "W.Silver version initialization",
@@ -1352,16 +1468,22 @@ class RufRichmatController(RichmatMhController):
             return
         if self._app == "wsilver2" and event.kind == "version":
             version = self._pending.version if self._pending else self._version
-            # A duplicate report is already served. VER2 supersedes VER1 on
-            # this connection; restored snapshots are superseded during setup.
-            if version == event.data or version == VER2:
+            # A STOP may have cancelled the queries after publishing the page.
+            if version == event.data:
+                if self._late_queries_incomplete:
+                    if self._late_setup_version is None:
+                        self._schedule_late_setup(version)
+                    elif self._coordinator.command_scheduler.has_admitted_stops:
+                        self._late_version_repeated = True
+                return
+            if version == VER2:
                 return
             if self._pending is None:
                 self._schedule_late_setup(event.data)
                 return
             self._pending.version = event.data
-            self._pending.call_page = False
-            self._pending.dev.clear()
+            self._pending.dev = self._wsilver_shared_flags(self._pending)
+            self._pending.call_page = event.data == "0001" and bool(self._pending.dev)
             self._ranges.clear()
             self._measured_angles.clear()
             self._normal_ready = False
@@ -1456,7 +1578,10 @@ class RufRichmatController(RichmatMhController):
         super()._apply(event)
 
     def _capability_session_snapshot(self) -> SessionFlags | None:
-        return self._capability_session[1] if self._capability_session is not None else None
+        session = self._capability_session
+        if session is not None and session[0] == self._coordinator.connection_generation:
+            return session[1]
+        return None
 
     def _apply_init(self, rx: str) -> None:
         # RUF uses the shared parser/cache but never mounts generic control pages.
@@ -1769,7 +1894,7 @@ class RufRichmatController(RichmatMhController):
             specs = (*specs, MotorControlSpec(
                 key="head_feet",
                 translation_key="head_feet",
-                open_fn=lambda ctrl: _invoke(ctrl, "_move_silver_combined_up"),
+                open_fn=lambda ctrl: _invoke(ctrl, "move_axis", "head_feet", "up"),
                 close_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
                 stop_fn=lambda ctrl: _invoke(ctrl, "stop_all"),
                 scheduler_resource="*",

@@ -743,15 +743,15 @@ class BedController(GattWriter):
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         """Validate controller-specific timed limits before any target moves."""
 
-    def timed_movement_requires_live(self, motor: str) -> bool:
+    def timed_movement_requires_live(self, motor: str, direction: str) -> bool:
         """Whether a timed move must validate this motor on the writing link."""
-        return self.motor_press_requires_live(motor) or self.command_capabilities_require_live("motor")
+        return self.motor_press_requires_live(motor, direction) or self.command_capabilities_require_live("motor")
 
     def pending_motor_resource(self, motor: str) -> str | None:
         """Resource to reserve for a motor whose presence needs a live check."""
         return None
 
-    def motor_press_requires_live(self, motor: str) -> bool:
+    def motor_press_requires_live(self, motor: str, direction: str) -> bool:
         """Whether a Both press needs every receiver checked before either moves."""
         return self.pending_motor_resource(motor) is not None or self.command_capabilities_require_live(
             "motor_press"
@@ -765,6 +765,12 @@ class BedController(GattWriter):
     def command_capabilities_require_live(self, action: str) -> bool:
         """Whether this action depends on capabilities checked on its writing link."""
         return False
+
+    def memory_slot_requires_live(self, slot: int, *, saving: bool) -> bool:
+        """Whether this slot may change across connections."""
+        return self.command_capabilities_require_live("memory") is True or (
+            saving and self.command_capabilities_require_live("memory_save") is True
+        )
 
     def validate_live_motor(self) -> None:
         """Check receiver-specific start gates on the writing link."""

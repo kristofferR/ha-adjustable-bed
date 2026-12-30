@@ -14,7 +14,9 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_MEISE_MOTION,
     BED_TYPE_MOTOSLEEP,
+    BED_TYPE_WSILVER_PRODUCTS,
 )
+from .entity import PlacedInCard
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities
 from .profile_id import entry_profile_id
@@ -55,6 +57,10 @@ def async_setup_dynamic_entities(
     entities = build()
     known = {entity.unique_id: entity for entity in entities}
     current_ids = set(known)
+    replacements: set[str] = set()
+    changes_layout = any(
+        runtime.bed_type == BED_TYPE_WSILVER_PRODUCTS for runtime in (coordinator, *additional_coordinators)
+    )
     withdrawing: set[str] = set()
     async_add_entities.publish(record, current_ids)
     async_add_entities.add_published(entities)
@@ -62,7 +68,7 @@ def async_setup_dynamic_entities(
     async def withdraw(batch: dict[str, Entity]) -> None:
         try:
             for identity, entity in batch.items():
-                if not async_add_entities.active or identity in current_ids:
+                if not async_add_entities.active or (identity in current_ids and identity not in replacements):
                     continue
                 if (
                     (platform := entity.platform) is not None
@@ -102,18 +108,32 @@ def async_setup_dynamic_entities(
             ):
                 del known[identity]
         missing = known.keys() - identities - withdrawing
+        if changes_layout:
+            # Keep the registry row (and user customizations), replacing only the
+            # platform object whose original name or motor directions changed.
+            replacements.clear()
+            for candidate in candidates:
+                key = candidate.unique_id
+                if (
+                    key is not None
+                    and isinstance(candidate, PlacedInCard)
+                    and isinstance(previous := known.get(key), PlacedInCard)
+                    and previous.capability_layout != candidate.capability_layout
+                ):
+                    replacements.add(key)
+        retiring = replacements - withdrawing
         if missing:
-            batch = {key: known[key] for key in async_add_entities.live_withdrawal_ids() if key in missing}
-            if batch:
-                # Keep the old object until Home Assistant releases the platform
-                # identity, even if another report brings the capability back.
-                withdrawing.update(batch)
-                entry.async_create_task(
-                    async_add_entities.hass,
-                    withdraw(batch),
-                    "Withdraw adjustable bed entities",
-                    eager_start=False,
-                )
+            retiring.update(async_add_entities.live_withdrawal_ids() & missing)
+        if retiring:
+            # Keep the old object until Home Assistant releases the platform
+            # identity, even if another report brings the capability back.
+            withdrawing.update(retiring)
+            entry.async_create_task(
+                async_add_entities.hass,
+                withdraw({key: known[key] for key in retiring}),
+                "Withdraw adjustable bed entities",
+                eager_start=False,
+            )
         additions = [
             entity for entity in candidates if entity.unique_id not in known and entity.unique_id not in withdrawing
         ]
@@ -132,14 +152,14 @@ def async_setup_dynamic_entities(
             entry.async_on_unload(runtime.register_connection_state_callback(discover_on_connect))
             continue
         controller = runtime.capability_controller
-        if controller is None:
+        if runtime.bed_type == BED_TYPE_WSILVER_PRODUCTS or reconciles_on_link(controller):
+            # A W.Silver side can be offline at setup without any saved snapshot.
+            entry.async_on_unload(runtime.register_capability_entity_callback(discover))
+        elif controller is None:
             if runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) in {
                 "linak:tempur_relax", "linak:bed_control_6_2",
             }:
                 entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))
-            continue
-        if reconciles_on_link(controller):
-            entry.async_on_unload(runtime.register_capability_entity_callback(discover))
         elif controller.has_dynamic_controller_entities:
             entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))
     return discover

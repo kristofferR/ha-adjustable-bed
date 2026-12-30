@@ -394,7 +394,7 @@ class _ConnectSession:
     def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
         coordinator = self._coordinator
         coordinator._persist_capability_snapshot()
-        if reconcile and coordinator._link_ready and coordinator._reconciles_persistent_entities():
+        if reconcile and coordinator._link_ready and coordinator._reconciles_live_entities():
             coordinator._schedule_pending_capability_reload()
 
     def store_device_info(
@@ -2686,7 +2686,7 @@ class CoordinatorConnectionMixin:
                 self._link_ready = True
                 if guarded_session:
                     self._connection_success_count += 1
-                if self._reconciles_persistent_entities():
+                if self._reconciles_live_entities():
                     self._schedule_pending_capability_reload()
                 return True
 

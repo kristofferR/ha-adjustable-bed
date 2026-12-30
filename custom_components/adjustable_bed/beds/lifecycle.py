@@ -56,8 +56,8 @@ class ControllerSession(Protocol):
     def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
         """Persist ``capability_snapshot()`` as ``capability_snapshot_policy`` declares.
 
-        ``reconcile`` is for a report after startup: a persistent link then
-        updates its entities at once instead of at the next connection.
+        ``reconcile`` lets opted-in links refresh their entities after a
+        startup or capability report once the command lanes are idle.
         """
 
     def store_device_info(
@@ -89,3 +89,6 @@ class CapabilitySnapshotPolicy:
     # Refresh offline capabilities on each observation, even when a proven
     # snapshot is unchanged. Keep a temporary fallback separate from that proof.
     refresh_offline_on_snapshot: bool = False
+    # Extend live reconciliation to idle and release modes. Otherwise these
+    # links wait for disconnect before rebuilding capability-gated entities.
+    include_temporary_links: bool = False

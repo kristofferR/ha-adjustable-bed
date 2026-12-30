@@ -64,6 +64,9 @@ class PlacedInCard(Entity):
     _unrecorded_attributes = CARD_ATTRIBUTES
     _card: CardPlacement
 
+    # A live layout change can reuse a registry identity for a new label or direction.
+    capability_layout: object = None
+
     @property
     def capability_attributes(self) -> dict[str, Any]:
         """Add the card placement to the platform's capabilities."""

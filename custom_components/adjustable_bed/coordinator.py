@@ -859,7 +859,7 @@ class AdjustableBedCoordinator(
         if loaded is not self and not owns_loaded_child:
             return None
         if self.is_connected:
-            if reconcile_connected and self._link_ready and self._reconciles_persistent_entities():
+            if reconcile_connected and self._link_ready and self._reconciles_live_entities():
                 self._pending_capability_reload = False
                 self.async_reconcile_capability_entities()
             return None
@@ -875,11 +875,12 @@ class AdjustableBedCoordinator(
         self._pending_capability_reload = False
         return retained_states
 
-    def _reconciles_persistent_entities(self) -> bool:
+    def _reconciles_live_entities(self) -> bool:
         controller = self._controller
         policy = controller.capability_snapshot_policy if controller else None
         return bool(
-            policy and policy.reconcile_on_persistent_link and self._uses_persistent_connection()
+            policy and policy.reconcile_on_persistent_link
+            and (policy.include_temporary_links or self._uses_persistent_connection())
         )
 
     def register_capability_entity_callback(self, discover: Callable[[], None]) -> Callable[[], None]:
@@ -1551,7 +1552,8 @@ class AdjustableBedCoordinator(
         """Persist a Richmat MH session's version and page replies.
 
         The app rebuilds its pages from these replies on every connection; a
-        changed snapshot reloads the entities once this link is released.
+        changed snapshot refreshes opted-in entities at the next idle point
+        or reloads the entry once this link is released.
         """
         if self._bed_type not in RICHMAT_MH_BED_TYPES:
             raise ValueError("The capability snapshot belongs to the Richmat MH app profiles")

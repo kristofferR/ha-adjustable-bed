@@ -11,6 +11,7 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
+from homeassistant.components.cover import CoverEntityFeature
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -39,9 +40,12 @@ from custom_components.adjustable_bed.beds.ruf_richmat.controller import (
 from custom_components.adjustable_bed.codec.motomotion import TIMER_PREFIX
 from custom_components.adjustable_bed.command_scheduler import current_command_context
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.hold_lease_wire import virtual_clock
+from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
+from tests.test_paired_setup import LEFT_ADDR, PAIR_ID, RIGHT_ADDR, _paired_entry_data
 from tests.test_richmat_family_flow import ADDRESS, answer, setup_flow
 from tests.wsilver_vectors import CALL_CLOCK, CONTROLS, END, INIT_V2
 
@@ -174,7 +178,7 @@ def test_shared_alarm_and_snore_cancel_receipt_does_not_choose_between_writers(s
     assert classifier.feed(cancel_receipt) == []
 
 
-async def _entry_from_app(hass, model, *, address=ADDRESS):
+async def _entry_from_app(hass, model, *, address=ADDRESS, connection_mode="always"):
     flow = setup_flow(hass, "QRRM0001", **{CONF_ADDRESS: address})
     form, _ = await answer(flow, "wsilver2")
     assert form["step_id"] == "profile_questions"
@@ -190,7 +194,7 @@ async def _entry_from_app(hass, model, *, address=ADDRESS):
     assert data[const.CONF_BED_TYPE] == BED_TYPE
     assert data[const.CONF_PROTOCOL_VARIANT] == f"model_{model}"
     assert resolve_profile_id(data).endswith(f":model_{model}")
-    data[const.CONF_CONNECTION_MODE] = "always"
+    data[const.CONF_CONNECTION_MODE] = connection_mode
     entry = MockConfigEntry(
         domain=const.DOMAIN, title="W.Silver bed", data=data, version=flow.VERSION
     )
@@ -877,6 +881,182 @@ async def test_version_reply_after_fallback_runs_init_once(hass, wsilver_radio, 
     assert _frames(client) == list(INIT_V2[1:])
 
 
+@pytest.mark.parametrize("during_stop", [False, True])
+async def test_stop_during_late_setup_keeps_the_reported_page(
+    hass, wsilver_radio, enable_custom_integrations, during_stop,
+):
+    entry = await _entry_from_app(hass, "4i")
+    client, notify = wsilver_radio(ADDRESS, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    runtime = entry_runtime(hass, entry.entry_id)
+    queried = asyncio.Event()
+
+    async def observe_query(_characteristic, frame, **_kwargs):
+        if bytes(frame).hex() == INIT_V2[1]:
+            queried.set()
+
+    client.write_gatt_char.side_effect = observe_query
+    notify("6e900002ff6e22000090")
+    await asyncio.wait_for(queried.wait(), timeout=3)
+    stop = runtime.admit_stop_command()
+    if during_stop:
+        notify("6e900002ff")
+    await stop
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert runtime.controller.route == "D" and runtime.controller.memory_slot_count == 3
+    buttons = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert not any(e.unique_id.endswith("preset_memory_4") for e in buttons)
+    step = next(e.entity_id for e in buttons if e.unique_id.endswith("richmat_mh_4c"))
+    # The version is known, but STOP interrupted its queries. A second
+    # announcement completes initialization without losing the speech keys.
+    if not during_stop:
+        assert _frames(client)[-1] == END
+        notify("6e900002ff")
+        await hass.async_block_till_done(wait_background_tasks=True)
+    frames = _frames(client)
+    assert frames[frames.index(END) + 1:] == list(INIT_V2[1:])
+    client.write_gatt_char.reset_mock()
+    notify("6e900002ff")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await hass.services.async_call("button", "press", {"entity_id": step}, blocking=True)
+    assert _frames(client) == ["6e01004cbb", END]
+
+
+async def test_7i_version_during_gatt_wait_cannot_turn_pillow_into_lumbar(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    entry = await _entry_from_app(hass, "7i")
+    client, notify = wsilver_radio(ADDRESS, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    cover = next(
+        e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain == "cover" and e.unique_id.endswith("_pillow")
+    )
+    waiting = asyncio.Event()
+    write = controller._write_gatt_with_retry
+
+    async def reaching_writer(*args, **kwargs):
+        waiting.set()
+        await write(*args, **kwargs)
+
+    client.write_gatt_char.reset_mock()
+    with patch.object(controller, "_write_gatt_with_retry", side_effect=reaching_writer):
+        async with controller._ble_lock:
+            command = asyncio.create_task(hass.services.async_call(
+                "cover", "open_cover", {"entity_id": cover}, blocking=True,
+            ))
+            await asyncio.wait_for(waiting.wait(), 2)
+            notify("6e900001ff6e22000090")
+        with pytest.raises(HomeAssistantError):
+            await command
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not any(frame.startswith("6e01") for frame in _frames(client))
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call("cover", "open_cover", {"entity_id": cover}, blocking=True)
+    assert _frames(client)[0] == "6e010041b0" and _frames(client)[-1] == END
+
+
+async def test_sequential_4i_pair_keeps_shared_controls_across_versions(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    data = _paired_entry_data()
+    data[CONF_PAIR_CONNECTION_MODE] = "sequential"
+    for row in (data, *data[const.CONF_PAIR_CHILDREN]):
+        row.pop("capabilities", None)
+        row.update({
+            const.CONF_BED_TYPE: BED_TYPE, const.CONF_PROTOCOL_VARIANT: "model_4i",
+            const.CONF_CONNECTION_MODE: "idle",
+        })
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Pair", data=data, unique_id=PAIR_ID, version=AdjustableBedConfigFlow.VERSION,
+    )
+    entry.add_to_hass(hass)
+    left, _ = wsilver_radio(LEFT_ADDR, {})
+    right, _ = wsilver_radio(RIGHT_ADDR, {"6e9a000008": "6e900002ff"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry_runtime(hass, entry.entry_id).connection_mode == "sequential"
+    for key, first in (
+        ("preset_flat", "6e010031a0"),
+        ("preset_memory_1", "6e01002e9d"),
+        ("program_memory_2", "6e01002c9b"),
+        ("head_up", "6e01002493"),
+        ("head_feet_up", "6e01002998"),
+        ("toggle_light", "6e01003cab"),
+    ):
+        button = next(
+            e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if e.unique_id.endswith(f"_{key}_both")
+        )
+        left.write_gatt_char.reset_mock()
+        right.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        for client in (left, right):
+            presses = [frame for frame in _frames(client) if frame.startswith("6e01")]
+            assert presses[0] == first and presses[-1] == END
+
+
+@pytest.mark.parametrize(("model", "key", "replies", "changed", "press"), [
+    ("a2rn", "75", {"6e0a000179": "6e0e00037f"}, {}, "6e010075e4"),
+    # An alarm reply opens the VER1 call page without the speech-only massage key.
+    ("7i", "4c", {}, {"6e9a000008": "6e900001ff", "6e08010178": "6e09010078"}, "6e01004cbb"),
+])
+async def test_paired_button_needs_both_receivers_after_reconnect(
+    hass, wsilver_radio, enable_custom_integrations, model, key, replies, changed, press,
+):
+    data = _paired_entry_data()
+    for row in (data, *data[const.CONF_PAIR_CHILDREN]):
+        row.pop("capabilities", None)
+        row.update({
+            const.CONF_BED_TYPE: BED_TYPE, const.CONF_PROTOCOL_VARIANT: f"model_{model}",
+            const.CONF_CONNECTION_MODE: "idle",
+        })
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Pair", data=data, unique_id=PAIR_ID, version=AdjustableBedConfigFlow.VERSION,
+    )
+    entry.add_to_hass(hass)
+    left, _ = wsilver_radio(LEFT_ADDR, replies)
+    right, _ = wsilver_radio(RIGHT_ADDR, replies)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    button = next(
+        e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.unique_id.endswith(f"richmat_mh_{key}_both")
+    )
+    left.write_gatt_char.reset_mock()
+    right.write_gatt_char.reset_mock()
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert _frames(left) == _frames(right) == [press, END]
+    await entry_runtime(hass, entry.entry_id).children["left"].async_disconnect()
+    await hass.async_block_till_done()
+    right.write_gatt_char.reset_mock()
+    replacement, _ = wsilver_radio(LEFT_ADDR, changed)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert not any(f.startswith("6e01") for f in _frames(right) + _frames(replacement))
+
+
+async def test_memory_1_keeps_its_target_when_reconnecting_to_ver2(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    entry = await _entry_from_app(hass, "4i", connection_mode="idle")
+    wsilver_radio(ADDRESS, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    button = next(
+        e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.unique_id.endswith("preset_memory_1")
+    )
+    await entry_runtime(hass, entry.entry_id).async_disconnect()
+    await hass.async_block_till_done()
+    replacement, _ = wsilver_radio(ADDRESS, {"6e9a000008": "6e900002ff"})
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert _frames(replacement)[-2:] == ["6e01002e9d", END]
+
+
 async def test_version_during_subscription_uses_same_link_setup(
     hass, wsilver_radio, enable_custom_integrations,
 ):
@@ -895,17 +1075,36 @@ async def test_version_during_subscription_uses_same_link_setup(
     assert _frames(client) == list(INIT_V2)
 
 
-@pytest.mark.parametrize("reported", [True, False])
+@pytest.mark.parametrize(("reported", "mode"), [
+    ("startup", "always"), ("absent", "always"),
+    ("speech_first", "idle"), ("queued_version", "release"),
+    ("late", "always"), ("late", "idle"), ("late", "release"),
+])
 async def test_4i_additional_speech_mapping_uses_normal_buttons(
-    hass, wsilver_radio, enable_custom_integrations, reported,
+    hass, wsilver_radio, enable_custom_integrations, reported, mode,
 ):
-    entry = await _entry_from_app(hass, "4i")
-    replies = {"6e9a000008": ("6e900002ff", "6e22000090") if reported else "6e900002ff"}
-    client, _ = wsilver_radio(ADDRESS, replies)
+    entry = await _entry_from_app(hass, "4i", connection_mode=mode)
+    version, speech = "6e900002ff", "6e22000090"
+    reports = {"startup": (version, speech), "speech_first": (speech, version)}
+    replies = {} if reported == "queued_version" else {"6e9a000008": reports.get(reported, version)}
+    client, notify = wsilver_radio(ADDRESS, replies)
     assert await hass.config_entries.async_setup(entry.entry_id)
+    if reported in ("late", "queued_version"):
+        runtime = entry_runtime(hass, entry.entry_id)
+        assert runtime.is_connected
+        if reported == "queued_version":
+            async with runtime.async_command_operation_guard():
+                notify(version + speech)
+        else:
+            notify("6e22")
+            notify("000090")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry_runtime(hass, entry.entry_id) is runtime
+        assert runtime.controller.route == "D"
+        client.disconnect.assert_not_awaited()
     buttons = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     head_step = next((e for e in buttons if e.unique_id.endswith("richmat_mh_4c")), None)
-    if not reported:
+    if reported == "absent":
         assert head_step is None
         return
     assert head_step is not None
@@ -915,6 +1114,125 @@ async def test_4i_additional_speech_mapping_uses_normal_buttons(
             "button", "press", {"entity_id": head_step.entity_id}, blocking=True,
         )
     assert _frames(client) == ["6e01004cbb", END]
+
+
+async def test_late_version_renames_the_action_but_keeps_its_customization(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    entry = await _entry_from_app(hass, "kwrm", connection_mode="idle")
+    _, notify = wsilver_radio(ADDRESS, {"6e08010178": "6e09010078"})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    registry = er.async_get(hass)
+    action = next(
+        e for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if e.unique_id.endswith("richmat_mh_65")
+    )
+    assert action.original_name == "Save lounge"
+    custom = registry.async_update_entity(action.entity_id, name="Save position", new_entity_id="button.my_save")
+    await hass.async_block_till_done()
+    notify("6e900001ff")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    updated = registry.async_get(custom.entity_id)
+    assert updated.id == action.id and updated.original_name == "Save sleeping"
+    assert updated.name == "Save position"
+    assert hass.states.get(custom.entity_id).attributes["friendly_name"].endswith("Save position")
+
+    # On a silent replacement the same button code saves Lounge. An explicit
+    # confirmation for Sleeping must not carry over to the new action.
+    await entry_runtime(hass, entry.entry_id).async_disconnect()
+    client, _ = wsilver_radio(ADDRESS, {})
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed", {"entity_id": custom.entity_id, "confirmed": True}, blocking=True,
+        )
+    await hass.async_block_till_done()
+    assert _frames(client) == ["6e9a000008", "6e02010071", "6e9ac000c8"]
+    assert registry.async_get(custom.entity_id).original_name == "Save lounge"
+    assert any(
+        e.original_name == "Memory 1" and e.unique_id.endswith("preset_memory_1")
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+    )
+
+
+async def test_late_4i_side_joins_the_pair_and_updates_shared_directions(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    data = _paired_entry_data()
+    for row in (data, *data[const.CONF_PAIR_CHILDREN]):
+        row.pop("capabilities", None)
+        row[const.CONF_BED_TYPE] = BED_TYPE
+        row[const.CONF_PROTOCOL_VARIANT] = "model_4i"
+        row[const.CONF_CONNECTION_MODE] = "idle"
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Pair", data=data, unique_id=PAIR_ID, version=AdjustableBedConfigFlow.VERSION,
+    )
+    entry.add_to_hass(hass)
+    replies = {"6e08010178": "6e09010078"}
+    left, left_notify = wsilver_radio(LEFT_ADDR, replies)
+    connect = AdjustableBedCoordinator.async_connect
+
+    async def left_only(child):
+        return child.address == LEFT_ADDR and await connect(child)
+
+    with patch.object(AdjustableBedCoordinator, "async_connect", left_only):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    pair = entry_runtime(hass, entry.entry_id)
+    child = pair.children["right"]
+    assert child.capability_controller is None
+    right, right_notify = wsilver_radio(RIGHT_ADDR, replies)
+    assert await child.async_ensure_connected()
+    await hass.async_block_till_done()
+
+    def entity_id(suffix):
+        return next(
+            e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if e.unique_id.endswith(suffix)
+        )
+
+    down = entity_id("head_feet_down_both")
+    assert hass.states.get(down).state != "unavailable"
+    for notify in (right_notify, left_notify):
+        notify("6e900002ff6e22000090")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert hass.states.get(down).state == "unavailable"
+        for client in (left, right):
+            client.write_gatt_char.reset_mock()
+        # The public action must reject the same direction before either side moves.
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                const.DOMAIN, "timed_move",
+                {"device_id": er.async_get(hass).async_get(down).device_id,
+                 "motor": "head_feet", "direction": "down", "duration_ms": 200},
+                blocking=True,
+            )
+        assert not any(f.startswith("6e01") for f in _frames(left) + _frames(right))
+        with virtual_clock():
+            await hass.services.async_call(
+                "button", "press", {"entity_id": entity_id("head_feet_up_both")}, blocking=True,
+            )
+        for client in (left, right):
+            assert _frames(client)[0] == "6e01002998" and _frames(client)[-1] == END
+    covers = [e for e in hass.states.async_all("cover") if e.entity_id.endswith("head_feet")]
+    assert len(covers) == 2
+    assert all(not e.attributes["supported_features"] & CoverEntityFeature.CLOSE for e in covers)
+    for client in (left, right):
+        client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity_id("richmat_mh_4c_both")}, blocking=True,
+        )
+    assert _frames(left) == _frames(right) == ["6e01004cbb", END]
+
+    # The next link on the right has no speech report. Check it before
+    # sending the first frame on the left.
+    step = entity_id("richmat_mh_4c_both")
+    await child.async_disconnect()
+    replacement, _ = wsilver_radio(RIGHT_ADDR, {"6e9a000008": "6e900002ff"})
+    left.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("button", "press", {"entity_id": step}, blocking=True)
+    assert not _frames(left)
+    assert _frames(replacement) == list(INIT_V2)
 
 
 @pytest.mark.parametrize(("model", "snapshot", "ready"), [
