@@ -2153,10 +2153,18 @@ def _reply_to_alarm_list(client, frame):
     client.write_gatt_char.side_effect = write
 
 
-@pytest.mark.parametrize("reply", ["occupied", "silent", "slot_taken"])
+@pytest.mark.parametrize("reply", ["occupied", "silent", "slot_taken", "six_rows", "seven_rows"])
 async def test_add_repeat_alarm_queries_writing_link(hass, receivers, monkeypatch, reply):
     coordinator, client = await receivers("N6RN")
-    if reply != "silent":
+    if reply in ("six_rows", "seven_rows"):
+        # Different times can share a number. The add screen counts every row.
+        slots = (1, 1, 3, 4, 5, 6)
+        if reply == "seven_rows":
+            slots += (7,)
+        _reply_to_alarm_list(
+            client, "".join(_alarm_report(2, slot, hour, 0) for hour, slot in enumerate(slots))
+        )
+    elif reply != "silent":
         _reply_to_alarm_list(client, "6e0d200501020100061e46ff0d")
     monkeypatch.setattr(
         "custom_components.adjustable_bed.beds.rmcontrol.controller.dt_util.now",
@@ -2188,6 +2196,10 @@ async def test_add_repeat_alarm_queries_writing_link(hass, receivers, monkeypatc
         assert _writes(client) == [query]
         await set_alarm(False, slot=2)
         assert _writes(client) == [query, add, query]
+    elif reply == "seven_rows":
+        with raises_key("richmat_repeat_alarm_full"):
+            await set_alarm(True)
+        assert _writes(client) == [query]
     elif reply == "slot_taken":
 
         async def rejected_add():
@@ -2395,6 +2407,11 @@ async def test_countdown_stop_protects_first_submission_and_finishes_started_pai
 
 async def test_auxiliary_reports_keep_branches_and_positions(hass, receivers):
     coordinator, client = await receivers("LCRN")
+    _emit(client, "6e90c321e26e90c311d2" + richmat.record_len_20(10, 1, 2, (1,)).hex())
+    diagnostics = coordinator.controller.protocol_diagnostics["auxiliary_reports"]["diagnostic"]
+    assert diagnostics["motor:2"] == {"channel": "motor", "selector": 2, "status": "normal"}
+    assert diagnostics["motor:1"] == {"channel": "motor", "selector": 1, "status": "normal"}
+    assert diagnostics["1"]["branch"] == 1
     for branch, body in ((2, (1, 0, 20)), (3, (2, 0, 40)), (2, (3, 0, 30))):
         _emit(client, richmat.record_len_20(17, branch, 2, body).hex())
     assert coordinator.controller.protocol_diagnostics["auxiliary_reports"]["heating"] == {

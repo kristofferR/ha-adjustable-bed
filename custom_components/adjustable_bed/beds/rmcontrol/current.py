@@ -549,8 +549,11 @@ class Rmcontrol2141Controller(RmcontrolController):
         if notification.kind in {"diagnostic", "press_mode", "blanket", "fan", "aroma", "heating"}:
             # These producers have no app consumer with a renderable value.
             values = notification.values
-            branch = str(values["branch"])
-            key = f"{branch}:{values['position']}" if "position" in values else branch
+            if "channel" in values:
+                key = f"{values['channel']}:{values['selector']}"
+            else:
+                branch = str(values["branch"])
+                key = f"{branch}:{values['position']}" if "position" in values else branch
             self._auxiliary_reports.setdefault(notification.kind, {})[key] = values
             return
         if notification.kind in ("repeat_alarm", "alarm_escalation"):
@@ -859,6 +862,7 @@ class Rmcontrol2141Controller(RmcontrolController):
         self._require_alarm_allocation(alarm)
         if not await self.refresh_alarm_list():
             raise invalid("rmcontrol_alarm_list_unread")
+        # The app hides Add at seven records, even if some share a slot.
         if len(self._repeat_alarms) >= 7:
             raise invalid("richmat_repeat_alarm_full")
         occupied = {record.alarm_id for record in self._repeat_alarms}
