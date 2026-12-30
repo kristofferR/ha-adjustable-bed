@@ -191,6 +191,16 @@ async def test_movement_uses_each_apps_interval_and_fresh_release(
     assert frames(c) == ["6e01006edd"]
 
 
+async def test_wsilver_all_off_uses_the_single_press_release():
+    c = make("wsilver2", "bhrm")
+    with virtual_clock() as clock:
+        sent_at = []
+        c.client.write_gatt_char.side_effect = lambda *_a, **_kw: sent_at.append(clock.time())
+        await c.stop_all()
+    assert frames(c) == ["6e010047b6", "6e01006edd"]
+    assert sent_at == pytest.approx([0, 0.1])
+
+
 async def test_task_cancellation_still_sends_stop():
     c = make("ruf", "bqrm")
     began = asyncio.Event()

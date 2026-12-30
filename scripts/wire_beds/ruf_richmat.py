@@ -15,7 +15,7 @@ restoration or separate sleep receiver is involved.
 from __future__ import annotations
 
 from scripts.wire_beds import Notify, Recipe, Route
-from scripts.wire_calls import Description, cover, method, set_value
+from scripts.wire_calls import Description, cover, method, set_value, steps
 
 _RUF = "ruf_betten"
 _BAILEY = "bailey_bed_control"
@@ -634,6 +634,8 @@ def build(route: Route) -> Recipe | None:
         return None
 
     extra = {}
+    if (app, model) == (_SILVER, "l4rm"):
+        extra["stop:after_preset"] = steps(method("preset_flat"), method("stop_all"))
     if "waist" in options:
         extra["alarm:daily_right"] = _alarm_call(True, "right")
         if "ver1" in options:

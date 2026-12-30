@@ -550,6 +550,9 @@ class RufRichmatController(RichmatMhController):
         )
         self._esrn_alarm_mode = app == "wsilver2" and self._base_model == "esrn"
         if app == "wsilver2":
+            # Interrupting a preset repeats a motor key at the app's KEEP cadence.
+            self.tap_repeat_s = wsilver.KEEP_MS / 1000
+            self.motor_release_s = STOP_DELAY_S
             options = dict(wsilver.ADDITIONAL_ALARM_OPTIONS)
             if self._esrn_alarm_mode:
                 options[wsilver.ALARM_MODE_CODE] = wsilver.ALARM_MODE

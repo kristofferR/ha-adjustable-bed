@@ -240,6 +240,16 @@ def test_app_session_and_selected_control_vectors(sid: str, instant: int, vector
         frames = {int(frame[6:8], 16): frame for frame in _RIGHT}
     end = "6e01016ede" if sid == _RESTORED else "6e01006edd"
     assert writes["stop_all"] == [(0, end)]
+    if sid == _L4RM:
+        # Flat releases after 100 ms. Interrupting it repeats a motor key at
+        # 80 ms, then releases after 120 ms. Each GATT write takes 7 ms.
+        assert writes["stop:after_preset"] == [
+            (0, "6e010031a0"),
+            (107, end),
+            (114, "6e01002493"),
+            (194, "6e01002493"),
+            (321, end),
+        ]
     release = 0 if app == "ruf" else 120
     motors = dict(_MOTORS)
     if sid == _LDRM:  # Its Pillow and Lumbar tabs open each other's keys.
