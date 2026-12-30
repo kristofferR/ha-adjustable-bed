@@ -11,7 +11,9 @@ import pytest
 from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import restore_state
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.bed_traits import DeviceKind
@@ -26,7 +28,10 @@ from custom_components.adjustable_bed.beds.rmcontrol.protocol_2141 import (
     repeat_alarm,
 )
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, DiagnosticReport
-from custom_components.adjustable_bed.button import _button_entities_for
+from custom_components.adjustable_bed.button import (
+    _button_entities_for,
+    _combined_button_entities_for,
+)
 from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT,
@@ -43,6 +48,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.diagnostics import async_get_config_entry_diagnostics
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError
+from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.media_player import _media_player_entities_for
 from custom_components.adjustable_bed.number import _number_entities_for
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
@@ -575,6 +581,104 @@ async def test_ha_stop_waits_for_an_inflight_movement_write(hass, receivers, cur
     packets = [call.args[1] for call in client.write_gatt_char.await_args_list]
     assert packets[:2] == [move, stop]
     assert packets.count(move) == 1
+
+
+@pytest.mark.parametrize(
+    ("product", "save_key", "recall_key", "saved", "recalled"),
+    [
+        ("RNRN", "itemantisnoring_20_long", "preset_anti_snore", "6e016901d9", "6e014601b6"),
+        ("RNRN:split_head", "itemantisnoring_21_long", "preset_anti_snore", "6e016901d9", "6e014601b6"),
+        ("RNRN", "program_memory_1", "preset_memory_1", "6e012b019b", "6e012e019e"),
+        ("A4RN", "itemmemoryposition2_8_long", "itemmemoryposition2_8_short", "6e012c019c", "6e012f019f"),
+    ],
+)
+async def test_saving_an_rmcontrol_preset_needs_confirmation_but_recall_does_not(
+    hass, receivers, product, save_key, recall_key, saved, recalled
+):
+    coordinator, client = await receivers(product)
+    buttons = _button_entities_for(hass, coordinator)
+    save = next(b for b in buttons if b.unique_id.endswith(save_key))
+    recall = next(b for b in buttons if b.unique_id.endswith(recall_key))
+    with raises_key("button_confirmation_required"):
+        await save.async_press()
+    client.write_gatt_char.assert_not_awaited()
+
+    await save.async_press_confirmed(True)
+    await recall.async_press()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [saved, recalled]
+
+
+@pytest.mark.parametrize(
+    ("suffix", "saved"),
+    [("itemmemoryposition1_2_long", "6e012b019b"), ("itemmemoryposition2_3_long", "6e012c019c")],
+)
+async def test_rmcontrol_save_preset_long_only_duplicate_asks_first(hass, receivers, suffix, saved):
+    coordinator, client = await receivers("H6RM")
+    buttons = _button_entities_for(hass, coordinator)
+    save = next(b for b in buttons if b.unique_id.endswith(suffix))
+    with raises_key("button_confirmation_required"):
+        await save.async_press()
+    client.write_gatt_char.assert_not_awaited()
+    await save.async_press_confirmed(True)
+    assert _writes(client) == [saved]
+
+
+def _both_buttons(hass, left, right):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "save-pair"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, {"left": left, "right": right}, connection_mode=PAIR_CONNECTION_MODE_CONCURRENT
+    )
+    return _combined_button_entities_for(pair, [left, right])
+
+
+@pytest.mark.parametrize(("remote", "slot", "name"), [
+    ("BLRM", 2, "flat"), ("UZRM", 3, "anti-snore (memory 3)"),
+])
+async def test_rmcontrol_save_preset_keeps_remote_name_and_card(hass, receivers, remote, slot, name):
+    left, _ = await receivers(remote)
+    right, _ = await receivers(remote, current=False)
+    key = f"program_memory_{slot}"
+    side = next(b for b in _button_entities_for(hass, left) if b.unique_id.endswith(key))
+    both = next(b for b in _both_buttons(hass, left, right) if b.unique_id.endswith(key + "_both"))
+    for save in (side, both):
+        assert save.extra_state_attributes["requires_confirmation"] is True
+        assert save.translation_key == "catalog_save"
+        assert save.translation_placeholders == {"preset": name}
+        assert save.capability_attributes["card_section"] == "presets"
+
+
+@pytest.mark.parametrize(("first_current", "second_current"), [(True, True), (True, False), (False, True)])
+async def test_rmcontrol_save_preset_keeps_both_on_sparse_layouts(
+    hass, receivers, first_current, second_current
+):
+    left, first = await receivers("A4RN", current=first_current)
+    right, second = await receivers("A4RN", current=second_current)
+    both = _both_buttons(hass, left, right)
+    save = next(b for b in both if b.unique_id.endswith("itemmemoryposition2_8_long_both"))
+    assert save.extra_state_attributes["requires_confirmation"] is True
+    with raises_key("button_confirmation_required"):
+        await save.async_press()
+    for client in (first, second):
+        client.write_gatt_char.assert_not_awaited()
+    await save.async_press_confirmed(True)
+    for client, current in ((first, first_current), (second, second_current)):
+        assert _writes(client) == ["6e012c019c" if current else "6e01012c9c"]
+
+
+async def test_rmcontrol_save_preset_confirms_before_writing_to_any_receiver(hass, receivers):
+    _, first = await receivers("A0RM", current=False)
+    _, second = await receivers("RNRN:split_head")
+    data = {"device_id": ["beds"], "preset": 1}
+    with raises_key("button_confirmation_required", ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "save_preset", data, blocking=True)
+    for client in (first, second):
+        client.write_gatt_char.assert_not_awaited()
+
+    await hass.services.async_call(DOMAIN, "save_preset", {**data, "confirmed": True}, blocking=True)
+    # 21.3.7 places the side before the key, 21.4.1 after it.
+    assert [call.args[1].hex() for call in first.write_gatt_char.await_args_list] == ["6e01012b9b"]
+    assert [call.args[1].hex() for call in second.write_gatt_char.await_args_list] == ["6e012b019b"]
 
 
 async def test_t5rn_ha_massage_off_and_alternate_button(hass, receivers):
@@ -1687,6 +1791,73 @@ async def test_speaker_reported_controls_survive_reconnect(hass, receivers):
     await speaker.async_media_play_pause()
     assert coordinator.client is not client
     assert _writes(coordinator.client) == ["6e01d30143", "6e016e01de", "6e01d70147", "6e016e01de"]
+
+
+@pytest.mark.parametrize(("restored", "first", "packet"), [
+    (None, (255, 255, 255), "6e0cffff786e0dffff79"),
+    ((1, 2, 3), (1, 2, 3), "6e0cff017a6e0d020380"),
+])
+async def test_strip_without_power_key_remembers_turn_on_color(hass, receivers, restored, first, packet):
+    coordinator, client = await receivers("A0RM")
+    (light,) = _light_entities_for(hass, coordinator)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    last = State("light.bed", "on", {"rgb_color": restored}) if restored else None
+    light.async_get_last_state = AsyncMock(return_value=last)
+    await light.async_added_to_hass()
+    await light.async_turn_on()
+    assert light.is_on and light.rgb_color == first
+    char, notify = client.start_notify.await_args.args
+    notify(char, bytearray.fromhex("6e0b20040103001234563d"))
+    assert light.rgb_color == (18, 52, 86)
+    await light.async_turn_on()
+    await light.async_turn_on(rgb_color=(11, 20, 31))
+    await light.async_turn_off()
+    await light.async_turn_on()
+    assert light.is_on and light.rgb_color == (11, 20, 31)
+    assert _writes(client) == [
+        packet, "6e0cff128b6e0d345605", "6e0cff0b846e0d141fae", "6e017500e4", "6e0cff0b846e0d141fae",
+    ]
+    client.is_connected = False
+    await light.async_turn_on()
+    assert coordinator.client is not client
+    assert _writes(coordinator.client) == ["6e0cff0b846e0d141fae"]
+    await light.async_will_remove_from_hass()
+
+
+@pytest.mark.parametrize("reported", [False, True])
+async def test_strip_without_power_key_restores_color_while_off(hass, receivers, reported):
+    coordinator, client = await receivers("A0RM")
+    cache = restore_state.async_get(hass)
+
+    async def add_strip():
+        (light,) = _light_entities_for(hass, coordinator)
+        light.hass = hass
+        light.entity_id = "light.bed"
+        light.async_write_ha_state = MagicMock()
+        cache.async_restore_entity_added(light)
+        await light.async_added_to_hass()
+        return light
+
+    original = await add_strip()
+    await original.async_turn_on(rgb_color=(11, 20, 31))
+    await original.async_turn_off()
+    off = State(original.entity_id, original.state, original.state_attributes)
+    assert off.state == "off" and off.attributes.get("rgb_color") is None
+    await original.async_will_remove_from_hass()
+    cache.async_restore_entity_removed(original.entity_id, off, original.extra_restore_state_data)
+    client.is_connected = False
+    await coordinator.async_ensure_connected()
+    if reported:
+        char, notify = coordinator.client.start_notify.await_args.args
+        notify(char, bytearray.fromhex("6e0b20040103001234563d"))
+    restored = await add_strip()
+    coordinator.client.is_connected = False
+    await restored.async_turn_on()
+    expected = "6e0cff128b6e0d345605" if reported else "6e0cff0b846e0d141fae"
+    assert _writes(coordinator.client) == [expected]
+    await restored.async_will_remove_from_hass()
+    cache.async_restore_entity_removed(restored.entity_id, None, None)
 
 
 @pytest.mark.parametrize("product", ["RNRN", "RNRN:split_head", "LCRN", "PARN", "V9RM:split_head"])

@@ -572,8 +572,13 @@ class RmcontrolController(RichmatController):
                 # On this receiver another control's save can have this very code.
                 other_save = None if tap_save else saved.get(frames[0])
                 sent[action.action].add(frames)
-                saves = other_save is not None or tap_save and not long_press or (
-                    long_press and not tap_save and _long_press_saves(action, label)
+                # H6RM lists each save as a long-only button with the same
+                # save code in both fields. There is no alternate tap.
+                long_only = action.operate == "longPress"
+                saves = (
+                    other_save is not None
+                    or tap_save and (not long_press or long_only)
+                    or long_press and not tap_save and _long_press_saves(action, label)
                 )
                 group = (action.action, button_long or saves)
                 others = set(shown.setdefault(group, set()))
@@ -591,7 +596,6 @@ class RmcontrolController(RichmatController):
                         long_press=long,
                     )
 
-                long_only = action.operate == "longPress"
                 name = (
                     "Save " + (other_save or label)
                     if saves

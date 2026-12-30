@@ -13,7 +13,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_LIGHTING
+from ...card import CARD_LIGHTING, CardRole
 from ...codec import richmat as codec
 from ...command_scheduler import (
     CommandKind,
@@ -39,6 +39,7 @@ from ...state_keys import (
 )
 from ..base import require_controller
 from ..cancellation import settled
+from ..catalog_buttons import confirmed_memory_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMediaPlayerSpec,
@@ -238,6 +239,21 @@ class Rmcontrol2141Controller(RmcontrolController):
     def is_memory_slot_programmable(self, memory_num: int) -> bool:
         return self._memory_save(memory_num) is not None
 
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(
+            slot for slot in range(1, self.memory_slot_count + 1)
+            if self.is_memory_slot_programmable(slot)
+        )
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset(f"program_memory_{slot}" for slot in self.memory_slots_programmed_by_presets)
+
     def _memory_save(self, slot: int) -> tuple[RichmatAction, bool] | None:
         matches = self._details(f"MemoryPosition{slot}")
         saves = [
@@ -374,6 +390,18 @@ class Rmcontrol2141Controller(RmcontrolController):
         return not self._light_palette and self.light_timer_pending
 
     @property
+    def initial_light_turn_on_color(self) -> tuple[int, int, int] | None:
+        return (255, 255, 255) if self.supports_light_color_control and not self.supports_lights else None
+
+    async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        if self.initial_light_turn_on_color is None:
+            await super().set_light_color(rgb_color)
+            return
+        # Keep an older strip report from resurfacing on the next power update.
+        with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(True)):
+            await super().set_light_color(rgb_color)
+
+    @property
     def supports_explicit_light_off_control(self) -> bool:
         return super().supports_explicit_light_off_control or (
             self.supports_light_color_control and not self.supports_light_toggle_control
@@ -442,7 +470,20 @@ class Rmcontrol2141Controller(RmcontrolController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        specs = super().controller_button_specs
+        # Sparse slots keep their catalog buttons and exact product commands.
+        specs = tuple(
+            replace(
+                spec,
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                combine_confirmed=not spec.requires_confirmation,
+            )
+            if spec.card.role is CardRole.SAVE else spec
+            for spec in super().controller_button_specs
+        )
+        specs += tuple(
+            confirmed_memory_button(slot) for slot in sorted(self.memory_slots_programmed_by_presets)
+        )
         if self.supports_light_color_control and self.supports_lights:
             specs += (
                 ControllerButtonSpec(
