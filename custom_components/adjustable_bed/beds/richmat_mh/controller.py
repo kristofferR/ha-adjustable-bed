@@ -1564,7 +1564,6 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         slot: int | None,
     ) -> None:
         action = self._alarm_request(enabled=enabled, position=position, massage=massage, slot=slot)
-        self._classifier.rx_type = "ALARM"
         if self._multi_alarm():
             assert slot is not None
             frames = (
@@ -1575,7 +1574,13 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
             frames = TX_ALARM_CANCEL if action is None else alarm_frames(minutes, action)
             sleep_s = ALARM_TASK_SLEEP_S
         with command_frames_counted():
-            await self._write_sequence(frames, sleep_s)
+            await self._write_countdown(frames, sleep_s, slot=slot or 1, enabled=enabled)
+
+    async def _write_countdown(
+        self, frames: Sequence[bytes], sleep_s: float, *, slot: int, enabled: bool,
+    ) -> None:
+        self._classifier.expect_result("ALARM")
+        await self._write_sequence(frames, sleep_s)
 
     @property
     def supports_richmat_mh_aroma(self) -> bool:
@@ -1591,7 +1596,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
             if not 1 <= value <= high:
                 raise ValueError("Aroma startup times are 1-60 minutes and the pause 1-12 hours")
         frames = tuple(aroma_frame(fn, value) for fn, value in zip(AROMA_FUNCTIONS, values, strict=True))
-        await self._write_sequence(frames, AROMA_TASK_SLEEP_S)
+        with command_frames_counted():
+            await self._write_sequence(frames, AROMA_TASK_SLEEP_S)
 
     @property
     def supports_richmat_mh_waist_alarm(self) -> bool:
@@ -1707,6 +1713,18 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
+        await self._write_richmat_command(command, repeat_count, repeat_delay_ms, cancel_event)
+
+    async def _write_richmat_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        command_factory: Callable[[], bytes] | None = None,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         client, characteristic = self._gatt_client, self._write_char
         if characteristic is None:
             raise ConnectionError("Richmat MH write role is not resolved")
@@ -1734,6 +1752,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
             characteristic=characteristic,
             expected_client=client,
             before_write=require_link,
+            command_factory=command_factory,
+            on_submit=on_submit,
         )
         require_link()
 
@@ -2177,7 +2197,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], RichmatStop, YogaPre
         if option not in self._snore_options():
             raise ValueError(f"Unsupported snore intervention option: {option}")
         code = 0 if option == SNORE_OFF else next(c for c, n in SNORE_OPTIONS.items() if n == option)
-        self._classifier.rx_type = "SNORE"
+        self._classifier.expect_result("SNORE")
         await self.write_command(snore_frame(code), cancel_event=asyncio.Event())
         self.forward_controller_state_update(SNORE_KEY, option)
 

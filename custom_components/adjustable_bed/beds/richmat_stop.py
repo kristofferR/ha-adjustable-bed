@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial, wraps
-from typing import Any, ClassVar
+from typing import Any
 
 from ..codec.richmat import COMPAT_STOP, STOP
 from ..command_scheduler import current_command_context
@@ -26,7 +26,9 @@ class RichmatStop(RunningPosition):
     """
 
     # How often the app repeats a held motor key.
-    tap_repeat_s: ClassVar[float] = 0.1
+    tap_repeat_s: float = 0.1
+    # A motor key can need a different release delay from a single All Off press.
+    motor_release_s: float | None = None
     _ending_position = False
     # The key of the running Stop that needs a release, and whether it still waits for one.
     _stop_key: int | None = None
@@ -161,7 +163,7 @@ class RichmatStop(RunningPosition):
                 )
                 self._massage_ended()
             else:
-                await self._press_then_stop(tap, release_key)
+                await self._press_then_stop(tap, release_key, interval_s=self.motor_release_s)
         finally:
             self._ending_position = False
             self._stop_key, self._key_pressed = None, False

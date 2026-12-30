@@ -5996,6 +5996,26 @@
   "card_role": "up",
   "card_motor": "wall_bed"
  },
+ "button:wsilver_mattress_left_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "wsilver_mattress_left_legs"
+ },
+ "button:wsilver_mattress_left_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "wsilver_mattress_left_legs"
+ },
+ "button:wsilver_mattress_right_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "wsilver_mattress_right_legs"
+ },
+ "button:wsilver_mattress_right_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "wsilver_mattress_right_legs"
+ },
  "button:yamada_query_alarms": {
   "card_section": "utility"
  },
@@ -7134,6 +7154,14 @@
  "cover:wall_bed": {
   "card_section": "motors",
   "card_motor": "wall_bed"
+ },
+ "cover:wsilver_mattress_left_legs": {
+  "card_section": "motors",
+  "card_motor": "wsilver_mattress_left_legs"
+ },
+ "cover:wsilver_mattress_right_legs": {
+  "card_section": "motors",
+  "card_motor": "wsilver_mattress_right_legs"
  },
  "cover:zero_gravity": {
   "card_section": "motors",
@@ -9849,6 +9877,12 @@
  },
  "select:wellness_retreat_side": {
   "card_section": "motors"
+ },
+ "select:wsilver_mattress_left_legs_duration": {
+  "card_section": "massage"
+ },
+ "select:wsilver_mattress_right_legs_duration": {
+  "card_section": "massage"
  },
  "select:zleep_back_massage_timer": {
   "card_section": "massage",

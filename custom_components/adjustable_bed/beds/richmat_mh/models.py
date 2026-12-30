@@ -12,7 +12,6 @@ from ...profiles.richmat_mh_apps import variants as mh_app_variants
 from ...profiles.richmat_thomas import APP as THOMAS_APP
 from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
 from ..ruf_richmat.models import MODEL_IDS as _RUF_MODEL_IDS
-from ..ruf_richmat.models import WSILVER_ADDED_MODELS
 from . import catalog as _catalog
 
 
@@ -53,7 +52,6 @@ for _app in ("wsilver2", "americanstar", "tx"):
     RICHMAT_MH_VARIANTS_BY_APP[_app].update({
         f"model_{model}_mattress": f"{model.upper()} with normal mattress (explicit opt-in)"
         for model in _RUF_MODEL_IDS[_app]
-        if _app != "wsilver2" or model not in WSILVER_ADDED_MODELS
     })
 for _app in MH_APP_POLICIES:
     if _app == POSH_LAVISH or not MH_APP_POLICIES[_app].sleep_notify_attempts:
