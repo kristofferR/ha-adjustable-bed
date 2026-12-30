@@ -21,7 +21,7 @@ from scripts.wire_calls import Description, cover, method
 
 from . import FiniteProbe, Notify, Recipe, Route
 
-BED_TYPES = ("kaidi", "comfyds", "komfyd", "rize")
+BED_TYPES = ("kaidi", "comfyds", "komfyd", "komfyd_seating", "rize")
 
 _WRITE = "9e5d1e47-5c13-43a0-8635-82adffc1386f"
 _NOTIFY = "9e5d1e47-5c13-43a0-8635-82adffc2386f"
@@ -370,9 +370,101 @@ class Kaidi:
         return None
 
 
+# Ordinary seating rows from KomfyD 1.1.0. The receiver sees wire groups
+# and opcodes; seat selection and the meaning of a graphic stay in HA.
+_SEATING_BUTTONS = (
+    (1,), (1, 3), (1, 3), (1,), (1, 2, 3), (1, 2), (1, 2, 3), (1, 3),
+    (1,), (1, 2), (1, 3), (1, 2, 3), (1, 2, 3), (1, 2, 3), (1, 2, 3),
+)
+
+
+class KaidiSeating(Kaidi):
+    def __init__(self, route: Route) -> None:
+        options = route.receiver_options
+        super().__init__(
+            "komfyd", int(route.entry_data["kaidi_room_id"]), int(route.entry_data["product_type"]),
+            "seating", target=bytes.fromhex(options.get("target", "78563412")),
+        )
+        self.choices = _SEATING_BUTTONS[self.product - 1]
+        self.acu = int(route.entry_data["kaidi_sofa_acu_no"])
+        self.delay_first_recall = options.get("delay_first_recall", False)
+
+    def _axes(self) -> tuple[int, ...]:
+        axes = set()
+        for bank in self.choices:
+            layout_bank = 2 if bank == 3 and self.product < 5 else bank
+            layout = self.acu >> ((layout_bank - 1) * 4) & 15
+            if layout != 1:
+                axes.update((1 + 9 * (layout_bank - 1), 4 + 9 * (layout_bank - 1)))
+                if layout != 2:
+                    axes.add(7 + 9 * (bank - 1))
+        return tuple(sorted(axes))
+
+    def _comfy_control(self, code: int, now_ms: int, notify: Notify) -> None:
+        for bank in self.choices:
+            upright, recline, release = _COMFY_PRESETS[bank - 1]
+            if code in (upright, recline):
+                if self.lock_owner or release in self.motion:
+                    raise ValueError("Seating preset while locked or already moving")
+                self.motion[release] = (code, now_ms)
+                return
+            if code == release:
+                self.motion.pop(release)
+                return
+            save = 0x25 + (bank - 1) * 8
+            if save <= code < save + 4 and self.acu & 0xF000 and not self.lock_owner:
+                return
+            if save + 4 <= code < save + 8 and not self.lock_owner:
+                if self.delay_first_recall:
+                    self.pending_recall = now_ms
+                    self.delay_first_recall = False
+                    return
+                if self.pending_recall is not None:
+                    if now_ms - self.pending_recall < 1000:
+                        raise ValueError("KomfyD seat recall repeated before one second")
+                    self.pending_recall = None
+                self._status(code, 0, notify)
+                return
+            if code == 0x3C + bank:
+                self.lock_owner = 0xAB
+                self._status(code, self.lock_owner, notify)
+                return
+            if code == 0x3F + bank:
+                self.lock_owner = 0
+                return
+        if code != 0x46:
+            raise ValueError(f"Unexpected KomfyD seating opcode {code:02x}")
+        self._status(code, self.lock_owner, notify)
+
+
+def _seating_recipe(route: Route) -> Recipe:
+    bed = KaidiSeating(route)
+    bank = route.receiver_options.get("seat", 1)
+    extra = {}
+    if bank != 1:
+        extra["seating:select"] = method("select_bank", str(bank))
+        extra["seating:recall"] = method("preset_memory", 2)
+        extra["seating:lock"] = method("seat_lock", "lock")
+        extra["seating:unlock"] = method("seat_lock", "unlock")
+        if bed.acu & 0xF000:
+            extra["seating:save"] = method("program_memory_confirmed", 4)
+        for axis in route.receiver_options.get("seat_axes", ()):
+            extra[f"seating:{axis}_open"] = method("move_seat", bank, axis, True)
+            extra[f"seating:{axis}_close"] = method("move_seat", bank, axis, False)
+    return Recipe(
+        bed,
+        extra=extra,
+        lease_control="upright",
+        renew=(1200, 800),
+        stop_ms=1375,
+    )
+
+
 def build(route: Route) -> Recipe | None:
     if route.bed_type not in BED_TYPES:
         return None
+    if route.bed_type == "komfyd_seating":
+        return _seating_recipe(route)
     seat = route.variant or "seat_1"
     if route.bed_type == "kaidi":
         if seat != "floyd" and seat not in _LEGACY_LANES:

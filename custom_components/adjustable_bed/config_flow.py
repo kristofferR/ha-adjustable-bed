@@ -287,6 +287,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -1919,6 +1920,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SLEEPTRACKER,
         BED_TYPE_ISLEEP,
         BED_TYPE_KOMFYD,
+        BED_TYPE_KOMFYD_SEATING,
         BED_TYPE_COMFYDS,
         BED_TYPE_RIZE,
         "rize_home",
@@ -4546,6 +4548,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for _side, _saved, staged in receivers:
             if error := self._bed_control_reconfigure_error(staged):
                 return self.async_abort(reason=error)
+            if staged.get(CONF_BED_TYPE) == BED_TYPE_KOMFYD_SEATING:
+                profile = setup_profile_for(staged)
+                if profile is None or profile.errors(staged, FlowContext(self.hass)):
+                    return await self._async_show_migration_confirm(
+                        errors={"base": "komfyd_seating_receiver"}
+                    )
             if not support_selection_valid(self.hass, staged, entry.entry_id):
                 return self.async_abort(reason="linak_support_unavailable")
             if is_bed_control_6_2(staged) and isinstance(support := staged.get(CONF_LINAK_SUPPORT_ENTRY), str) and support != "none":

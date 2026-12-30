@@ -63,6 +63,142 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+# First seat is always the initial view, even for a disabled first selector.
+KOMFYD_SEAT_BANKS = (
+    "1",
+    "13",
+    "13",
+    "1",
+    "123",
+    "12",
+    "123",
+    "13",
+    "1",
+    "12",
+    "13",
+    "123",
+    "123",
+    "123",
+    "123",
+)
+KOMFYD_SELECTABLE_SEATS = (
+    "",
+    "13",
+    "3",
+    "1",
+    "123",
+    "12",
+    "23",
+    "13",
+    "1",
+    "2",
+    "3",
+    "123",
+    "123",
+    "123",
+    "123",
+)
+KOMFYD_SEAT_AXES = {
+    "headrest": (0x01, 0x02, 0x03),
+    "recline": (0x05, 0x04, 0x06),
+    "footrest": (0x04, 0x05, 0x06),
+    "lumbar": (0x07, 0x08, 0x09),
+}
+
+
+@pytest.mark.parametrize(
+    ("raw", "acu"), [(raw, 0x1123) for raw in range(1, 16)] + [(5, 0x1832)],
+)
+@pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
+async def test_komfyd_seating_ha_entities_reach_every_bank(
+    hass, mock_bleak_client, raw, acu, monkeypatch,
+):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.beds.kaidi.comfy import LOCK_OWNER, LOCK_STATUS
+    from tests.test_komfyd_seating import SeatingHarness, entry_data, seat_test_pacing
+
+    seat_test_pacing(monkeypatch)
+    h = SeatingHarness(hass, mock_bleak_client, entry_data(raw, acu))
+    await h.start()
+    select_entity = h.entity("select", "komfyd_active_seat")
+    if len(KOMFYD_SEAT_BANKS[raw - 1]) == 1:
+        assert select_entity is None
+    else:
+        assert h.state(select_entity).state == "1"
+
+    for bank in map(int, KOMFYD_SEAT_BANKS[raw - 1]):
+        if bank != 1:
+            await h.select(bank)
+            assert h.state(select_entity).state == str(bank)
+            options = h.state(select_entity).attributes["options"]
+            assert options == list(KOMFYD_SELECTABLE_SEATS[raw - 1])
+            if "1" not in options:
+                with pytest.raises(ServiceValidationError):
+                    await h.select(1)
+                h.expect()
+
+        # 1123 gives three controls on seat 1, combined on seat 2, and posture
+        # only on seat 3 except for the two-seat receivers. 1832 exercises the
+        # reverse arrangement and a bank-3 ACU nibble with its high bit set.
+        if acu == 0x1832:
+            motors = ("headrest", "recline") if bank == 1 else ("headrest", "footrest", "lumbar")
+        else:
+            motors = (
+                ("headrest", "footrest", "lumbar") if bank == 1
+                else ("headrest", "recline") if bank == 2 or raw in (2, 3)
+                else ()
+            )
+        for key in KOMFYD_SEAT_AXES:
+            entity = h.entity("cover", f"seat_{bank}_{key}")
+            if key not in motors:
+                assert entity is None
+                continue
+            up, down, release = KOMFYD_SEAT_AXES[key]
+            group = 2 if raw in (2, 3) and bank == 3 else bank
+            shift = (group - 1) * 9
+            await h.call("cover", "open_cover", entity)
+            h.expect(up + shift, release + shift)
+            await h.call("cover", "close_cover", entity)
+            h.expect(down + shift, release + shift)
+
+        await h.press("komfyd_seating_upright")
+        h.expect(0x1E + bank, 0x1B + bank)
+        await h.press("komfyd_seating_reclined")
+        h.expect(0x21 + bank, 0x1B + bank)
+        for slot in range(1, 5):
+            await h.press(f"preset_memory_{slot}")
+            h.expect(0x28 + slot + (bank - 1) * 8)
+            with pytest.raises(ServiceValidationError):
+                await h.press(f"program_memory_{slot}")
+            h.expect()
+            await h.press(f"program_memory_{slot}", confirmed=True)
+            h.expect(0x24 + slot + (bank - 1) * 8)
+
+        await h.press("komfyd_seating_lock")
+        h.expect(0x3C + bank)
+        assert h.runtime.controller_state[LOCK_STATUS] == "local"
+        with pytest.raises(ServiceValidationError):
+            await h.press("komfyd_seating_upright")
+        with pytest.raises(ServiceValidationError):
+            await h.press("komfyd_seating_unlock")
+        h.expect()
+        await h.press("komfyd_seating_unlock", confirmed=True)
+        h.expect(0x3F + bank, 0x46)
+        assert h.runtime.controller_state[LOCK_STATUS] == "unlocked"
+        assert h.runtime.controller_state[LOCK_OWNER] == 0
+
+    assert h.entity("switch", "comfy_timer") is None
+    assert h.entity("button", "comfy_h_increase") is None
+    assert h.entity("button", "preset_flat") is None
+    if len(KOMFYD_SEAT_BANKS[raw - 1]) > 1:
+        stale = h.entity("cover", "seat_1_headrest")
+        assert h.state(stale).state == "unavailable"
+        await h.call("cover", "open_cover", stale)
+        h.expect()
+    assert await hass.config_entries.async_unload(h.entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("model", "features"),
     (

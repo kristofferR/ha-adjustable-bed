@@ -126,6 +126,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -276,6 +277,7 @@ from .const import (
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
+    CONF_KOMFYD_SEATING_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
     CONF_LINAK_LA10,
     CONF_M_FIRM_900_RECEIVER,
@@ -978,6 +980,9 @@ def _declared_questions(bed_type: str, variant: str | None) -> frozenset[str]:
 # Settings a bed type saves that no declared question asks and no side profile
 # lists: repair markers, app metadata and its own settings outside a profile.
 _STORED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
+    BED_TYPE_KOMFYD_SEATING: frozenset({
+        CONF_PRODUCT_TYPE, CONF_KAIDI_ROOM_ID, CONF_KAIDI_SOFA_ACU_NO, CONF_KOMFYD_SEATING_RECEIVER,
+    }),
     BED_TYPE_OKIN_CST: frozenset({"okimat_model_on_cst", "okin_cst_kept"}),
     BED_TYPE_VIBRADORM_APP: frozenset({CONF_VIBRADORM_APP_METADATA}),
 }

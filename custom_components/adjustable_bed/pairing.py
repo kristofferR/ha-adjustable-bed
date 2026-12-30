@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
@@ -314,6 +315,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 # Hardware details of each side's device, by side (paired_devices.py).
 KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_KOMFYD_SEATING: "KomfyD seating",
     BED_TYPE_SMARTOFFICE: "OKIN SmartOffice",
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",

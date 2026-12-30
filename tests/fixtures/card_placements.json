@@ -2808,6 +2808,51 @@
  "button:kingkoil_status_query": {
   "card_section": "utility"
  },
+ "button:komfyd_seating_footrest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "button:komfyd_seating_footrest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "button:komfyd_seating_headrest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "button:komfyd_seating_headrest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "button:komfyd_seating_lock": {
+  "card_section": "utility"
+ },
+ "button:komfyd_seating_lumbar_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "komfyd_seating_lumbar"
+ },
+ "button:komfyd_seating_lumbar_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "komfyd_seating_lumbar"
+ },
+ "button:komfyd_seating_query": {
+  "card_section": "hidden"
+ },
+ "button:komfyd_seating_reclined": {
+  "card_section": "presets"
+ },
+ "button:komfyd_seating_unlock": {
+  "card_section": "utility"
+ },
+ "button:komfyd_seating_upright": {
+  "card_section": "presets"
+ },
  "button:konfurt_massage": {
   "card_section": "massage"
  },
@@ -6436,6 +6481,18 @@
   "card_section": "motors",
   "card_motor": "kingkoil_head_b"
  },
+ "cover:komfyd_seating_footrest": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_footrest"
+ },
+ "cover:komfyd_seating_headrest": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_headrest"
+ },
+ "cover:komfyd_seating_lumbar": {
+  "card_section": "motors",
+  "card_motor": "komfyd_seating_lumbar"
+ },
  "cover:langjue_foot": {
   "card_section": "motors",
   "card_motor": "langjue_foot"
@@ -9154,6 +9211,9 @@
  "select:kingsdown_right_preset": {
   "card_section": "firmness"
  },
+ "select:komfyd_active_seat": {
+  "card_section": "utility"
+ },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
  },
@@ -11129,6 +11189,9 @@
  },
  "sensor:kingkoil_timer_ui": {
   "card_section": "massage"
+ },
+ "sensor:komfyd_seating_lock_status": {
+  "card_section": "hidden"
  },
  "sensor:konfurt_alarm_hour": {
   "card_section": "hidden"

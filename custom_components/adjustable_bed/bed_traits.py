@@ -135,6 +135,7 @@ from .const import (
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
+    BED_TYPE_KOMFYD_SEATING,
     BED_TYPE_LACE_SMART_BED,
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
@@ -1145,6 +1146,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_HUSH_SLEEP_SXB: _NO_ANGLES,
     BED_TYPE_ISLEEP: _NO_ANGLES_SCOPED,
     BED_TYPE_KOMFYD: _NO_ANGLES_SCOPED,
+    BED_TYPE_KOMFYD_SEATING: replace(
+        _NO_ANGLES_SCOPED, cancellation_only_stop=True, session_bound_stop=True,
+        scoped_hold_release=True, allow_position_estimates=False,
+    ),
     BED_TYPE_COMFYDS: _NO_ANGLES_SCOPED,
     BED_TYPE_RIZE: _NO_ANGLES_SCOPED,
     BED_TYPE_JENSEN: _PERCENT_FEEDBACK_SCOPED,
@@ -1444,6 +1449,7 @@ _SLEEP_RECEIVER_BED_TYPES: Final = ("richmat_nisco", "richmat_mlily_supreme", "b
 # Bed types that are not adjustable beds. Every other bed type is a bed.
 _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_FLEXSTEEL_PULSE: DeviceKind.SEAT,
+    BED_TYPE_KOMFYD_SEATING: DeviceKind.SEAT,
     "smart_comfort_synargy": DeviceKind.SEAT,
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
