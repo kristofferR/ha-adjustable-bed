@@ -107,15 +107,15 @@ async def test_set_alarm_passes_the_app_fields(hass):
 @pytest.mark.parametrize(
     ("variant", "fields", "error"),
     [
-        (None, {"wake_action": "custom_position"}, "saved position"),
-        ("simmons_inclined", {"wake_action": "anti_snore"}, "cannot wake with"),
-        (None, {}, "Choose a wake action"),
+        (None, {"wake_action": "custom_position"}, "alarm_confirmation_required"),
+        ("simmons_inclined", {"wake_action": "anti_snore"}, "alarm_wake_action_not_supported"),
+        (None, {}, "alarm_wake_action_required"),
     ],
 )
 async def test_set_alarm_rejects_unconfirmed_or_unavailable_modes(hass, variant, fields, error):
     await async_register_services(hass)
     coordinator, controller = target(variant=variant)
-    with _targets(coordinator), pytest.raises(ServiceValidationError, match=error):
+    with _targets(coordinator), raises_key(error, ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
             "set_alarm",
@@ -129,7 +129,7 @@ async def test_set_alarm_requires_a_simmons_target(hass):
     await async_register_services(hass)
     coordinator, controller = target("smartbed")
     coordinator.capability_controller = MagicMock(spec=BedController, alarm_capability=None)
-    with _targets(coordinator), pytest.raises(ServiceValidationError, match="has no alarm"):
+    with _targets(coordinator), raises_key("alarm_not_supported", ServiceValidationError):
         await hass.services.async_call(
             DOMAIN,
             "set_alarm",
