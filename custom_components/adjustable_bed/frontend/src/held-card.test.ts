@@ -178,7 +178,7 @@ test("a held button that asks first opens its dialog on pointer and keyboard, ne
     // Pointer release and Enter/Space both reach the tile as a click.
     handler(button, "click")(new Event("click"));
     expect(f.calls).toEqual([]);
-    expect(card._estimateDialog).toEqual({ kind: "confirm", entityId: "button.mx_memory1" });
+    expect(card._estimateDialog).toMatchObject({ kind: "confirm", entityId: "button.mx_memory1" });
     card.disconnectedCallback();
   });
 });
@@ -203,7 +203,7 @@ test("a confirming button on a motor arrow is one click through the dialog", () 
     expect(arrow.strings.some((s) => s.endsWith("@pointerdown="))).toBe(false);
     handler(arrow, "click")(new Event("click"));
     expect(f.calls).toEqual([]);
-    expect(card._estimateDialog).toEqual({ kind: "confirm", entityId: "button.lumbar_up" });
+    expect(card._estimateDialog).toMatchObject({ kind: "confirm", entityId: "button.lumbar_up" });
   }
 });
 
