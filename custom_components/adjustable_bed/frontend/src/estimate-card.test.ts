@@ -68,6 +68,7 @@ function fixture(backState: "tracking" | "unknown", tvLift = false) {
     hass: HomeAssistant;
     setConfig(config: AdjustableBedCardConfig): void;
     render(): TemplateResult;
+    shouldUpdate(changed: Map<string, HomeAssistant>): boolean;
     _estimateDialog?: Record<string, unknown>;
     _savedPositions(ctx: unknown): TemplateResult;
     _estimateDialogTemplate(): TemplateResult;
@@ -381,6 +382,39 @@ for (const renderFirst of [false, true]) {
     const { card, calls, approve } = pairedPrompt();
     card.hass = { ...card.hass, devices: { receiver: { id: "receiver" }, right: { id: "right" } } };
     if (renderFirst) card.render();
+    approve();
+    expect(calls).toEqual([]);
+    expect(card._estimateDialog).toBeUndefined();
+  });
+}
+
+for (const change of ["before render", "after render", "first reading", "hidden before render", "hidden after render", "in compact details"]) {
+  test(`a changed side selector cancels Save (${change})`, () => {
+    const { card, calls } = dauphinCard();
+    const id = "select.active_side";
+    const base = "button.dauphin_memory_1";
+    const hidden = change.startsWith("hidden");
+    card.hass.entities[id] = { ...card.hass.entities[base], entity_id: id, hidden };
+    const selector = { ...card.hass.states[base], entity_id: id, state: "Left", attributes: { card_section: "motors" } };
+    if (change !== "first reading") card.hass.states[id] = selector;
+    const bed = bedEntitiesForDevice(card.hass, "receiver");
+    expect(bed.controlSide).toBe(hidden || change === "first reading" ? undefined : id);
+    card.render();
+    clicks(card._memory(bed), "set-btn")[0]();
+    clicks(card._memory(bed), "tile-label")[0]();
+    const approve = clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!;
+    const host = change === "in compact details" ? dauphinCard().card : card;
+    if (host !== card) {
+      host.hass = card.hass;
+      host._detailsCard = card;
+    }
+    const old = host.hass;
+    host.hass = { ...old, states: { ...old.states, [id]: { ...selector, state: "Right" } } };
+    if (change.endsWith("after render")) {
+      expect(card.shouldUpdate(new Map([["hass", old]]))).toBe(true);
+      card.render();
+      expect(card._estimateDialog).toBeUndefined();
+    }
     approve();
     expect(calls).toEqual([]);
     expect(card._estimateDialog).toBeUndefined();

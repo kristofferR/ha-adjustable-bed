@@ -38,6 +38,7 @@ import {
   nameCombinedMotors,
   pairedChildDeviceIds,
   resolvePairedParentId,
+  selectedSides,
 } from "./discovery";
 import {
   activateWithoutPointer,
@@ -154,7 +155,19 @@ const PLAYER = {
 const SYNCHRONIZABLE_MOTORS = new Set(["back", "legs", "head", "feet"]);
 
 export class AdjustableBedCard extends LitElement {
-  @property({ attribute: false }) public hass?: HomeAssistant;
+  private _hass?: HomeAssistant;
+
+  @property({ attribute: false })
+  public set hass(value: HomeAssistant | undefined) {
+    this._hass = value;
+    // A confirmation in Details can land before this card's next render.
+    if (this._detailsCard) this._detailsCard.hass = value;
+  }
+
+  public get hass(): HomeAssistant | undefined {
+    return this._hass;
+  }
+
   @state() private _config?: AdjustableBedCardConfig;
   // Transient UI state: when true, tapping a memory tile saves the current bed
   // position into that slot instead of recalling it.
@@ -858,6 +871,7 @@ export class AdjustableBedCard extends LitElement {
     if (!this._detailsOpen && !this._detailsCard) return;
     const dialog = this.renderRoot.querySelector<HTMLDialogElement>(".bed-details-dialog");
     if (dialog?.open) dialog.close();
+    this._detailsCard?._resetPositionActions();
     this._detailsOpen = false;
     this._detailsCard = undefined;
   };
@@ -881,7 +895,12 @@ export class AdjustableBedCard extends LitElement {
   // HA can change which side the card shows without calling setConfig, for
   // example when a pair is split. Ignore registry renames and display order.
   private _scopePositionActions(deviceId: string, pane?: string, panes?: PairedPane[]): void {
-    const scope = JSON.stringify([deviceId, pane, panes?.map((p) => p.key).sort()]);
+    const keys = panes?.map((p) => p.key).sort() ?? [];
+    const sides = selectedSides(this.hass!, [deviceId, ...keys]);
+    for (const [, id] of sides) {
+      if (!this._watched.includes(id)) this._watched.push(id);
+    }
+    const scope = JSON.stringify([deviceId, pane, keys, sides]);
     const dialog = this._estimateDialog;
     if (scope !== this._positionScope || (dialog?.kind === "confirm" &&
         (!this._watched.includes(dialog.entityId) || this._actionTarget(dialog.entityId) !== dialog.target))) {
@@ -910,8 +929,10 @@ export class AdjustableBedCard extends LitElement {
     const device = this._config?.device_id;
     const hass = this.hass;
     const parent = hass && resolvePairedParentId(hass, device);
+    const children = hass ? pairedChildDeviceIds(hass, parent).sort() : [];
     return JSON.stringify([this._actionAssignment(id), device, parent,
-      !!(device && hass?.devices?.[device]), hass && pairedChildDeviceIds(hass, parent).sort()]);
+      !!(device && hass?.devices?.[device]), children,
+      hass && parent && selectedSides(hass, [parent, ...children])]);
   }
 
   private _connectionStatus(bed: BedEntities): ConnectionStatus | undefined {
@@ -2241,8 +2262,6 @@ export class AdjustableBedCard extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // The full-card dialog uses the same live HA state and services as its card.
-    if (this._detailsCard) this._detailsCard.hass = this.hass;
     const dialog = this.renderRoot?.querySelector?.("dialog.estimate-dialog") as
       | HTMLDialogElement
       | null

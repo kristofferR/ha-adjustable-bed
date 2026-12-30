@@ -123,6 +123,17 @@ function emptyBed(): BedEntities {
   };
 }
 
+// Even a hidden selector can reroute a save. Read its live state at render
+// and at confirmation, including the first reading between the two.
+export function selectedSides(hass: HomeAssistant, devices: string[]) {
+  return Object.values(hass.entities)
+    .filter((e) => e.platform === PLATFORM && e.device_id &&
+      devices.includes(e.device_id) && domainOf(e.entity_id) === "select" &&
+      placementOf(hass, e.entity_id)?.section === "motors")
+    .map((e) => [e.device_id, e.entity_id, hass.states[e.entity_id]?.state] as const)
+    .sort();
+}
+
 export function bedEntitiesForDevice(
   hass: HomeAssistant,
   deviceId: string | undefined,
