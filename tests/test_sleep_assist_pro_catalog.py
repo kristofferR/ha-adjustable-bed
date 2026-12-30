@@ -15,15 +15,24 @@ import pytest
 from bleak import BleakClient, BleakError
 from dbus_fast import Message
 from dbus_fast.constants import MessageType
-from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, STATE_UNAVAILABLE
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.keeson.sleep_assist_pro import RECORDING_MODE
+from custom_components.adjustable_bed.bluetooth_freshness import (
+    AdvertisementEvidence,
+    FreshnessStatus,
+)
 from custom_components.adjustable_bed.codec import sleep_assist_pro, sleep_assistant
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.previous_setup import (
+    async_remember_previous_setup,
+    with_current_keys,
+)
 from custom_components.adjustable_bed.profiles import sleep_assist_pro as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.entity_sends import entity_sends, layouts, scenario
@@ -35,7 +44,16 @@ from tests.form_helpers import (
     start_new_bed,
 )
 from tests.hold_lease_wire import _tool, virtual_clock
-from tests.test_sleep_assist_pro import DEVICES, _p3_mock_native_bluez, _setup_native_pro
+from tests.test_config_flow import _advance_progress, _patch_gate
+from tests.test_setup_routes import ADDRESS as TYPED_ADDRESS
+from tests.test_setup_routes import _typed
+from tests.test_sleep_assist_pro import (
+    DEVICES,
+    _p3_mock_native_bluez,
+    _p3_recording,
+    _setup_native_pro,
+)
+from tests.test_smartoffice import _name
 
 CATALOG = json.loads((Path(__file__).parent / "fixtures/sleep_assist_pro_catalog.json").read_text())
 CASES = [
@@ -816,6 +834,351 @@ async def test_picker_configure_admits_the_corrected_id_and_model(hass, enable_c
     assert result["type"] == "create_entry"
     assert entry.data[const.CONF_BLE_DEVICE_NAME] == DEVICES["p4"]
     assert entry.data[app.CONF_MODEL] == "1.2.0:25"
+
+
+@pytest.mark.parametrize("advertising", [False, True])
+async def test_manual_setup_allows_an_offline_bed_but_rejects_incompatible_roles(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, advertising,
+):
+    flows = hass.config_entries.flow
+    form = await _typed(hass, "Sleep Assist Pro")
+    flow_id = form["flow_id"]
+    selection = {const.CONF_BLE_DEVICE_NAME: DEVICES["p2"], app.CONF_MODEL: "74"}
+    form = await flows.async_configure(flow_id, selection)
+    assert form["step_id"] == "finish_settings"
+    client = mock_bleak_client
+    client.address = TYPED_ADDRESS
+    receiver = SCENARIOS["p5" if advertising else "p2"]
+    client.services = _tool().FakeServices(layouts()[scenario(receiver).layout_id])
+    missing = patch(
+        "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+        AsyncMock(return_value=(AdvertisementEvidence(FreshnessStatus.MISSING), None)),
+    )
+    with (
+        _patch_gate("hci0", -55) if advertising else missing,
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=True),
+        patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=client)) as connect,
+        patch("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock()),
+    ):
+        check = await flows.async_configure(flow_id, {CONF_NAME: "Bedroom"})
+        result = await _advance_progress(hass, check)
+        assert result["step_id"] == "verify_connection"
+        actions = result["data_schema"].schema["action"].config["options"]
+        if advertising:
+            connect.assert_awaited_once()
+            assert actions == ["retry", "change_app"]
+            # Losing the advertisement cannot undo a confirmed mismatch.
+            with missing:
+                retry = await flows.async_configure(flow_id, {"action": "retry"})
+                offline = await _advance_progress(hass, retry)
+                assert offline["data_schema"].schema["action"].config["options"] == [
+                    "retry", "change_app",
+                ]
+                with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
+                    choose = await flows.async_configure(flow_id, {"action": "change_app"})
+                    await answer_app(hass, choose, "Sleep Assist Pro")
+                    await flows.async_configure(flow_id, selection)
+                    check = await flows.async_configure(flow_id, {CONF_NAME: "Bedroom"})
+                    offline = await _advance_progress(hass, check)
+                    assert offline["data_schema"].schema["action"].config["options"] == actions
+            connect.assert_awaited_once()
+            client.is_connected = True
+            client.services = _tool().FakeServices(layouts()[scenario(SCENARIOS["p2"]).layout_id])
+            retry = await flows.async_configure(flow_id, {"action": "retry"})
+            result = await _advance_progress(hass, retry)
+            assert connect.await_count == 2
+            assert result["step_id"] == "verify_connection"
+            assert "action" not in result["data_schema"].schema
+            created = await flows.async_configure(flow_id, {})
+        else:
+            connect.assert_not_awaited()
+            assert actions == ["finish", "retry"]
+            created = await flows.async_configure(flow_id, {"action": "finish"})
+    assert created["type"] == "create_entry"
+    assert created["data"][app.CONF_MODEL] == "74"
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(created["result"].entry_id)
+
+
+async def _reconfigure_app(hass, entry, choice):
+    flows = hass.config_entries.flow
+    form = await flows.async_init(
+        const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    form = await past_fitting_apps(hass, form)
+    assert form["step_id"] == "reconfigure_bed_type"
+    return await flows.async_configure(form["flow_id"], {const.CONF_BED_TYPE: choice})
+
+
+async def _stage_switch_back(hass, entry):
+    flows = hass.config_entries.flow
+    menu = await flows.async_init(
+        const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    assert "reconfigure_switch_back" in menu["menu_options"]
+    return await flows.async_configure(menu["flow_id"], {"next_step_id": "reconfigure_switch_back"})
+
+
+@pytest.mark.parametrize(("model", "side"), [("69", "left"), ("1.2.0:18", "none"), ("69", None)])
+async def test_switch_back_restores_p3_receiver_setup_and_dispatch(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, model, side,
+):
+    client = mock_bleak_client
+    address = "AA:BB:CC:DD:EE:FF"
+    flows = hass.config_entries.flow
+    if side is None:
+        entry = await _setup_native_pro(hass, client, "p3", [], saved={app.CONF_MODEL: model})
+    else:
+        client.services = _tool().FakeServices(layouts()["sleep_assistant"])
+        form = await flows.async_init(const.DOMAIN, context={"source": SOURCE_USER})
+        form = await flows.async_configure(form["flow_id"], {CONF_ADDRESS: "select_by_app"})
+        form = await answer_app(hass, form, "Sleep Assist Pro")
+        form = await flows.async_configure(form["flow_id"], {CONF_ADDRESS: address})
+        form = await flows.async_configure(form["flow_id"], {
+            const.CONF_BLE_DEVICE_NAME: DEVICES["p3"], app.CONF_MODEL: model,
+        })
+        form = await flows.async_configure(form["flow_id"], {app.CONF_RECORDING_SIDE: side})
+        assert form["step_id"] == "finish_settings"
+        with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
+            created = await flows.async_configure(form["flow_id"], {CONF_NAME: "Bedroom"})
+        entry = created["result"]
+        await hass.async_block_till_done()
+
+    original = entry_runtime(hass, entry.entry_id)
+    assert original.is_connected
+    old_char, old_receive = client.start_notify.await_args.args
+    old_receive(old_char, _p3_recording(1))
+    assert original.controller_state.get(RECORDING_MODE) == "all"
+
+    form = await _reconfigure_app(hass, entry, const.BED_TYPE_SLEEP_ASSIST_PRO)
+    review = await flows.async_configure(form["flow_id"], {
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p2"], app.CONF_MODEL: "74",
+    })
+    assert review["step_id"] == "migration_confirm"
+    result = await flows.async_configure(review["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    await hass.async_block_till_done()
+    assert entry_runtime(hass, entry.entry_id).controller.profile.route == "p2"
+
+    current_connection = {
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+        const.CONF_IDLE_DISCONNECT_SECONDS: 93,
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, **current_connection})
+    await hass.async_block_till_done()
+    review = await _stage_switch_back(hass, entry)
+    assert review["step_id"] == "migration_confirm"
+    assert entry.data[const.CONF_BLE_DEVICE_NAME] == DEVICES["p2"]
+    result = await flows.async_configure(review["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[const.CONF_BLE_DEVICE_NAME] == DEVICES["p3"]
+    assert entry.data[app.CONF_MODEL] == model
+    assert entry.data.get(app.CONF_RECORDING_SIDE) == side
+    assert current_connection == {key: entry.data[key] for key in current_connection}
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert runtime.is_connected and runtime.controller.profile.route == "p3"
+    assert runtime.controller.profile.recording_side == ("left" if side == "left" else None)
+    old_receive(old_char, _p3_recording(1))
+    assert runtime.controller_state.get(RECORDING_MODE) is None
+    new_char, new_receive = client.start_notify.await_args.args
+    new_receive(new_char, _p3_recording(2))
+    assert runtime.controller_state.get(RECORDING_MODE) == "left_only"
+
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "sleep_assist_pro_set_sleep_recording", {
+            "device_id": device.id, "enabled": True,
+        }, blocking=True)
+    client.write_gatt_char.assert_awaited_once()
+    char, frame = client.write_gatt_char.await_args.args
+    assert (char.uuid, frame) == (app.NORDIC_0001.write_uuid, b"600473653D0185")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_sleep_assist_switch_back_retains_current_bond_evidence():
+    previous = {
+        const.CONF_BED_TYPE: const.BED_TYPE_SLEEP_ASSIST_PRO,
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p3"],
+        const.CONF_BLE_BOND_ESTABLISHED: True,
+        const.CONF_BLE_BOND_CONTEXT: {"source": "old-adapter"},
+    }
+    current = {
+        const.CONF_BED_TYPE: const.BED_TYPE_SLEEP_ASSIST_PRO,
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p2"],
+        const.CONF_BLE_BOND_MARKER_UNRELIABLE: True,
+        const.CONF_BLE_BOND_ATTEMPTED_SOURCE: "current-adapter",
+    }
+    staged = with_current_keys(previous, current)
+    assert staged == {**current, const.CONF_BLE_DEVICE_NAME: DEVICES["p3"]}
+
+
+@pytest.mark.parametrize("fault", ["wrong_route", "wrong_receiver", "wrong_transport"])
+async def test_switch_back_rejects_invalid_sleep_assist_setup(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, fault,
+):
+    entry = await _setup_native_pro(hass, mock_bleak_client, "p2", [], saved={app.CONF_MODEL: "74"})
+    before = dict(entry.data)
+    previous = {**before, app.CONF_MODEL: "1.2.0:18"}
+    if fault == "wrong_receiver":
+        previous.update({CONF_ADDRESS: "AA:BB:CC:DD:EE:02", const.CONF_BLE_DEVICE_NAME: DEVICES["p3"]})
+    elif fault == "wrong_transport":
+        previous.update({const.CONF_BLE_DEVICE_NAME: DEVICES["p5"], app.CONF_MODEL: "1.2.0:80"})
+        assert app.selected(previous).route == "p5"
+    await async_remember_previous_setup(hass, entry.entry_id, previous, {})
+
+    mock_bleak_client.write_gatt_char.reset_mock()
+    result = await _stage_switch_back(hass, entry)
+    assert result["reason"] == "migration_verification_required"
+    assert entry.data == before and entry.state is ConfigEntryState.LOADED
+    assert entry_runtime(hass, entry.entry_id).controller.profile.route == "p2"
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_sleep_assist_rejects_an_incompatible_receiver_before_changing_a_live_setup(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", [], saved={app.CONF_MODEL: "1.2.0:18"})
+    before = dict(entry.data)
+    client.write_gatt_char.reset_mock()
+    client.disconnect.reset_mock()
+    answers = {const.CONF_BLE_DEVICE_NAME: DEVICES["p5"], app.CONF_MODEL: "1.2.0:80"}
+    form = await _reconfigure_app(hass, entry, const.BED_TYPE_SLEEP_ASSIST_PRO)
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], answers)
+    assert result.get("reason") == "migration_verification_required"
+
+    manager = hass.config_entries.options
+    menu = await manager.async_init(entry.entry_id)
+    form = await manager.async_configure(menu["flow_id"], {"next_step_id": "settings"})
+    result = await manager.async_configure(form["flow_id"], {**form_answers(form), **answers})
+    assert result["errors"] == {const.CONF_BLE_DEVICE_NAME: "sleep_assist_pro_invalid_selection"}
+    manager.async_abort(form["flow_id"])
+
+    # A different receiver table can also become visible while the review is open.
+    form = await _reconfigure_app(hass, entry, const.BED_TYPE_SLEEP_ASSIST_PRO)
+    review = await hass.config_entries.flow.async_configure(form["flow_id"], {
+        const.CONF_BLE_DEVICE_NAME: DEVICES["p2"], app.CONF_MODEL: "74",
+    })
+    assert review["step_id"] == "migration_confirm"
+    client.services.get_characteristic(app.NORDIC_0001.notify_uuid).properties = ["read"]
+    result = await hass.config_entries.flow.async_configure(review["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_verification_required"
+    assert entry.data == before and entry.state is ConfigEntryState.LOADED
+    client.write_gatt_char.assert_not_awaited()
+    client.disconnect.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_sleep_assist_checks_the_roles_of_a_disconnected_receiver_before_apply(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection, enable_custom_integrations,
+):
+    client = mock_bleak_client
+    entry = await _setup_native_pro(hass, client, "p3", [], saved={app.CONF_MODEL: "69"})
+    original = dict(entry.data)
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.disconnect.side_effect = disconnect
+    await entry_runtime(hass, entry.entry_id).async_disconnect()
+    client.write_gatt_char.reset_mock()
+    manager = hass.config_entries.options
+    menu = await manager.async_init(entry.entry_id)
+    form = await manager.async_configure(menu["flow_id"], {"next_step_id": "settings"})
+    result = await manager.async_configure(form["flow_id"], {
+        **form_answers(form), const.CONF_BLE_DEVICE_NAME: DEVICES["p5"], app.CONF_MODEL: "1.2.0:80",
+    })
+    assert result.get("errors") == {const.CONF_BLE_DEVICE_NAME: "sleep_assist_pro_needs_reconfigure"}
+    assert entry.data == original
+    manager.async_abort(form["flow_id"])
+
+    flows = hass.config_entries.flow
+    with (
+        _patch_gate("hci0", -55),
+        patch("bleak_retry_connector.establish_connection", mock_establish_connection),
+        patch("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock()),
+    ):
+        for route, model, step in (("p5", "1.2.0:80", "migration_check_failed"), ("p2", "74", "migration_confirm")):
+            form = await _reconfigure_app(hass, entry, const.BED_TYPE_SLEEP_ASSIST_PRO)
+            check = await flows.async_configure(form["flow_id"], {
+                const.CONF_BLE_DEVICE_NAME: DEVICES[route], app.CONF_MODEL: model,
+            })
+            review = await _advance_progress(hass, check)
+            assert review["step_id"] == step
+            flows.async_abort(review["flow_id"])
+    assert entry.data == original
+    client.write_gatt_char.assert_not_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_switch_back_pro_and_smartoffice_keep_their_own_receiver_ids(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_bluetooth_service_info,
+    mock_establish_connection, enable_custom_integrations,
+):
+    client = mock_bleak_client
+    entry = await _setup_native_pro(
+        hass, client, "p3", [], saved={app.CONF_MODEL: "69", app.CONF_RECORDING_SIDE: "right"},
+    )
+    address = entry.data[CONF_ADDRESS]
+    client.address = address
+    advertisement = _name(mock_bluetooth_service_info, "STAR254205", address)
+    # The shared SmartOffice route also requires the receiver's software revision.
+    client.services = _tool().FakeServices(layouts()[scenario("smartoffice:shared:star254205").layout_id])
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.disconnect.side_effect = disconnect
+    flows = hass.config_entries.flow
+    with (
+        _patch_gate("hci0", -55),
+        patch("custom_components.adjustable_bed.config_flow.bluetooth.async_last_service_info", return_value=advertisement),
+        patch("bleak_retry_connector.establish_connection", mock_establish_connection),
+        patch("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock()),
+    ):
+        form = await _reconfigure_app(hass, entry, "smartoffice:shared")
+        form = await flows.async_configure(form["flow_id"], {const.CONF_BLE_DEVICE_NAME: "STAR254205"})
+        review = await _advance_progress(hass, form)
+        assert review["step_id"] == "migration_confirm"
+        result = await flows.async_configure(review["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.data[const.CONF_BLE_DEVICE_NAME] == "STAR254205"
+
+        review = await _stage_switch_back(hass, entry)
+        assert review["step_id"] == "migration_confirm"
+        result = await flows.async_configure(review["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        profile = entry_runtime(hass, entry.entry_id).controller.profile
+        assert (profile.route, profile.device_id, profile.recording_side) == ("p3", DEVICES["p3"], "right")
+
+        before = dict(entry.data)
+        _name(advertisement, "STAR254206", address)
+        client.write_gatt_char.reset_mock()
+        rejected = await _advance_progress(hass, await _stage_switch_back(hass, entry))
+        assert rejected["step_id"] == "migration_check_failed"
+        assert entry.data == before
+        client.write_gatt_char.assert_not_awaited()
+        flows.async_abort(rejected["flow_id"])
+
+        _name(advertisement, "STAR254205", address)
+        review = await _advance_progress(hass, await _stage_switch_back(hass, entry))
+        assert review["step_id"] == "migration_confirm"
+        result = await flows.async_configure(review["flow_id"], {"action": "apply"})
+        assert result["reason"] == "migration_applied"
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.data[const.CONF_BLE_DEVICE_NAME] == "STAR254205"
+        assert entry.data[const.CONF_PROTOCOL_VARIANT] == "shared"
+        assert app.CONF_MODEL not in entry.data and app.CONF_RECORDING_SIDE not in entry.data
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_p3_model_18_keeps_sleep_feedback_without_a_movement_button(

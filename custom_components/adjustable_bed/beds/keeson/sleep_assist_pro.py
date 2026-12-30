@@ -195,26 +195,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], RunningPosition):
         client = self.client
         if client is None or not client.is_connected:
             raise BedNotConnectedError
-        route = self.profile.route
-        candidates = {item.service_uuid: item for item in app.TRANSPORTS[route]}
-        for service in client.services:
-            transport = candidates.get(service.uuid)
-            if transport is None:
-                if route in ("p1", "p2") and service.uuid.startswith("6e4000"):
-                    break
-                continue
-            write = service.get_characteristic(transport.write_uuid)
-            receive = service.get_characteristic(transport.notify_uuid)
-            if write is None or receive is None or not {"write", "write-without-response"}.intersection(
-                write.properties
-            ):
-                break
-            indicate = self.profile.indication or (route == "p5" and "notify" not in receive.properties)
-            if ("indicate" if indicate else "notify") not in receive.properties:
-                break
-            self._link = _Link(client, write, receive, "write" in write.properties, indicate)
-            return
-        raise BleakError("Sleep Assist Pro GATT roles are missing for the selected device ID")
+        roles = app.gatt_roles(client.services, self.profile)
+        if roles is None:
+            raise BleakError("Sleep Assist Pro GATT roles are missing for the selected device ID")
+        write, receive, indicate = roles
+        self._link = _Link(client, write, receive, "write" in write.properties, indicate)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()

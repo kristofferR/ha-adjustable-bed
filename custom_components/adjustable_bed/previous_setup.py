@@ -19,6 +19,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
+    BED_TYPE_SLEEP_ASSIST_PRO,
+    CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
     CONF_PAIR_MODE,
     DOMAIN,
@@ -107,7 +109,13 @@ async def async_forget_previous_setup(hass: HomeAssistant, entry_id: str) -> Non
 def with_current_keys(previous: Mapping[str, Any], current: Mapping[str, Any]) -> dict[str, Any]:
     """Return a previous setup with the receiver's current connection and bond state."""
     staged = dict(previous)
+    app_receiver_id = BED_TYPE_SLEEP_ASSIST_PRO in (
+        previous.get(CONF_BED_TYPE), current.get(CONF_BED_TYPE),
+    )
     for key in CURRENT_KEYS:
+        if key == CONF_BLE_DEVICE_NAME and app_receiver_id:
+            # Sleep Assist Pro stores the app's receiver ID in this field.
+            continue
         if key in current:
             staged[key] = current[key]
         else:

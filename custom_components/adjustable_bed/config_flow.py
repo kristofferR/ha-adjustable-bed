@@ -696,6 +696,7 @@ from .profiles import (
     relax_remote,
     richmat_blbm,
     sealy_smart_life,
+    sleep_assist_pro,
     smartoffice,
     svenson,
 )
@@ -761,6 +762,7 @@ _MEDELI_LACE_TYPES: Final = (BED_TYPE_MEDELI, BED_TYPE_LACE_SMART_BED)
 _ROLE_CHECK_TYPES: Final = (
     BED_TYPE_MEMBERS_MARK,
     BED_TYPE_NEUMA,
+    BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_SPA,
     BED_TYPE_SMARTOFFICE,
     BED_TYPE_TEC_MOON,
@@ -2247,6 +2249,41 @@ def starcode_live_transport_valid(hass: HomeAssistant, entry_id: str, selector: 
         return None
 
 
+def _sleep_assist_pro_receiver(data: Mapping[str, Any]) -> tuple[str, str, bool]:
+    """Identify the requested GATT roles independently of the remote's buttons."""
+    profile = sleep_assist_pro.selected(data)
+    return data[CONF_ADDRESS].casefold(), profile.route, profile.indication
+
+
+def _sleep_assist_pro_matches(client: BleakClient, data: Mapping[str, Any]) -> bool:
+    """Require the selected receiver's write and notification roles on this link."""
+    from bleak.exc import BleakError
+
+    try:
+        return (
+            client.is_connected
+            and client.address.casefold() == data[CONF_ADDRESS].casefold()
+            and sleep_assist_pro.gatt_roles(client.services, sleep_assist_pro.selected(data)) is not None
+        )
+    except (BleakError, ValueError):
+        return False
+
+
+def sleep_assist_pro_live_match(
+    hass: HomeAssistant, entry_id: str, data: Mapping[str, Any],
+) -> bool | None:
+    """Use the existing link when available, without disconnecting a working bed."""
+    from .coordinator import AdjustableBedCoordinator
+
+    runtime = loaded_runtime(hass, entry_id)
+    if not isinstance(runtime, AdjustableBedCoordinator):
+        return None
+    client = runtime.client
+    if client is None or not client.is_connected:
+        return None
+    return _sleep_assist_pro_matches(client, data)
+
+
 def _limoss_remote_errors(data: dict[str, Any]) -> dict[str, str]:
     from .beds.limoss.remote import validate_limoss_remote_profile
 
@@ -3499,7 +3536,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 previous[key] = ran[key]
             else:
                 previous.pop(key, None)
-        return with_current_keys(previous, self._migration.saved_setup)
+        current = {**self._migration.saved_setup, CONF_BED_TYPE: self._migration.data[CONF_BED_TYPE]}
+        return with_current_keys(previous, current)
 
     async def async_step_reconfigure_switch_back(
         self, user_input: dict[str, Any] | None = None
@@ -3509,12 +3547,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         It passes the same pairing, check and review a newly chosen setup does.
         """
         assert self._previous_setup is not None and self._migration is not None
+        previous = self._previous_receiver_setup()
+        bed_type = previous[CONF_BED_TYPE]
+        if BED_TYPE_SLEEP_ASSIST_PRO in (bed_type, self._migration.data.get(CONF_BED_TYPE)):
+            if previous.get(CONF_ADDRESS) != self._migration.data.get(CONF_ADDRESS):
+                return self.async_abort(reason="migration_verification_required")
+            if bed_type == BED_TYPE_SLEEP_ASSIST_PRO:
+                profile = setup_profile_for(previous)
+                assert profile is not None
+                if profile.errors(previous, FlowContext(self.hass)):
+                    return self.async_abort(reason="migration_verification_required")
         self._switching_back = True
-        self._manual_data = self._previous_receiver_setup()
+        self._manual_data = previous
         self._manual_data.setdefault(CONF_NAME, self._get_reconfigure_entry().title)
         if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
             self._switch_back_right = self._previous_receiver_setup(SIDE_RIGHT)
-        bed_type = self._manual_data[CONF_BED_TYPE]
         # The destination's own family checks its link before the review.
         self._migration_family = next(
             (family for family in GUIDED_FAMILIES if bed_type in family.managed | family.asks),
@@ -3901,6 +3948,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_ASSIST_PRO:
+            if not _sleep_assist_pro_matches(client, data):
+                if self._migration is None:
+                    self._sleep_assist_disproved.add(_sleep_assist_pro_receiver(data))
+                raise BedNotConnectedError("sleep_assist_pro_receiver")
+            if self._migration is None:
+                self._sleep_assist_disproved.discard(_sleep_assist_pro_receiver(data))
+            return
         if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
             from .beds.richmat_blbm import select_link
 
@@ -4489,6 +4544,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if unchanged:
             # The answer resolves to the saved route: nothing to migrate.
             return await self._async_abort_unchanged()
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SLEEP_ASSIST_PRO and sleep_assist_pro_live_match(
+            self.hass, entry.entry_id, data
+        ) is False:
+            return self.async_abort(reason="migration_verification_required")
         for side, saved, staged in receivers:
             if (
                 (saved.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES or staged.get(CONF_BED_TYPE) in _MEDELI_LACE_TYPES)
@@ -5601,6 +5660,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._jerome_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
+        self._sleep_assist_disproved: set[tuple[str, str, bool]] = set()
         self._blbm_receiver_errors: dict[str, str] = {}
         self._ortho_falcon_disproved_addresses: set[str] = set()
         self._pin_form_shown: bool = False
@@ -9566,6 +9626,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and self._resolves_to_saved_setup(entry_data)
         ):
             return await self._async_abort_unchanged()
+        if bed_type == BED_TYPE_SLEEP_ASSIST_PRO:
+            if self._migration is None:
+                # Losing the adapter after Change app must not bypass a live rejection.
+                needs_live_check = _sleep_assist_pro_receiver(entry_data) in self._sleep_assist_disproved
+            else:
+                matches = sleep_assist_pro_live_match(
+                    self.hass, self._get_reconfigure_entry().entry_id, entry_data
+                )
+                if matches is False:
+                    return self.async_abort(reason="migration_verification_required")
+                if matches:
+                    self._migration_verified = True
+                    return await self._async_create_selected_app_entry(title=title, data=entry_data)
         if (
             self._migration is not None
             and not self._migration_requires_check
@@ -12615,6 +12688,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
+                        BED_TYPE_SLEEP_ASSIST_PRO,
                         BED_TYPE_SLEEP_SPA,
                         BED_TYPE_TEC_MOON,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -13350,8 +13424,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.jd_jingzao_receiver_valid)
         )
         legacy_remote_unverified = bed_type in (BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES) and not report.connected
-        roles_unverified = (bed_type in _ROLE_CHECK_TYPES or _is_dreamotion_108(self._pending_entry)) and (
-            result is None or not result.succeeded
+        # A new Sleep Assist entry can be saved before the bed wakes up.
+        # An offline retry cannot clear a mismatch seen on a live link.
+        offline_sleep_assist = (
+            bed_type == BED_TYPE_SLEEP_ASSIST_PRO
+            and self._migration is None
+            and isinstance(probe, CapabilityReport)
+            and report.freshness not in (None, FreshnessStatus.FRESH)
+            and _sleep_assist_pro_receiver(self._pending_entry) not in self._sleep_assist_disproved
+        )
+        roles_unverified = (
+            (bed_type in _ROLE_CHECK_TYPES or _is_dreamotion_108(self._pending_entry))
+            and (result is None or not result.succeeded)
+            and not offline_sleep_assist
         )
         emons_unverified = bed_type == BED_TYPE_EMONS and not report.emons_receiver_valid
         mlily_classic_unverified = bed_type == BED_TYPE_MLILY_CLASSIC and (

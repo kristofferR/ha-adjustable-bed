@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal, cast
+from typing import TYPE_CHECKING, Final, Literal, cast
 
 from ..codec import keeson
 from ..codec.sleep_assist_pro import Route
@@ -18,6 +18,10 @@ from .sleep_assist_pro_catalog import (
     PickerModel,
     controls_for,
 )
+
+if TYPE_CHECKING:
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTServiceCollection
 
 CONF_CONTROLS: Final = "sleep_assist_pro_controls"
 CONF_MODEL: Final = "sleep_assist_pro_model"
@@ -235,6 +239,31 @@ class Profile:
         if self.legacy:
             return PRESET_INTERVAL_MS
         return P5_MOTION_INTERVAL_MS if self.route == "p5" else MOTION_INTERVAL_MS
+
+
+def gatt_roles(
+    services: BleakGATTServiceCollection, profile: Profile,
+) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic, bool] | None:
+    """Select the same writer and notification mode during setup and connection."""
+    route = profile.route
+    candidates = {item.service_uuid: item for item in TRANSPORTS[route]}
+    for service in services:
+        transport = candidates.get(service.uuid)
+        if transport is None:
+            if route in ("p1", "p2") and service.uuid.startswith("6e4000"):
+                break
+            continue
+        write = service.get_characteristic(transport.write_uuid)
+        receive = service.get_characteristic(transport.notify_uuid)
+        if write is None or receive is None or not {"write", "write-without-response"}.intersection(
+            write.properties
+        ):
+            break
+        indicate = profile.indication or (route == "p5" and "notify" not in receive.properties)
+        if ("indicate" if indicate else "notify") not in receive.properties:
+            break
+        return write, receive, indicate
+    return None
 
 
 def _tags(data: Mapping[str, object], field: str, accepted: frozenset[str]) -> tuple[str, ...]:

@@ -2954,6 +2954,7 @@
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "ergomotion_sync_select_remote": "Select the remote that matches your bed.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and bed model. If you chose Other, select the controls shown in Sleep Assist Pro.",
+      "sleep_assist_pro_needs_reconfigure": "Use Reconfigure to check the new Bluetooth ID and model while the bed is disconnected.",
       "sleep_assist_pro_realtime_unavailable": "Choose Off, or select a sleep layout for a bed whose Bluetooth ID starts with KSPSBED or KSSLBED.",
       "sleep_assist_pro_recording_side_unavailable": "Choose One sleeper or side unknown, or set a side for a receiver with a 13-character KSBT Bluetooth ID.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -29192,6 +29193,9 @@
     },
     "motosleep_invalid_configuration": {
       "message": "Enter a MotoSleep configuration name with a decimal page and an NN0 suffix."
+    },
+    "sleep_assist_pro_receiver": {
+      "message": "The connected receiver does not support the selected Sleep Assist Pro controls. Check the Bluetooth ID and bed model."
     },
     "sleep_spa_gatt_roles": {
       "message": "Sleep Spa requires a Nordic UART write and notification channel and the Software Revision characteristic (2A28)."

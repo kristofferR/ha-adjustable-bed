@@ -4013,6 +4013,27 @@ def _sleep_assist_pro_validate(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _sleep_assist_pro_receiver(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    if context.entry_id is None:
+        return {}
+
+    from homeassistant.config_entries import ConfigEntryState
+
+    from .config_flow import sleep_assist_pro_live_match
+
+    matches = sleep_assist_pro_live_match(context.hass, context.entry_id, data)
+    if matches is False:
+        return {CONF_BLE_DEVICE_NAME: "sleep_assist_pro_invalid_selection"}
+    entry = context.hass.config_entries.async_get_entry(context.entry_id)
+    if matches is None and entry is not None and entry.state is ConfigEntryState.LOADED:
+        # Configure can't probe an idle receiver. Reconfigure can, before applying.
+        before = sleep_assist_pro_app.selected(entry.data)
+        after = sleep_assist_pro_app.selected(data)
+        if (before.route, before.indication) != (after.route, after.indication):
+            return {CONF_BLE_DEVICE_NAME: "sleep_assist_pro_needs_reconfigure"}
+    return {}
+
+
 def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     profile = sleep_assist_pro_app.selected(data)
     return {
@@ -4090,6 +4111,7 @@ _SLEEP_ASSIST_PRO_SETUP: Final = SetupProfile(
     seed=_sleep_assist_pro_seed,
     normalize=_sleep_assist_pro_normalize,
     validate=_sleep_assist_pro_validate,
+    check=_sleep_assist_pro_receiver,
     derive=_sleep_assist_pro_derive,
 )
 
