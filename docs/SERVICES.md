@@ -150,6 +150,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`okimiki`](#okimiki) | Okimiki: settings | Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock. |
 | [`ormatek_smartbed_change_wake_up`](#ormatek_smartbed_change_wake_up) | OrmatekSmartBed: change saved wake-up | Enables, disables or deletes a previously programmed wake-up slot. |
 | [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Manages repeating alarms and the Ultra light controls when the bed reports light capability. Set the clock with Set bed clock. |
+| [`rmcontrol_alarm_list`](#rmcontrol_alarm_list) | RMControl: repeat alarm list | Reads repeat alarms, toggles a reported alarm, or deletes all alarms in a slot. |
 | [`rmcontrol_anti_snore`](#rmcontrol_anti_snore) | RMControl: anti-snore | Turns anti-snore on or off, or sets how it responds to snoring. |
 | [`reverie_pairlink_alarm_comfort`](#reverie_pairlink_alarm_comfort) | Reverie: set alarm comfort | Sets every comfort value the Pairlink alarm uses, including the ones that stay the same. |
 | [`reverie_run_routine`](#reverie_run_routine) | Reverie: run routine | Run a routine of comfort steps on the selected Reverie bed. It replaces any routine the bed is running. |
@@ -3945,6 +3946,35 @@ for one receiver.
 
 ## RMControl
 
+<a id="rmcontrol_alarm_list"></a>
+**`rmcontrol_alarm_list`** reads the bed's repeat alarms, enables or disables a
+reported alarm, or deletes every alarm in a slot. Enable the **Repeat alarms**
+diagnostic sensor to see the slot, occurrence, local time, weekdays and enabled
+state of each reported row. Home Assistant rereads the list after a change. If
+the receiver sends no readable list, the sensor shows an unknown state.
+
+| Field | Meaning |
+|-------|---------|
+| `operation` | `query`, `toggle`, or `delete`. |
+| `slot` | The reported slot from 1 to 7, required for `toggle` and `delete`. |
+| `occurrence` | For `toggle`, the row number within the slot, starting at 1. Required if several alarms share the slot. Leave it out for `delete`. |
+| `enabled` | The new state for `toggle`. |
+| `confirm` | Set to `true` to delete all alarms in the selected slot. |
+
+Read the list before choosing an alarm to change. If the list changes while
+the action waits, read it again before retrying. Toggling requires the selected
+row to have a distinct command. If several rows share a slot, use confirmed
+slot deletion to clear that slot before assigning a new alarm to it.
+
+Use the shared [Set alarm](#set_alarm) action for the alarm's time and wake
+action. Leave weekdays empty for a one-time alarm on RMControl 21.4.1.
+Omit `slot` and set `confirm_slot_overwrite` to `true` to query the receiver
+and use the first slot absent from its replies. A call targeting multiple
+receivers needs a readable list from each before saving. Provide a slot if a
+receiver doesn't return a readable list. The receiver can leave a used slot
+out of its replies. On a paired setup that connects to one receiver at a time,
+choose one side when toggling an alarm or deleting a slot.
+
 <a id="rmcontrol_anti_snore"></a>
 **`rmcontrol_anti_snore`**: Turns anti-snore on or off, or sets how it responds to snoring.
 
@@ -3955,9 +3985,8 @@ for one receiver.
 | `mode` | Response type | Required for Settings: respond with a number of nudges, or for a duration. One of `count` (Number of nudges) or `time` (Duration). |
 | `value` | Nudges or duration | Required for Settings: how many nudges, or how long, depending on the response type, 0 to 255. |
 
-[SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) beds use this
-action too, with the limits their app has: 1 to 30 nudges, or 5 to 30 minutes in
-steps of 5.
+RMControl 21.4.1 and [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family)
+beds allow 1 to 30 nudges or 5 to 30 minutes in steps of 5.
 
 ## RMT-Relax
 

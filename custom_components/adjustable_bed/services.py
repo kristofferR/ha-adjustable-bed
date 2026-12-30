@@ -4385,9 +4385,15 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     # Each physical side's scheduling and any options that need a live read.
     plans: dict[int, AlarmCapability] = {}
     live_capabilities: set[int] = set()
+    prepared_records: dict[int, tuple[int, int]] = {}
 
     def validate_alarm(target: BedChild, controller: BedController) -> AlarmRequest:
-        return _check_alarm(target.name, controller, alarm, given)
+        request = _check_alarm(target.name, controller, alarm, given)
+        if (identity := prepared_records.get(id(target))) is not None:
+            request = dataclasses.replace(request, record_identity=identity)
+            if controller.alarm_record_identity(request) != identity:
+                raise _bed_changed()
+        return request
 
     # Released sequential pairs require Yoga in both saved capability snapshots,
     # on both preparation links and again at each write. Never relax the first
@@ -4411,7 +4417,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         if controller.alarm_capability_requires_live is True:
             await controller.async_prepare_alarm_capability()
         if links.requires_live(controller):
-            await controller.prepare_alarm_capability(alarm)
+            identity = await controller.prepare_alarm_capability(alarm)
+            if identity is not None:
+                prepared_records[id(target)] = identity
         capability = controller.alarm_capability
         if capability is None:
             raise invalid("alarm_not_supported", device_name=target.name)
@@ -4449,7 +4457,8 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         )
         try:
             finished = await _write_checked_alarms(
-                call, selection, plans, live_capabilities, alarm, given, links
+                call, selection, plans, live_capabilities, alarm, given, links,
+                validate_alarm, prepared_records,
             )
         except BaseException:
             await _release_preflighted(preflighted)
@@ -4485,6 +4494,8 @@ async def _write_checked_alarms(
     alarm: AlarmRequest,
     given: Collection[str],
     links: _LiveCommandChecks,
+    validate_prepared: Callable[[BedChild, BedController], AlarmRequest],
+    prepared_records: Mapping[int, tuple[int, int]],
 ) -> bool:
     """Prepare every side, verify the whole selection, then write each target.
 
@@ -4499,7 +4510,7 @@ async def _write_checked_alarms(
         links.require_current()
         sessions.update({
             id(child): _CheckedSession(
-                controller, _connection_generation(child), _check_alarm(child.name, controller, alarm, given),
+                controller, _connection_generation(child), validate_prepared(child, controller),
             )
             for child, (controller, _session) in links.pending.items()
         })
@@ -4676,9 +4687,21 @@ async def _write_checked_alarms(
                 if not unchanged(admitted):
                     raise _AlarmWriteStopped
 
+            def submitted_setting(submitted: bool) -> None:
+                # A receiver may refresh its prepared list immediately after this write.
+                if submitted:
+                    written.add(id(child))
+                    links.finished(controller)
+                else:
+                    written.discard(id(child))
+                    links.record(child, controller)
+
             try:
                 with (
-                    check_first_frame(admit_first_setting) as admit,
+                    check_first_frame(
+                        admit_first_setting,
+                        on_submission=submitted_setting if id(child) in prepared_records else None,
+                    ) as admit,
                     ALARM_WRITE_ADMISSION.set(admit),
                 ):
                     await controller.configure_alarm(request)

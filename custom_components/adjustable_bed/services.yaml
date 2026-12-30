@@ -3262,6 +3262,42 @@ rmcontrol_anti_snore:
           options: [both, left, right]
           translation_key: side
 
+rmcontrol_alarm_list:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          options: [query, toggle, delete]
+          translation_key: rmcontrol_alarm_list_operation
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 7
+          mode: box
+    occurrence:
+      selector:
+        number:
+          min: 1
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    confirm:
+      selector:
+        boolean:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 sleep_number_command:
   fields:
     device_id:

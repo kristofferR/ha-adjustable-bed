@@ -8136,6 +8136,9 @@
   "card_section": "motors",
   "card_motor": "right_back"
  },
+ "number:rmcontrol_desk_target_height": {
+  "card_section": "utility"
+ },
  "number:sensai_left_back_firmness": {
   "card_section": "firmness"
  },
@@ -9464,6 +9467,18 @@
  },
  "select:rmbed_control_mode": {
   "card_section": "utility"
+ },
+ "select:rmcontrol_anti_snore_count": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_anti_snore_time": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_desk_unit": {
+  "card_section": "utility"
+ },
+ "select:rmcontrol_light_color": {
+  "card_section": "lighting"
  },
  "select:ruf_richmat_legacy_command_mode": {
   "card_section": "utility"
@@ -11908,6 +11923,9 @@
  "sensor:rize_remedy_ii_save_acknowledged": {
   "card_section": "utility"
  },
+ "sensor:rmcontrol_alarms": {
+  "card_section": "hidden"
+ },
  "sensor:ronco_motion_alarm": {
   "card_section": "hidden"
  },
@@ -13774,6 +13792,9 @@
   "card_section": "utility"
  },
  "switch:rize_motion": {
+  "card_section": "utility"
+ },
+ "switch:rmcontrol_anti_snore": {
   "card_section": "utility"
  },
  "switch:ruf_richmat_sleep_left_intervention": {

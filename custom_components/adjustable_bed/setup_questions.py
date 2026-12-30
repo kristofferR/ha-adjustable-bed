@@ -2803,6 +2803,14 @@ _RMCONTROL_CHOSEN: Final[FieldCondition] = {
     "field": CONF_RMCONTROL_PRODUCT,
     "operator": ConditionOperator.EXISTS,
 }
+_RMCONTROL_SIDE_CONDITIONS: Final[list[FieldCondition]] = [
+    _RMCONTROL_CHOSEN,
+    *(
+        FieldCondition(field=CONF_RMCONTROL_PRODUCT, operator=ConditionOperator.NOT_EQ,
+                       value=RMCONTROL_2141_PREFIX + code)
+        for code in sorted(_RMCONTROL_DESKS)
+    ),
+]
 _NO_RMCONTROL: Final[FieldCondition] = {
     "field": CONF_RMCONTROL_PRODUCT,
     "operator": ConditionOperator.NOT_EXISTS,
@@ -2810,12 +2818,12 @@ _NO_RMCONTROL: Final[FieldCondition] = {
 
 
 def _rmcontrol_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
-    from .beds.rmcontrol.products_2141 import PRODUCTS_2141
+    from .beds.rmcontrol.products_2141 import product_choices
     from .beds.rmcontrol.profiles import RICHMAT_PRODUCT_CODES
 
     return {
         "": "None: Richmat remote controls",
-        **{RMCONTROL_2141_PREFIX + code: f"{code} (RMControl 21.4.1)" for code in PRODUCTS_2141},
+        **{RMCONTROL_2141_PREFIX + code: f"{name} (RMControl 21.4.1)" for code, name in product_choices().items()},
         **{code: code for code in RICHMAT_PRODUCT_CODES if code not in _RMCONTROL_DESKS},
     }
 
@@ -2828,7 +2836,18 @@ def _rmcontrol_default(data: Mapping[str, Any]) -> Any:
     """
     if CONF_RMCONTROL_PRODUCT in data and data[CONF_RMCONTROL_PRODUCT] is None:
         return REQUIRED
-    return ""
+    return data.get(CONF_RMCONTROL_PRODUCT, "")
+
+
+def _rmcontrol_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if CONF_RMCONTROL_PRODUCT not in data or data[CONF_RMCONTROL_PRODUCT] is not None or discovered is None:
+        return dict(data)
+    from .beds.rmcontrol.discovery import current_suggested_product
+
+    product = current_suggested_product(discovered.name, russian=hass.config.language == "ru")
+    return {**data, CONF_RMCONTROL_PRODUCT: RMCONTROL_2141_PREFIX + product} if product else dict(data)
 
 
 def _richmat_remotes(data: Mapping[str, Any]) -> Mapping[Any, str]:
@@ -6455,11 +6474,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_RICHMAT,
         questions=(
             Question(CONF_RMCONTROL_PRODUCT, _rmcontrol_products, _rmcontrol_default),
-            Question(CONF_RMCONTROL_SIDE, _RMCONTROL_SIDES, "left", when=_RMCONTROL_CHOSEN),
+            Question(CONF_RMCONTROL_SIDE, _RMCONTROL_SIDES, "left", when=_RMCONTROL_SIDE_CONDITIONS),
             Question(CONF_RICHMAT_REMOTE, _richmat_remotes, RICHMAT_REMOTE_AUTO, when=_NO_RMCONTROL),
             Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_RICHMAT), "auto", advanced=True),
         ),
         validate=_richmat_errors,
+        seed=_rmcontrol_seed,
         imports=("beds.rmcontrol.products_2141",),
     ),
     BED_TYPE_BEST_MATTRESS_POWER: _asking(

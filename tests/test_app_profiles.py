@@ -89,7 +89,9 @@ async def test_rmcontrol_2141_setup_keeps_the_selected_dialect(
     products = options_of(selector)
     assert "21.4.1:T5RN" in products and "A0RM" in products
     assert "21.4.1:QRRN" not in products and "21.4.1:SARN" not in products
-    assert "21.4.1:FWRM" not in products and "21.4.1:WFRM" not in products
+    assert "21.4.1:GXRN" not in products
+    assert "21.4.1:FWRM" in products and "21.4.1:WFRM" in products
+    assert "21.4.1:RNRN:split_head" in products and "21.4.1:ZRS0:B8TT" in products
     result = await flow.async_step_profile_questions(
         {CONF_RMCONTROL_PRODUCT: "21.4.1:T5RN", CONF_RMCONTROL_SIDE: "both"}
     )

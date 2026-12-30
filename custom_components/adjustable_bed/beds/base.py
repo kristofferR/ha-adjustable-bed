@@ -2765,8 +2765,8 @@ class BedController(GattWriter):
         """
         return None
 
-    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
-        """Read the current link options before evaluating ``alarm_capability``."""
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> tuple[int, int] | None:
+        """Read current link options and optionally return a prepared record identity."""
         return None
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:

@@ -1,156 +1,171 @@
-"""RMControl 21.4.1 models with a traced control surface."""
+"""RMControl 21.4.1 details, layout choices, and Settings capabilities."""
 
+from __future__ import annotations
+
+from functools import cache, lru_cache
+from pathlib import Path
 from typing import Final, NamedTuple
 
+from ...catalog_json import Node, load
 from .profiles import RichmatAction, RichmatGesture, RichmatProductProfile, RichmatProductSettings
 
 DETAILS: Final = "get _ detailsPageDisplayList"
 ALARMS: Final = "get _ alarmList"
+DESKS: Final = frozenset({"FWRM", "WFRM"})
+ANTI_SNORE_PRODUCTS: Final = frozenset({"HNRN", "HQRN", "HSRN", "HURN", "M7RN", "MJRN"})
+DETAILS_CLOCK_PRODUCTS: Final = frozenset({"BCRM", "O0RM", "OTRM", "P1RM"})
+LAYOUT_PRODUCTS: Final = frozenset({"RNRN", "V9RM"})
+CHOOSERS: Final = {
+    "ZRS0": ("B8TT", "B9TT"),
+    "ZRS1": ("ZRI0", "I4RM", "I5RM", "D7RM"),
+    "ZRS2": ("ZR00", "ZR01"),
+    "ZRS3": ("APRM", "AQRM"),
+    "ZRS4": ("MDRM", "MERM", "MFRM", "MGRM"),
+    "ZRS5": ("J6RM", "MCRM", "CORN"),
+    "ZRS6": ("CPRN", "CORN"),
+    "NTRN": ("FFRN", "NURN"),
+    "MZRN": ("PGRN", "PHRN"),
+    "MHRN": ("HQRN", "MJRN", "HNRN", "M7RN"),
+}
+EIGHT_COLOR_PRODUCTS: Final = frozenset({"LCRN", "PARN", "RNRN"})
+_SOFA_ONLY: Final = frozenset({"GXRN"})
+
+# The four named true overrides are redundant with the constructor default.
+# Only the signed false getters suppress the light capability.
+_NO_LIGHT_STRIP: Final = frozenset(
+    {
+        "FCRN",
+        "G6RN",
+        "G7RN",
+        "G9RN",
+        "GARN",
+        "GBRN",
+        "GCRN",
+        "GERN",
+        "GFRN",
+        "GNRN",
+        "GRRN",
+        "GXRN",
+        "GZRN",
+        "J2RN",
+        "L7RN",
+        "M9RN",
+    }
+)
 
 
 class _Detail(NamedTuple):
-    occurrence: int
-    name: str
+    index: int
+    action: str
     gesture: RichmatGesture
     short: int
-    long: int = 0
+    long: int
+    nordic: int
 
 
-# Preserve original detail positions, including gaps for local controls.
-_DETAILS: Final[dict[str, tuple[_Detail, ...]]] = {
-    "A0RM": (
-        _Detail(0, "ItemHeadUp", "sustainPress", 0x24),
-        _Detail(1, "ItemPillowUp", "sustainPress", 0x3F),
-        _Detail(2, "ItemFootUp", "sustainPress", 0x26),
-        _Detail(3, "ItemHeadDown", "sustainPress", 0x25),
-        _Detail(4, "ItemPillowDown", "sustainPress", 0x40),
-        _Detail(5, "ItemFootDown", "sustainPress", 0x27),
-        _Detail(6, "ItemMotorReset", "shortPress", 0x31),
-        _Detail(7, "ItemTVPosition", "shortAndLongPress", 0x58, 0x64),
-        _Detail(8, "ItemAntiSnoring", "shortAndLongPress", 0x46, 0x69),
-        _Detail(9, "ItemZeroGravity", "shortAndLongPress", 0x45, 0x66),
-        _Detail(10, "ItemMassageHeadInstensityStrengthen", "shortPress", 0x4C),
-        _Detail(11, "ItemMemoryPosition1", "shortAndLongPress", 0x2E, 0x2B),
-        _Detail(12, "ItemMassageFootInstensityStrengthen", "shortPress", 0x4E),
-        _Detail(13, "ItemMassageModeChange", "shortPress", 0x48),
-        _Detail(14, "ItemMemoryPosition2", "shortAndLongPress", 0x2F, 0x2C),
-        _Detail(15, "ItemMassageModeAllOff", "shortPress", 0x5E),
-        _Detail(16, "ItemMemoryPosition3", "shortAndLongPress", 0x30, 0x2D),
-    ),
-    "ADRM": (
-        _Detail(0, "ItemZeroGravity", "shortAndLongPress", 0x45, 0x66),
-        _Detail(1, "ItemPillowUp", "sustainPress", 0x3F),
-        _Detail(2, "ItemAntiSnoring", "shortAndLongPress", 0x46, 0x69),
-        _Detail(3, "ItemTVPosition", "shortAndLongPress", 0x58, 0x64),
-        _Detail(4, "ItemPillowDown", "sustainPress", 0x40),
-        _Detail(5, "ItemLoungePosition", "shortAndLongPress", 0x59, 0x65),
-        _Detail(6, "ItemHeadUp", "sustainPress", 0x24),
-        _Detail(7, "ItemMotorReset", "shortPress", 0x31),
-        _Detail(8, "ItemFootUp", "sustainPress", 0x26),
-        _Detail(9, "ItemHeadDown", "sustainPress", 0x25),
-        _Detail(10, "ItemRelieveZeroGravitySetting", "shortPress", 0x62),
-        _Detail(11, "ItemFootDown", "sustainPress", 0x27),
-        _Detail(13, "ItemMassageHeadInstensityStrengthen", "shortPress", 0x4C),
-        _Detail(14, "ItemMassageModeChange", "shortPress", 0x48),
-        _Detail(15, "ItemMassageFootInstensityStrengthen", "shortPress", 0x4E),
-        _Detail(16, "ItemMassageHeadInstensityWeaken", "shortPress", 0x4D),
-        _Detail(17, "ItemBedLight", "shortPress", 0x3C),
-        _Detail(18, "ItemMassageFootInstensityWeaken", "shortPress", 0x4F),
-        _Detail(19, "ItemMemoryPosition1", "shortAndLongPress", 0x2E, 0x2B),
-        _Detail(20, "ItemMemoryPosition2", "shortAndLongPress", 0x2F, 0x2C),
-        _Detail(21, "ItemMemoryPosition3", "shortAndLongPress", 0x30, 0x2D),
-    ),
-    "MXRN": (
-        _Detail(0, "ItemHeadUp", "sustainPress", 0x24),
-        _Detail(1, "ItemFootUp", "sustainPress", 0x26),
-        _Detail(2, "ItemLumberUp", "sustainPress", 0x3F),
-        _Detail(3, "ItemHeadDown", "sustainPress", 0x25),
-        _Detail(4, "ItemFootDown", "sustainPress", 0x27),
-        _Detail(5, "ItemLumberDown", "sustainPress", 0x40),
-        _Detail(6, "AirbagPillowSwitch", "shortPress", 0xCF),
-        _Detail(7, "AirbagBackSwitch", "shortPress", 0xCC),
-        _Detail(8, "AirbagAllSwitch", "shortPress", 0xCB),
-        _Detail(9, "AirbagFootSwitch", "shortPress", 0xCD),
-        _Detail(10, "AirbagLumbarSwitch", "shortPress", 0xCE),
-        _Detail(11, "ItemReadingPosition", "shortPress", 0xF2, 0xF3),
-        _Detail(12, "ItemHelpGetUpPosition", "shortPress", 0x3D, 0xF8),
-        _Detail(13, "ItemLoungePosition", "shortPress", 0x59, 0x65),
-        _Detail(14, "ItemZeroGravity", "shortPress", 0x45, 0x66),
-        _Detail(15, "ItemMemoryPosition1", "shortAndLongPress", 0x2E, 0x2B),
-        _Detail(16, "ItemMotorReset", "shortPress", 0x31),
-        _Detail(17, "ItemTVPosition", "shortPress", 0x58, 0x64),
-        _Detail(18, "ItemMemoryPosition2", "shortAndLongPress", 0x2F, 0x2C),
-        _Detail(19, "ItemYogaPosition", "shortPress", 0x6B, 0x6A),
-    ),
-    "RNRN": (
-        _Detail(2, "ItemBedLight", "shortPress", 0x3C),
-        _Detail(13, "ItemHeadUp", "sustainPress", 0x24),
-        _Detail(15, "ItemFootUp", "sustainPress", 0x26),
-        _Detail(16, "ItemHeadDown", "sustainPress", 0x25),
-        _Detail(18, "ItemFootDown", "sustainPress", 0x27),
-    ),
-    "T5RN": (
-        _Detail(0, "ItemZeroGravity", "shortAndLongPress", 0x45, 0x66),
-        _Detail(1, "ItemMemoryPosition1", "shortAndLongPress", 0x2E, 0x2B),
-        _Detail(2, "ItemMemoryPosition2", "shortAndLongPress", 0x2F, 0x2C),
-        _Detail(3, "ItemMemoryPosition3", "shortAndLongPress", 0x30, 0x2D),
-        _Detail(4, "ItemHeadUp", "sustainPress", 0x24),
-        _Detail(6, "ItemFootUp", "sustainPress", 0x26),
-        _Detail(7, "ItemHeadDown", "sustainPress", 0x25),
-        _Detail(8, "ItemMotorReset", "shortPress", 0x31),
-        _Detail(9, "ItemFootDown", "sustainPress", 0x27),
-        _Detail(11, "ItemMassageHeadInstensityStrengthen", "shortPress", 0x4C),
-        _Detail(12, "ItemMassageModeAllOff", "shortAndLongPress", 0x4C, 0x5E),
-        _Detail(13, "ItemMassageHeadInstensityWeaken", "shortPress", 0x4D),
-        _Detail(14, "ItemRelieveZeroGravitySetting", "shortPress", 0x22),
-    ),
-}
-
-# These choices supply an alarm operand, independent of the details-page buttons.
-_ALARMS: Final[dict[str, tuple[_Detail, ...]]] = {
-    "ADRM": (
-        _Detail(0, "ItemTVPosition", "shortPress", 0x58, 0x64),
-        _Detail(1, "ItemZeroGravity", "shortPress", 0x45, 0x66),
-        _Detail(2, "ItemAntiSnoring", "shortPress", 0x46, 0x69),
-        _Detail(3, "ItemLoungePosition", "shortPress", 0x59, 0x65),
-        _Detail(4, "ItemMassageHeadInstensityStrengthen", "shortPress", 0x4C),
-        _Detail(5, "ItemMassageFootInstensityStrengthen", "shortPress", 0x4E),
-    ),
-    "MXRN": (
-        _Detail(0, "ItemReadingPosition", "shortPress", 0xF2, 0xF3),
-        _Detail(1, "ItemZeroGravity", "shortPress", 0x45, 0x66),
-        _Detail(2, "ItemTVPosition", "shortPress", 0x58, 0x64),
-        _Detail(3, "ItemHelpGetUpPosition", "shortPress", 0x3D, 0xF8),
-        _Detail(4, "ItemLoungePosition", "shortPress", 0x59, 0x65),
-        _Detail(5, "ItemMotorReset", "shortPress", 0x31),
-        _Detail(6, "ItemYogaPosition", "shortPress", 0x6B, 0x6A),
-        _Detail(7, "ItemMemoryPosition1", "shortPress", 0x2E, 0x2B),
-        _Detail(8, "ItemMemoryPosition2", "shortPress", 0x2F, 0x2C),
-    ),
-}
-
-PRODUCTS_2141: Final = tuple(_DETAILS)
+type _ProductRow = tuple[str, tuple[_Detail, ...], tuple[tuple[str, int], ...], bool]
 
 
-def product_profile(code: str) -> RichmatProductProfile:
-    """Use the effective details page and the separate alarm choices."""
-    actions = tuple(
-        RichmatAction(
-            getter,
-            row.occurrence,
-            "deviceFunction" + row.name,
-            None,
-            row.short,
-            row.long,
-            row.short,
-            row.gesture,
-            "deviceFunctionButtonImage",
-            None,
-            None,
-            None,
+def _read_detail(node: Node) -> _Detail:
+    index, action, gesture, short, long, nordic = node.row(6)
+    match gesture.text():
+        case ("shortPress" | "longPress" | "shortAndLongPress" | "sustainPress") as mode:
+            return _Detail(
+                index.integer(),
+                action.text(),
+                mode,
+                short.integer(),
+                long.integer(),
+                nordic.integer(),
+            )
+        case _:
+            gesture.fail("an RMControl gesture")
+
+
+def _read_mode(node: Node) -> tuple[str, int]:
+    action, opcode = node.row(2)
+    return action.text(), opcode.integer()
+
+
+# Generated by tools/generate_rmcontrol_2141.py from the pinned supplemental
+# catalog. Setup and the controller factory preload this module on an executor.
+def _read_catalog() -> dict[str, _ProductRow]:
+    products = {}
+    for selector, node in load(Path(__file__).parent, "products_2141").entries().items():
+        source, details, modes, repeat = node.row(4)
+        products[selector] = (
+            source.text(),
+            tuple(map(_read_detail, details.items())),
+            tuple(map(_read_mode, modes.items())),
+            repeat.flag(),
         )
-        for getter, rows in ((DETAILS, _DETAILS[code]), (ALARMS, _ALARMS.get(code, ())))
-        for row in rows
+    return products
+
+
+_CATALOG: Final = _read_catalog()
+
+
+@cache
+def product_choices() -> dict[str, str]:
+    """Show the two layouts and each chooser outcome in Home Assistant setup."""
+    choices = {}
+    for code in _CATALOG:
+        if code in _SOFA_ONLY:
+            continue
+        model, _, layout = code.partition(":")
+        name = (
+            f"{model} (split head)"
+            if layout
+            else f"{model} (standard)"
+            if model in LAYOUT_PRODUCTS
+            else model
+        )
+        choices[code] = name
+    for code in sorted(DESKS):
+        choices[code] = f"{code} (desk)"
+    for chooser, profiles in CHOOSERS.items():
+        for code in profiles:
+            choices[f"{chooser}:{code}"] = f"{chooser} → {code}"
+    return choices
+
+
+@cache
+def scan_products() -> frozenset[str]:
+    return frozenset(code.partition(":")[0] for code in _CATALOG) | DESKS | CHOOSERS.keys()
+
+
+def _detail(getter: str, row: _Detail) -> RichmatAction:
+    return RichmatAction(
+        getter,
+        row.index,
+        "deviceFunction" + row.action,
+        None,
+        row.short,
+        row.long,
+        row.nordic,
+        row.gesture,
+        "deviceFunctionButtonImage",
+        None,
+        None,
+        None,
+    )
+
+
+@lru_cache(maxsize=64)
+def product_profile(selector: str) -> RichmatProductProfile:
+    """Load the selected effective product with its independent menu modes."""
+    code, _, choice = selector.partition(":")
+    if code in _SOFA_ONLY:
+        raise ValueError("This RMControl product only controls a sofa")
+    if code in CHOOSERS:
+        if choice not in CHOOSERS[code]:
+            raise ValueError("Choose a remote offered by this RMControl model")
+        return product_profile(choice)
+
+    source, details, modes, repeat = _CATALOG[selector]
+    actions = tuple(_detail(DETAILS, detail) for detail in details) + tuple(
+        _detail(ALARMS, _Detail(index, action, "shortPress", opcode, 0, opcode))
+        for index, (action, opcode) in enumerate(modes)
     )
     settings = RichmatProductSettings(
         richmat_sleep_monitoring_type="deviceSleepMonitoringNone",
@@ -164,10 +179,22 @@ def product_profile(code: str) -> RichmatProductProfile:
         is_richmat_support_blanket=False,
         is_richmat_have_warm_cold_strip=False,
         is_avocado_support_repeat_alarm=False,
-        is_have_light_strip=code in {"ADRM", "RNRN"},
-        bed_light_display_type="deviceBedLightDisplayCirclePanchromaticGamut",
-        is_support_repeat_alarm=code == "MXRN",
-        rmc_sleep_monitoring_type="deviceSleepMonitoringNone",
-        is_have_bottom_massage_count_down=False,
+        is_have_light_strip=source not in _NO_LIGHT_STRIP,
+        bed_light_display_type=(
+            "deviceBedLightDisplayCircleEightColorValue"
+            if source in EIGHT_COLOR_PRODUCTS
+            else "deviceBedLightDisplayCirclePanchromaticGamut"
+        ),
+        is_support_repeat_alarm=repeat,
+        rmc_sleep_monitoring_type=(
+            "deviceSleepMonitoringBle"
+            if source in ANTI_SNORE_PRODUCTS
+            else "deviceSleepMonitoringNone"
+        ),
+        is_have_bottom_massage_count_down=source in {"D1RM", "D9RM"},
     )
     return RichmatProductProfile(code, actions, settings)
+
+
+# Scenarios and records shipped with the initial 21.4.1 route keep their IDs.
+PRODUCTS_2141: Final = ("A0RM", "ADRM", "MXRN", "RNRN", "T5RN")
