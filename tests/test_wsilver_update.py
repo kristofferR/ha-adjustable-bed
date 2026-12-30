@@ -1336,6 +1336,165 @@ async def test_late_powered_mattress_adds_entities_on_the_existing_link(
     assert not _frames(client)
 
 
+@pytest.mark.parametrize("mode", ["hold", "stop", "timed"])
+async def test_late_version_during_mattress_move_still_releases_on_starting_link(
+    hass, wsilver_radio, enable_custom_integrations, mode,
+):
+    entry = await _entry_from_app(hass, "bfrm_mattress")
+    client, notify = wsilver_radio(ADDRESS, {
+        "5e1a000179": "5e1a00010102020303020403050106000702080109020b0102071ee9",
+    })
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    leg = next(
+        e for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain == "cover" and e.unique_id.endswith("mattress_left_pillow")
+    )
+    started = asyncio.Event()
+    reply = client.write_gatt_char.side_effect
+
+    async def announce_after_down(char, frame, **kwargs):
+        await reply(char, frame, **kwargs)
+        if bytes(frame).hex() == "5e01060166":
+            notify("6e900002ff")
+            started.set()
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = announce_after_down
+    if mode == "stop":
+        move = asyncio.create_task(
+            hass.services.async_call("cover", "open_cover", {"entity_id": leg.entity_id}, blocking=True)
+        )
+        await asyncio.wait_for(started.wait(), 2)
+        await hass.services.async_call("cover", "stop_cover", {"entity_id": leg.entity_id}, blocking=True)
+        await move
+    elif mode == "timed":
+        with virtual_clock():
+            await hass.services.async_call(
+                const.DOMAIN, "timed_move",
+                {"device_id": leg.device_id, "motor": "ruf_richmat_mattress_left_pillow",
+                 "direction": "up", "duration_ms": 200},
+                blocking=True,
+            )
+    else:
+        with virtual_clock():
+            await hass.services.async_call("cover", "open_cover", {"entity_id": leg.entity_id}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [f for f in _frames(client) if f.startswith("5e")] == ["5e01060166", "5e01060065"]
+    assert not runtime.controller._normal_ready
+    assert not any(
+        e.unique_id.endswith("mattress_left_pillow")
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    )
+
+
+@pytest.mark.parametrize("timed", [False, True])
+async def test_late_version_during_gatt_wait_blocks_mattress_move_without_release(
+    hass, wsilver_radio, enable_custom_integrations, timed,
+):
+    entry = await _entry_from_app(hass, "bfrm_mattress")
+    client, notify = wsilver_radio(ADDRESS, {
+        "5e1a000179": "5e1a00010102020303020403050106000702080109020b0102071ee9",
+    })
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    controller = entry_runtime(hass, entry.entry_id).controller
+    leg = next(
+        e for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain == "cover" and e.unique_id.endswith("mattress_left_pillow")
+    )
+    waiting = asyncio.Event()
+    write = controller._write_gatt_with_retry
+
+    async def reaching_writer(*args, **kwargs):
+        waiting.set()
+        await write(*args, **kwargs)
+
+    client.write_gatt_char.reset_mock()
+    with patch.object(controller, "_write_gatt_with_retry", side_effect=reaching_writer):
+        async with controller._ble_lock:
+            if timed:
+                command = asyncio.create_task(hass.services.async_call(
+                    const.DOMAIN, "timed_move",
+                    {"device_id": leg.device_id, "motor": "ruf_richmat_mattress_left_pillow",
+                     "direction": "up", "duration_ms": 200},
+                    blocking=True,
+                ))
+            else:
+                command = asyncio.create_task(hass.services.async_call(
+                    "cover", "open_cover", {"entity_id": leg.entity_id}, blocking=True,
+                ))
+            await asyncio.wait_for(waiting.wait(), 2)
+            notify("6e900002ff")
+        with pytest.raises(ServiceValidationError) as err:
+            await command
+        assert err.value.translation_key == ("bed_changed" if timed else "option_unavailable")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not any(f.startswith("5e") for f in _frames(client))
+
+
+async def test_paired_f2rn_mattress_keeps_combined_buttons_while_one_side_is_offline(
+    hass, wsilver_radio, enable_custom_integrations,
+):
+    data = _paired_entry_data()
+    for row in (data, *data[const.CONF_PAIR_CHILDREN]):
+        row.pop("capabilities", None)
+        row[const.CONF_BED_TYPE] = BED_TYPE
+        row[const.CONF_PROTOCOL_VARIANT] = "model_f2rn_mattress"
+        row[const.CONF_CONNECTION_MODE] = "idle"
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Pair", data=data, unique_id=PAIR_ID, version=AdjustableBedConfigFlow.VERSION,
+    )
+    entry.add_to_hass(hass)
+    mattress = {"5e1a000179": "5e1a00010102020303020403050106000702080109020b0102071ee9"}
+    wsilver_radio(LEFT_ADDR, mattress)
+    _, right_notify = wsilver_radio(RIGHT_ADDR, mattress)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    expected = {
+        f"ruf_richmat_mattress_{side}_pillow_{direction}_both"
+        for side in ("left", "right")
+        for direction in ("up", "down")
+    }
+
+    def combined_mattress_buttons() -> set[str]:
+        return {
+            suffix
+            for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if e.domain == "button"
+            for suffix in expected
+            if e.unique_id.endswith(f"_{suffix}")
+        }
+
+    assert combined_mattress_buttons() == expected
+    left_cover = next(
+        e.entity_id
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if e.domain == "cover" and e.unique_id == f"{LEFT_ADDR}_ruf_richmat_mattress_left_pillow"
+    )
+
+    # Disconnecting one side clears live _normal_ready, but must not let a
+    # peer capability report sweep the four combined mattress button rows.
+    pair = entry_runtime(hass, entry.entry_id)
+    await pair.children["left"].async_disconnect()
+    assert not pair.children["left"].capability_controller._normal_ready
+    right_notify("6e0e00037f")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert combined_mattress_buttons() == expected
+    assert registry.async_get(left_cover) is not None
+
+    # Once the left receiver reconnects without a powered mattress report,
+    # the pair authoritatively retires those four combined buttons.
+    wsilver_radio(LEFT_ADDR, {})
+    assert await pair.children["left"].async_ensure_connected()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert combined_mattress_buttons() == set()
+    assert registry.async_get(left_cover) is None
+
+
 async def test_f2rn_leg_duration_keeps_both_entity_ids_and_writes_the_timer(
     hass, wsilver_radio, enable_custom_integrations,
 ):

@@ -19,6 +19,7 @@ from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardR
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    current_command_context,
     delivered,
     note_frame_skipped,
     recheck_next_frame,
@@ -573,6 +574,7 @@ class RufRichmatController(RichmatMhController):
         self._normal_ready = (
             bool(self._stored_snapshot.get("normal_ready")) and self._normal_selected
         )
+        self._normal_snapshot = self._normal_ready
         self._normal_values: dict[tuple[int, int], int] = {}
         self._ranges: dict[int, tuple[int, int]] = {}
         self._version_reply = asyncio.Event()
@@ -591,8 +593,24 @@ class RufRichmatController(RichmatMhController):
     def capability_snapshot(self):
         snapshot = super().capability_snapshot()
         if snapshot is not None:
-            snapshot.update(app=self._app, normal_ready=self._normal_ready)
+            snapshot.update(app=self._app, normal_ready=self._has_normal_mattress)
         return snapshot
+
+    @property
+    def _has_normal_mattress(self) -> bool:
+        # Preserve the last confirmed mattress layout while offline (like
+        # _version and _dev); live commands and replies still require _normal_ready.
+        if self._app == "wsilver2" and self._gatt_client is None:
+            return self._normal_ready or self._normal_snapshot
+        return self._normal_ready
+
+    @property
+    def controller_entity_discovery_complete(self) -> bool:
+        # Keep the last confirmed offline capabilities authoritative while
+        # initial setup is still probing a new connection.
+        return self._app != "wsilver2" or not (
+            self._pending is not None and self._capability_session is None
+        )
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
@@ -891,6 +909,7 @@ class RufRichmatController(RichmatMhController):
         page = copy(self)
         page._pending = None
         page._normal_ready = False
+        page._normal_snapshot = False
         layouts: list[set[tuple[str, str | None]]] = []
         # Any capability response can open the VER1 call page. Speech
         # separately adds commands, so check that page without it too.
@@ -934,6 +953,10 @@ class RufRichmatController(RichmatMhController):
         if self._app != "wsilver2":
             return super().motor_press_requires_live(motor, direction)
         return self.command_capabilities_require_live(f"motor:{motor}:{direction}")
+
+    @property
+    def timed_move_owns_release(self) -> bool:
+        return self._app == "wsilver2"
 
     def command_capabilities_require_live(self, action: str) -> bool:
         if action == "alarm":
@@ -1375,6 +1398,7 @@ class RufRichmatController(RichmatMhController):
         self._version, self._call_page = pending.version, pending.call_page
         self._dev, self._waist, self._detection = pending.dev, pending.waist, pending.detection
         if self._app == "wsilver2":
+            self._normal_snapshot = self._normal_ready
             self._capability_session = (self._coordinator.connection_generation, pending)
         self._persist_snapshot()
 
@@ -1408,6 +1432,7 @@ class RufRichmatController(RichmatMhController):
         if self._version != version:
             shared = self._wsilver_shared_flags(self._capability_session_snapshot())
             self._normal_ready = False
+            self._normal_snapshot = False
             self._normal_values.clear()
             self._ranges.clear()
             self._measured_angles.clear()
@@ -1487,6 +1512,7 @@ class RufRichmatController(RichmatMhController):
             self._ranges.clear()
             self._measured_angles.clear()
             self._normal_ready = False
+            self._normal_snapshot = False
             self._normal_values.clear()
             self._version_reply.set()
             return
@@ -1756,6 +1782,7 @@ class RufRichmatController(RichmatMhController):
         if side not in (1, 2):
             return
         self._normal_ready = True
+        self._normal_snapshot = True
         if self._app == "wsilver2":
             # The selected side is byte 19, embedded in the property/value table.
             for offset in range(4, 22, 2):
@@ -1842,7 +1869,7 @@ class RufRichmatController(RichmatMhController):
                     entity_category=None,
                 )
             )
-        if self._normal_ready:
+        if self._has_normal_mattress:
             for side in ("left", "right"):
                 key = _mattress_alarm_key(side)
                 specs.append(
@@ -1861,7 +1888,7 @@ class RufRichmatController(RichmatMhController):
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         specs = list(super().controller_select_specs)
-        if self._normal_ready:
+        if self._has_normal_mattress:
             for side in ("left", "right"):
                 for setting, (_code, options) in self.normal_settings.items():
                     key = _mattress_setting_key(side, setting)
@@ -1901,7 +1928,7 @@ class RufRichmatController(RichmatMhController):
                 opens_only=True,
                 key_codes=(0x29, None),
             ))
-        if not self._normal_ready:
+        if not self._has_normal_mattress:
             return specs
         return specs + tuple(
             MotorControlSpec(
@@ -1935,7 +1962,20 @@ class RufRichmatController(RichmatMhController):
             await self.write_command(frame)
 
     async def normal_pillow_stop(self, side: str) -> None:
-        if not self._normal_ready or side not in ("left", "right"):
+        if side not in ("left", "right"):
+            raise ValueError("The selected mattress has no initialized pillow")
+        if not self._normal_ready:
+            context = current_command_context()
+            if (
+                self._app == "wsilver2"
+                and context is not None
+                and any(
+                    owner.cleanup_stop_sent
+                    and owner.cleanup_stop_session == (self._coordinator.connection_generation, side)
+                    for owner in context.preempted_contexts
+                )
+            ):
+                return
             raise ValueError("The selected mattress has no initialized pillow")
         await self.write_command(
             mattress_frame(1 if side == "left" else 2, 6, 0), cancel_event=asyncio.Event()
@@ -1944,35 +1984,96 @@ class RufRichmatController(RichmatMhController):
     async def normal_pillow(self, side: str, direction: int) -> None:
         if not self._normal_ready or side not in ("left", "right") or direction not in (1, 2):
             raise ValueError("The selected mattress has no initialized pillow")
-        client, generation = self.client, self._coordinator.connection_generation
+        side_no = 1 if side == "left" else 2
         cancel = self._coordinator.cancel_command
+        if self._app != "wsilver2":
+            try:
+                await self.write_command(mattress_frame(side_no, 6, direction))
+                # One DOWN packet, no refresh. HA bounds the user's hold by its configured pulse window.
+                count, delay = self.motor_pulse_settings()
+                try:
+                    await asyncio.wait_for(cancel.wait(), count * delay / 1000)
+                except TimeoutError:
+                    pass
+            finally:
+                await self.normal_pillow_stop(side)
+            return
+
+        client, characteristic = self._gatt_client, self._write_char
+        if characteristic is None:
+            raise ConnectionError("Richmat MH write role is not resolved")
+        if client is None or not self._owns_gatt(client):
+            raise BedNotConnectedError
+        generation = self._coordinator.connection_generation
+        response = self._write_with_response
+        submitted = False
+        release_cancelled = cancel.is_set()
+
+        def same_session() -> bool:
+            return (
+                self._owns_gatt(client)
+                and self._write_char is characteristic
+                and self._coordinator.connection_generation == generation
+            )
+
+        def require_session() -> None:
+            if not same_session():
+                raise BedNotConnectedError
+
+        def before_press() -> None:
+            nonlocal submitted
+            require_session()
+            if not self._normal_ready:
+                raise invalid("option_unavailable")
+            # A cancelled or failed GATT write may already have reached the bed.
+            submitted = True
 
         async def release() -> None:
-            if (
-                client is not None and self._owns_gatt(client)
-                and self._coordinator.connection_generation == generation
-            ):
-                await self.normal_pillow_stop(side)
+            if not same_session():
+                return
+            try:
+                await self._write_gatt_with_retry(
+                    characteristic.uuid,
+                    mattress_frame(side_no, 6, 0),
+                    cancel_event=asyncio.Event(),
+                    response=response,
+                    characteristic=characteristic,
+                    expected_client=client,
+                    before_write=require_session,
+                    track_command_write=False,
+                )
+            except ConnectionError:
+                if same_session():
+                    raise
+            else:
+                if (context := current_command_context()) is not None:
+                    context.cleanup_stop_sent = True
+                    context.cleanup_stop_session = (generation, side)
 
         try:
-            await self.write_command(mattress_frame(1 if side == "left" else 2, 6, direction))
+            await self._write_gatt_with_retry(
+                characteristic.uuid,
+                mattress_frame(side_no, 6, direction),
+                response=response,
+                wall_clock_pacing=True,
+                characteristic=characteristic,
+                expected_client=client,
+                before_write=before_press,
+            )
+            require_session()
             # One DOWN packet, no refresh. HA bounds the user's hold by its configured pulse window.
             count, delay = self.motor_pulse_settings()
             try:
-                await asyncio.wait_for(
-                    cancel.wait(), count * delay / 1000
-                )
+                await asyncio.wait_for(cancel.wait(), count * delay / 1000)
             except TimeoutError:
                 pass
         finally:
-            if self._app == "wsilver2":
+            if submitted or release_cancelled:
                 await self._release_after(0, release)
-            else:
-                await self.normal_pillow_stop(side)
 
     @property
     def supports_ruf_richmat_alarms(self) -> bool:
-        return self._normal_ready or self._calendar_page()
+        return self._has_normal_mattress or self._calendar_page()
 
     @property
     def supports_wsilver_fixed_alarm(self) -> bool:
@@ -2010,7 +2111,7 @@ class RufRichmatController(RichmatMhController):
                 inherited, wake_actions=("none", wsilver.ALARM_MODE), requires_wake_action=True,
                 confirm_actions=frozenset({wsilver.ALARM_MODE}),
             )
-        calendar, mattress = self._calendar_page(), self._normal_ready
+        calendar, mattress = self._calendar_page(), self._has_normal_mattress
         if not calendar and not mattress:
             return inherited
         model = self.model
