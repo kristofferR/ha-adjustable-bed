@@ -140,6 +140,7 @@ ALL_OFF: Final = {
     """,
 }
 TAPPED: Final = {
+    "24 24": "leggett_wilinke:lp_control",
     "35 35 6e": """
         aeroflex_bed:A3RM:n1 richmat_classic_apps:axisdrive:A3RM:n1
         richmat_classic_apps:ilift:A3RM:nordic sleepmor:MMRM:n1
@@ -148,7 +149,7 @@ TAPPED: Final = {
         ai_bed:qrrm atlas_lift avocado_plus awmotion bedflex bedtech:btx4 bedtech_classic
         bobpowerbase casper_base comfort_bed diamond_mattress doctor_sleep dorsal:roomi
         dr_oz:p1 dreamsense eshine fafacasa flexx_link flexx_motion gmcontrol:A2RM hjbed
-        hush_base instant_comfort jerome_adjustable_base leggett_wilinke:lp_control
+        hush_base instant_comfort jerome_adjustable_base
         likimio luniosmart luuna majestichome malouf_app:s755_secondary mlily0
         mlily_remote motionflex muuegm myside nordic_ergo nowsleep personal_comfort
         posh_lavish richmat:nordic richmat_nisco richmat_revive:auto_7irm richmat_thomas
