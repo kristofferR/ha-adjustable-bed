@@ -85,6 +85,7 @@ from .const import (
     CONF_PAIR_MODE,
     CONF_PRODUCT_TYPE,
     CONF_PROFILE_MIGRATION,
+    CONF_PROFILE_REVIEW_KEPT,
     CONF_PROFILE_REVIEW_PENDING,
     CONF_PROTOCOL_VARIANT,
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
@@ -3226,19 +3227,39 @@ def _entry_addresses(entry: ConfigEntry) -> list[str]:
 def _gen2_entry_update_listener(
     entry: ConfigEntry, coordinator: AdjustableBedCoordinator,
 ) -> UpdateListenerType:
-    """Refresh a layout-only change without spending the receiver's pairing window."""
+    """Handle layout changes and app review decisions on the proven link."""
     from .beds.leggett.gen2 import LeggettGen2Controller
 
-    saved = {**entry.data, **entry.options}
-    title = entry.title
+    def snapshot(
+        entry: ConfigEntry,
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+        settings = entry.as_dict()
+        settings.pop("modified_at")
+        data = settings.pop("data")
+        options = settings.pop("options")
+        review = {
+            key: data.pop(key)
+            for key in (CONF_PROFILE_REVIEW_KEPT, CONF_PROFILE_REVIEW_PENDING)
+            if key in data
+        }
+        return settings, data, options, review
+
+    saved = snapshot(entry)
 
     async def update(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        nonlocal saved, title
-        current = {**entry.data, **entry.options}
-        changed = {key for key in saved.keys() | current.keys() if saved.get(key) != current.get(key)}
-        same_title = title == entry.title
-        saved, title = current, entry.title
-        if not same_title or not changed or changed - {CONF_LEGGETT_GEN2_PRODUCT_ID, CONF_LEGGETT_GEN2_SPLIT_HEAD}:
+        nonlocal saved
+        previous, saved = saved, snapshot(entry)
+        settings, data, options, review = saved
+        old_settings, old_data, old_options, old_review = previous
+        same_settings = settings == old_settings
+        if same_settings and data == old_data and options == old_options and review != old_review:
+            return
+        # Reconfigure also copies carried options into data. Compare the settings it runs.
+        before = {**old_data, **old_options}
+        after = {**data, **options}
+        changed = before.keys() ^ after.keys()
+        changed.update(key for key in before.keys() & after.keys() if before[key] != after[key])
+        if not same_settings or not changed or changed - {CONF_LEGGETT_GEN2_PRODUCT_ID, CONF_LEGGETT_GEN2_SPLIT_HEAD}:
             await _async_update_listener(hass, entry)
             return
         async with coordinator.async_command_operation_guard():

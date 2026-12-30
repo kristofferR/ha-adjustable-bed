@@ -43,6 +43,7 @@ from tests.test_lp_control_gen2 import ADDRESS, _call, _entity_id, _keys, _write
 
 SPLIT = const.CONF_LEGGETT_GEN2_SPLIT_HEAD
 PRODUCT = const.CONF_LEGGETT_GEN2_PRODUCT_ID
+REVIEW_ROUTE = "leggett_gen2:auto"
 
 # The reachable AB catalog, grouped by the primary axes the app shows.
 HEAD_FOOT = (8, 10, 12, 14, 15, 10000, 10012, 10027, 10029, 10034)
@@ -272,7 +273,7 @@ async def test_split_head_reconfigure_keeps_the_link_and_user_settings(
     mock_bleak_client.write_gatt_char.assert_not_awaited()
 
 
-async def _change_split(hass, entry, *, current, selected):
+async def _preview_split(hass, entry, *, current, selected):
     manager = hass.config_entries.flow
     result = await reconfigure(hass, entry)
     if result["type"] is FlowResultType.MENU:
@@ -285,8 +286,127 @@ async def _change_split(hass, entry, *, current, selected):
     assert _split_default(result) is current
     result = await manager.async_configure(result["flow_id"], {SPLIT: selected})
     assert result["step_id"] == "migration_confirm"
-    result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+    return result
+
+
+async def _change_split(hass, entry, *, current, selected):
+    preview = await _preview_split(hass, entry, current=current, selected=selected)
+    result = await hass.config_entries.flow.async_configure(
+        preview["flow_id"], {"action": "apply"}
+    )
     assert result["reason"] == "migration_applied"
+
+
+@pytest.mark.parametrize(
+    ("action", "pending"), [("abort", False), ("keep", False), ("keep", True), ("apply", True)]
+)
+async def test_split_head_preview_preserves_the_only_link(
+    hass,
+    advertisement,
+    mock_coordinator_connected,
+    mock_establish_connection,
+    mock_bleak_client,
+    enable_custom_integrations,
+    action,
+    pending,
+):
+    entry = entry_for(hass, address=ADDRESS, bed_type=const.BED_TYPE_LEGGETT_GEN2)
+    client = mock_bleak_client
+    with _lookup(advertisement(10012)):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        runtime = entry_runtime(hass, entry.entry_id)
+        controller = runtime.controller
+        assert controller is not None and controller.client is client and client.is_connected
+        registry = er.async_get(hass)
+        back = _entity_id(hass, "cover", "back")
+        registry.async_update_entity(back, name="Reading head")
+        saved_back = registry.async_get(back)
+        client.disconnect.reset_mock()
+        client.write_gatt_char.reset_mock()
+        mock_establish_connection.reset_mock()
+
+        with patch.object(
+            mock_establish_connection, "side_effect", ConnectionError("Pairing window closed")
+        ):
+            if pending:
+                # Simulate a pending review added after the original link was set up.
+                hass.config_entries.async_update_entry(
+                    entry,
+                    data={**entry.data, const.CONF_PROFILE_REVIEW_PENDING: REVIEW_ROUTE},
+                )
+                await hass.async_block_till_done()
+                assert entry.state is ConfigEntryState.LOADED
+            saved = dict(entry.data)
+            manager = hass.config_entries.flow
+            preview = await _preview_split(hass, entry, current=False, selected=True)
+            if action == "abort":
+                manager.async_abort(preview["flow_id"])
+            else:
+                result = await manager.async_configure(preview["flow_id"], {"action": action})
+                assert result["reason"] == (
+                    "migration_kept" if action == "keep" else "migration_applied"
+                )
+            await hass.async_block_till_done()
+
+            assert entry.state is ConfigEntryState.LOADED
+            assert entry_runtime(hass, entry.entry_id) is runtime
+            assert runtime.controller is controller and controller.client is client
+            assert client.is_connected
+            client.disconnect.assert_not_awaited()
+            mock_establish_connection.assert_not_awaited()
+            client.write_gatt_char.assert_not_awaited()
+            assert registry.async_get(back) is saved_back
+            if action == "keep":
+                saved.pop(const.CONF_PROFILE_REVIEW_PENDING, None)
+                current = dict(entry.data)
+                kept = current.pop(const.CONF_PROFILE_REVIEW_KEPT)
+                assert kept["route"] == REVIEW_ROUTE
+                assert current == saved
+            elif action == "apply":
+                assert const.CONF_PROFILE_REVIEW_PENDING not in entry.data
+                assert entry.data[PRODUCT] == 10012 and entry.data[SPLIT] is True
+            else:
+                assert entry.data == saved
+            assert ("second_head" in _keys(hass, entry, "cover")) is (action == "apply")
+            with virtual_time(FakeClock()):
+                frames = await _call(hass, client, "cover", "open_cover", {"entity_id": back})
+            assert set(frames[:-1]) == {b"M :0:"} and frames[-1] == b"M ::0"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"title": "New title"}, id="title"),
+        pytest.param({"pref_disable_polling": True}, id="polling"),
+        pytest.param({"options": {const.CONF_MOTOR_PULSE_COUNT: 6}}, id="options"),
+    ],
+)
+async def test_profile_review_metadata_still_allows_other_entry_changes_to_reload(
+    hass, mock_coordinator_connected, enable_custom_integrations, change
+):
+    entry = entry_for(hass, **{const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_GEN2})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload_entry:
+        # A bond write uses the existing exemption, without covering the next save.
+        established = not entry.data.get(const.CONF_BLE_BOND_ESTABLISHED, False)
+        runtime.begin_internal_bond_update(established)
+        assert hass.config_entries.async_update_entry(
+            entry, data={**entry.data, const.CONF_BLE_BOND_ESTABLISHED: established}
+        )
+        await hass.async_block_till_done()
+        reload_entry.assert_not_awaited()
+        # A new review mark and the other setting are saved in one update.
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, const.CONF_PROFILE_REVIEW_PENDING: REVIEW_ROUTE}, **change
+        )
+        await hass.async_block_till_done()
+        reload_entry.assert_awaited_once_with(entry.entry_id)
 
 
 @pytest.mark.parametrize("change_at", ["question", "confirmation"])
