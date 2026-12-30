@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from scripts.wire_calls import Description, cover, method, press, set_value
+from scripts.wire_calls import Description, cover, method, press, set_value, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -968,6 +968,7 @@ def build(route: Route) -> Recipe | None:
             if enhanced
             else {}
         )
+        extra["stop:after_preset"] = steps(method("preset_zero_g"), method("stop_all"))
         return Recipe(
             LpControl(enhanced=enhanced, split_head=motors == "head1_head2_feet"),
             renew=(1200, 800),

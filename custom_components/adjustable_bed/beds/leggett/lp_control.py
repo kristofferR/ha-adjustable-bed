@@ -34,7 +34,6 @@ from ...const import DEVICE_INFO_READ_TIMEOUT, LEGGETT_RICHMAT_CHAR_UUID
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import lp_control
-from ...profiles.richmat_stop import HEAD_UP, StopKeys
 from ...state_keys import (
     LIGHT_LEVEL,
     REMOTE_CONTROL_LOCK,
@@ -201,7 +200,6 @@ class LpControlRichmatController(RichmatProfileController):
         self._model_client: BleakClient | None = None
         self._confirmed_model_client: BleakClient | None = None
         self._notification_session: object | None = None
-        self._stop_client: BleakClient | None = None
         self._valid_massage_zone: str | None = None
         self._massage_report_versions: dict[str, int] = {}
         # The link whose reports may store a changed Frame7.
@@ -244,13 +242,6 @@ class LpControlRichmatController(RichmatProfileController):
         if self._coordinator.controller_state.get(REMOTE_CONTROL_LOCK):
             raise self.not_supported("movement while the bed is locked")
 
-    @property
-    def stop_keys(self) -> StopKeys | None:
-        keys = super().stop_keys
-        if keys is not None and not self._can_interrupt_position():
-            return replace(keys, tap=None)
-        return keys
-
     def _can_interrupt_position(self) -> bool:
         state = self._coordinator.controller_state
         return (
@@ -258,24 +249,24 @@ class LpControlRichmatController(RichmatProfileController):
             and not (state.get(REMOTE_CONTROL_LOCK) or state.get(_LAST_POSITION_WAS_SLEEP))
         )
 
-    async def _write_stop_key(self, code: int) -> None:
+    async def stop_all(self) -> None:
+        """Interrupt a recall with a motor tap. LP Control releases by ending the refresh."""
+        if not self._position_may_run:
+            return
+
         def validate() -> None:
-            if code == HEAD_UP and not self._can_interrupt_position():
+            if not self._can_interrupt_position():
                 raise self.not_supported("stopping the running preset")
 
-        await self.write_command(
-            self._build_command(code), cancel_event=asyncio.Event(), before_write=validate,
-            expected_client=self._stop_client,
-        )
+        validate()
+        command = self._build_command(self._code("head_up"))
 
-    async def stop_all(self) -> None:
-        if self._position_may_run and (keys := self.stop_keys) is not None and keys.tap is None:
-            raise self.not_supported("stopping the running preset")
-        self._stop_client = self.client
-        try:
-            await super().stop_all()
-        finally:
-            self._stop_client = None
+        async def interrupt() -> None:
+            await self.write_command(command, cancel_event=asyncio.Event(), before_write=validate)
+
+        await self._press_then_stop(
+            interrupt, None, repeat=True, interval_s=lp_control.REFRESH_MS / 1000
+        )
 
     def _starts_position(self, frame: bytes) -> bool:
         return super()._starts_position(frame) or frame in _SLEEP_FRAMES

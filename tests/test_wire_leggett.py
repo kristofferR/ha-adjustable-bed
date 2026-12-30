@@ -427,6 +427,14 @@ def test_control_wilinke_plain_and_enhanced_keys(cases: dict[str, Trace]) -> Non
     plain.writes("pillow_up", WRITER, *_burst(bytes.fromhex("6e01003fae"), 10, 200))
     plain.writes("preset_flat", WRITER, (0, bytes.fromhex("6e010031a0")))
     automatic = cases["leggett_wilinke:lp_control_auto"]
+    for bed in (plain, automatic, enhanced):
+        # Zero G, then the head key twice at the motor cadence. No release frame.
+        bed.writes(
+            "stop:after_preset", WRITER,
+            (0, bytes.fromhex("6e010045b4")),
+            (7, bytes.fromhex("6e01002493")),
+            (207, bytes.fromhex("6e01002493")),
+        )
     automatic.writes("preset_flat", WRITER, *_burst(bytes.fromhex("6e010031a0"), 17, 300))
     automatic.writes("memory_recall_3", WRITER, *_burst(bytes.fromhex("6e0100309f"), 17, 300))
     enhanced.writes("cover:second_head_open", WRITER, *_burst(bytes.fromhex("6e0100d03f"), 10, 200))
