@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from .codec import zleep
+from .codec import ai_zhimian, zleep
 from .profiles import mok_planet
 
 # Manufacturer records no export may contain: HomeLink's registration keys and
@@ -16,6 +16,16 @@ PRIVATE_COMPANIES: Final = frozenset({0xFFF0, zleep.COMPANY, mok_planet.COMPANY}
 
 MAX_ASCII_PREVIEW_LENGTH = 64
 MAX_REPEATED_PAYLOADS = 5
+
+
+def private_record(company: int, payload: bytes) -> bool:
+    """Match the record, not the whole company, for shared AI智眠 identifiers."""
+    return company in PRIVATE_COMPANIES or ai_zhimian.matches(company, payload)
+
+
+def public_manufacturer_data(data: Mapping[int, bytes] | None) -> dict[int, bytes]:
+    """Keep identifiers out of raw exports and derived fields such as company IDs."""
+    return {k: v for k, v in (data or {}).items() if not private_record(k, v)}
 
 
 def payload_length(data: bytes | bytearray | memoryview | None) -> int | None:
@@ -74,7 +84,7 @@ def format_mapping_payloads(mapping: dict[Any, bytes] | None) -> dict[str, dict[
     return {
         str(key): format_payload(value) or {"hex": "", "length": 0, "ascii_preview": ""}
         for key, value in mapping.items()
-        if key not in PRIVATE_COMPANIES
+        if not isinstance(key, int) or not private_record(key, value)
     }
 
 

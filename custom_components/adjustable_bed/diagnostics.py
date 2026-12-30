@@ -41,12 +41,14 @@ from .const import (
     VIBRADORM_NORDIC_APPS,
 )
 from .coordinator import AdjustableBedCoordinator
+from .diagnostic_payloads import public_manufacturer_data
 from .diagnostics_utils import get_gatt_summary
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import async_is_discovery_disabled
 from .paired_coordinator import PairedBedCoordinator
 from .pairing import get_child
 from .profile_decisions import async_profile_decision_history
+from .profiles.ai_zhimian import scan_hints
 from .redaction import configured_ergo_wellness_ids, redact_data
 from .runtime_data import entry_runtime
 
@@ -105,18 +107,15 @@ async def _async_paired_diagnostics(
             )
             discovery_key = "vmatbasic_discovery" if child.bed_type == BED_TYPE_VMATBASIC else "vibradorm_app_discovery"
             discovery_parser = vmatbasic_manufacturer_diagnostics if child.bed_type == BED_TYPE_VMATBASIC else manufacturer_discovery_diagnostics
+            manufacturer = public_manufacturer_data(service_info.manufacturer_data if service_info else None)
             sides[side]["advertisement"] = {
                 "available": service_info is not None,
                 "connectable": connectable,
                 "service_uuids": list(service_info.service_uuids) if service_info else [],
-                discovery_key: discovery_parser(
-                    service_info.manufacturer_data if service_info else {}
-                ),
+                discovery_key: discovery_parser(manufacturer),
             }
             if child.entry.data.get("vibradorm_app_profile") in VIBRADORM_NORDIC_APPS:
-                sides[side]["advertisement"]["vmat_discovery"] = vmat_manufacturer_diagnostics(
-                    service_info.manufacturer_data if service_info else {}
-                )
+                sides[side]["advertisement"]["vmat_discovery"] = vmat_manufacturer_diagnostics(manufacturer)
 
     data: dict[str, Any] = {
         "integration_version": integration.version,
@@ -200,8 +199,10 @@ async def async_get_config_entry_diagnostics(
         coordinator.address,
         allow_non_connectable=True,
     )
+    manufacturer = public_manufacturer_data(service_info.manufacturer_data if service_info else None)
     if service_info:
         advertisement_info = {
+            **scan_hints(service_info),
             # Use "device_name" to avoid redaction (name is useful for debugging)
             "device_name": service_info.name,
             "rssi": getattr(service_info, "rssi", None),
@@ -210,32 +211,22 @@ async def async_get_config_entry_diagnostics(
                 if service_info.service_uuids
                 else []
             ),
-            "manufacturer_data_keys": (
-                list(service_info.manufacturer_data.keys())
-                if service_info.manufacturer_data
-                else []
-            ),
+            "manufacturer_data_keys": list(manufacturer),
             "connectable": service_info_connectable,
         }
-        kaidi_advertisement = extract_kaidi_advertisement(service_info.manufacturer_data)
+        kaidi_advertisement = extract_kaidi_advertisement(manufacturer)
         if kaidi_advertisement is not None:
             advertisement_info["kaidi"] = kaidi_advertisement_to_dict(kaidi_advertisement)
         if hasattr(service_info, "source"):
             advertisement_info["source"] = service_info.source
 
     if coordinator.bed_type == BED_TYPE_VIBRADORM_APP:
-        advertisement_info["vibradorm_app_discovery"] = manufacturer_discovery_diagnostics(
-            service_info.manufacturer_data if service_info else {}
-        )
+        advertisement_info["vibradorm_app_discovery"] = manufacturer_discovery_diagnostics(manufacturer)
         advertisement_info["available"] = service_info is not None
         if entry.data.get("vibradorm_app_profile") in VIBRADORM_NORDIC_APPS:
-            advertisement_info["vmat_discovery"] = vmat_manufacturer_diagnostics(
-                service_info.manufacturer_data if service_info else {}
-            )
+            advertisement_info["vmat_discovery"] = vmat_manufacturer_diagnostics(manufacturer)
     if coordinator.bed_type == BED_TYPE_VMATBASIC:
-        advertisement_info["vmatbasic_discovery"] = vmatbasic_manufacturer_diagnostics(
-            service_info.manufacturer_data if service_info else {}
-        )
+        advertisement_info["vmatbasic_discovery"] = vmatbasic_manufacturer_diagnostics(manufacturer)
         advertisement_info["available"] = service_info is not None
 
     # Include only auto-detections tied to this config entry. The backing log is

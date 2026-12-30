@@ -500,3 +500,16 @@ async def test_capture_hides_shus_reports_with_sleepers_rates(hass: HomeAssistan
 
     assert [captured.data_hex for captured in runner._notifications] == ["**REDACTED**"] * 2
     assert list(runner._notification_payloads[shus.NOTIFY_UUID]) == [bytes(8), bytes(10)]
+
+
+async def test_capture_hides_yzm_sleep_readback_without_an_entry(hass: HomeAssistant) -> None:
+    """The shared SHUS and P1 status channel can also expose rates during GATT enumeration."""
+    from custom_components.adjustable_bed.codec import yzm_p1
+
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    report = bytearray.fromhex("bb 12 31 01 00 14 1e 00 00 23 13 00 48 0f 01 00 01")
+    runner._client = MagicMock()
+    runner._client.read_gatt_char = AsyncMock(return_value=report)
+    info = CharacteristicInfo(uuid=yzm_p1.NOTIFY, handle=3, properties=["read", "notify"])
+    await runner._read_characteristic(MagicMock(), info, runner._client)
+    assert info.read_result == {"hex": "**REDACTED**", "length": len(report), "ascii_preview": None}

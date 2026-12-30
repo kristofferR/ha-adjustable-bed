@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .diagnostic_payloads import PRIVATE_COMPANIES
+from .diagnostic_payloads import PRIVATE_COMPANIES, private_record
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,8 +73,20 @@ class DiscoveryLog:
                 # Older detections could include a private record.
                 samples = entry.get("manufacturer_data")
                 if samples:
-                    for company_id in PRIVATE_COMPANIES:
-                        samples.pop(f"0x{company_id:04X}", None)
+                    for key, value in list(samples.items()):
+                        try:
+                            company = int(key, 16)
+                        except (TypeError, ValueError):
+                            continue
+                        if company in PRIVATE_COMPANIES:
+                            del samples[key]
+                            continue
+                        try:
+                            payload = bytes.fromhex(value)
+                        except (TypeError, ValueError):
+                            continue
+                        if private_record(company, payload):
+                            del samples[key]
         return self._entries
 
     async def async_record(
@@ -106,7 +118,7 @@ class DiscoveryLog:
                     manufacturer_data={
                         f"0x{company_id:04X}": bytes(value).hex()
                         for company_id, value in (manufacturer_data or {}).items()
-                        if company_id not in PRIVATE_COMPANIES
+                        if not private_record(company_id, value)
                     },
                     bed_type=bed_type,
                     confidence=round(confidence, 3),

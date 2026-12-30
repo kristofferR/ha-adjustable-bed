@@ -909,6 +909,8 @@ BED_TYPE_ZLEEP: Final = "zleep"
 BED_TYPE_SLEEPONE: Final = "sleepone"
 # The apps for one maker's products, over one codec. SE SLEEP shares SLEEPONE AI's type.
 ZLEEP_BED_TYPES: Final = (BED_TYPE_ZLEEP, BED_TYPE_SLEEPONE)
+BED_TYPE_MINDCLOUD: Final = "mindcloud"
+BED_TYPE_CISLEEP: Final = "cisleep"
 BED_TYPE_FITBED: Final = "fitbed"
 BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
 BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
@@ -1616,6 +1618,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HEKA,
     *ZLEEP_BED_TYPES,
     BED_TYPE_FITBED,
+    BED_TYPE_MINDCLOUD,
+    BED_TYPE_CISLEEP,
     *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
     BED_TYPE_COMFORT_ENHANCEMENTS,

@@ -3954,6 +3954,14 @@
     "woosa": [
       "solace:woosa"
     ],
+    "yzm_p1": [
+      "cisleep",
+      "cisleep:mirrored",
+      "cisleep:shared_foot",
+      "mindcloud",
+      "mindcloud:shared_foot",
+      "mindcloud:split"
+    ],
     "zinus": [
       "zinus",
       "zinus:b800_b900"

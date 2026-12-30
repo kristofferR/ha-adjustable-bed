@@ -237,6 +237,12 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
 | [`cnzxa_sleep_report`](#cnzxa_sleep_report) | ZXA sleep report | Read one private report from a connected bed. |
 
+| [`yzm_p1_air_fill`](#yzm-p1) | Set air-fill schedule | Schedule weekly air fill on a MindCloud bed. |
+| [`yzm_p1_firmness`](#yzm-p1) | Set scoped firmness | Adjust firmness for selected MindCloud or CISleep zones. |
+| [`yzm_p1_fit`](#yzm-p1) | Run firmness fitting | Run feedback-driven fitting on one mattress side. |
+| [`yzm_p1_heat`](#yzm-p1) | Set heat level | Set the MindCloud or CISleep heat level. |
+| [`yzm_p1_lift`](#yzm-p1) | Set scoped lift targets | Adjust lift targets with the supported scopes. |
+
 # General actions
 ## Targeting a Bed or Side
 
@@ -835,6 +841,12 @@ Home Assistant Bluetooth messages, messages from reachable ESPHome Bluetooth
 proxies, and the latest setup or pairing attempt for that address. Debug logging
 is turned on during setup, pairing and the capture, then put back as it was. The
 action is available as soon as setup starts, before a bed is added.
+
+In **Browse unsupported Bluetooth devices**, a possible match for AI智眠
+shows **AI智眠?**. The report's advertisement section includes the app's
+scan result and any protocol or bed version it can infer from that packet.
+Several apps use these Bluetooth names and services. This hint helps identify
+the receiver without selecting a controller or enabling AI智眠 commands.
 
 See [Getting Help](GETTING_HELP.md) for the capture procedure, privacy details,
 and how to download the report.
@@ -4736,3 +4748,15 @@ monitoring sides. On ZXAM, ZXAO, ZXAN2 and frames, set `period` to `day`,
 starts on the first. On legacy air beds choose `single` and `hourly` or,
 where the bed uses daily archives, `daily`. Set `days_ago` from 0 to 2.
 The response contains the report text or hourly records. Keep it private.
+
+### YZM P1
+
+Choose one receiver. Lift and firmness scopes refer to its built-in sides.
+
+| Action | Parameters and behavior |
+| --- | --- |
+| `adjustable_bed.yzm_p1_lift` | Set, raise, lower or flatten selected lift axes on MindCloud or CISleep. Sleep, get-up and relax use `scope: all`. TV and reading support `left`, `right` or `all`. |
+| `adjustable_bed.yzm_p1_firmness` | Set or adjust firmness for a side, a zone or the whole bed. The absolute range is 20–100 for MindCloud and 15–100 for CISleep. |
+| `adjustable_bed.yzm_p1_fit` | Fit the selected mattress side. Set `confirmed: true` and supply a final level or all four local table inputs. `alternative` chooses the second table entry and `sleep_position` is the app's adjustment selector, 0–2. Each cycle waits for current firmness before sending the next target. |
+| `adjustable_bed.yzm_p1_heat` | Set heat from 0 to 5. Fractions round down. Level 0 turns heat off. |
+| `adjustable_bed.yzm_p1_air_fill` | MindCloud hour and minute. Supply weekdays to schedule air fill, or set `enabled: false` to turn it off. Off preserves the supplied time and sends a zero weekday mask. An explicit empty weekday list also turns it off when `enabled` is omitted. |

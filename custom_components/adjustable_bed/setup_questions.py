@@ -92,6 +92,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
+    BED_TYPE_CISLEEP,
     BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -198,6 +199,7 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
@@ -579,6 +581,7 @@ from .profiles import (
     vispring,
     wellness_retreat,
     xpbase,
+    yzm_p1,
     zleep,
 )
 from .profiles import aminach as aminach_app
@@ -5838,6 +5841,29 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             title=partial(_zleep_title, app),
         )
         for bed_type, app in zleep.APPS.items()
+    },
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_COUNT: 1,
+                CONF_MOTOR_PULSE_DELAY_MS: yzm_p1.ARROW_INTERVAL_MS,
+            },
+            questions=(
+                Question(CONF_PROTOCOL_VARIANT, yzm_p1.LAYOUTS, profile.default_layout),
+                *(
+                    Question(key, yzm_p1.LIMIT_CHOICES, str(default), advanced=True)
+                    for key, default in ((yzm_p1.HEAD_LIMIT, 20), (yzm_p1.FOOT_LIMIT, 18))
+                    if profile.suffix_limits
+                ),
+            ),
+        )
+        for bed_type, profile in (
+            (BED_TYPE_MINDCLOUD, yzm_p1.APPS[yzm_p1.MINDCLOUD]),
+            (BED_TYPE_CISLEEP, yzm_p1.APPS[yzm_p1.CISLEEP]),
+        )
     },
     BED_TYPE_FITBED: SetupProfile(
         owns=_MATTRESS_ONLY,

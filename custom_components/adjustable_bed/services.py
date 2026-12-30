@@ -92,6 +92,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_BEST_MATTRESS_POWER,
     BED_TYPE_BOBPOWERBASE,
+    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -109,6 +110,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_MEMBERS_MARK,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_NISCO_BASE,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
@@ -1975,6 +1977,8 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
 # their models have motors, and those can stop.
 _NO_STOP_COMMAND: Final = {
     BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
+    BED_TYPE_CISLEEP: "yzm_p1_stop_unavailable",
+    BED_TYPE_MINDCLOUD: "yzm_p1_stop_unavailable",
     "ibedflex": "ibedflex_stop_unavailable",
     "sleepyq": "sleepyq_stop_unavailable",
     "saatva_solaire": "solaire_stop_unavailable",
@@ -5355,6 +5359,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     # Ultramatic registers no action of its own; set_alarm uses this module.
     from .beds.ultramatic import services as _ultramatic_alarm  # noqa: F401
     from .beds.vibradorm.services import register_services as register_vibradorm_services
+    from .beds.yzm_p1.services import register_services as register_yzm_p1_services
     from .position_estimate_services import async_register_position_estimate_services
 
     return (
@@ -5473,6 +5478,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_svane_services,
         register_group_services,
         register_superior_sleep_services,
+        register_yzm_p1_services,
     )
 
 

@@ -222,6 +222,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
+    BED_TYPE_CISLEEP,
     BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -314,6 +315,7 @@ from .const import (
     BED_TYPE_MEDELI,
     BED_TYPE_MEMBERS_MARK,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
@@ -619,6 +621,7 @@ from .detection import (
     resolve_bed_type_choice,
     suggested_app,
 )
+from .diagnostic_payloads import public_manufacturer_data
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
@@ -691,10 +694,8 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
-from .profiles import cheers_smart_bed as cheers
-from .profiles import ergoguest as ergoguest_app
-from .profiles import ergomotion_sync as sync_app
 from .profiles import (
+    ai_zhimian,
     gmmotors_302,
     lp_control,
     relax_remote,
@@ -704,6 +705,9 @@ from .profiles import (
     smartoffice,
     svenson,
 )
+from .profiles import cheers_smart_bed as cheers
+from .profiles import ergoguest as ergoguest_app
+from .profiles import ergomotion_sync as sync_app
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.bedtech import matches_gatt as bedtech_matches_gatt
@@ -1976,7 +1980,7 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
         and bed_type not in (
             BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, BED_TYPE_MOTOSLEEP, "bedgear", "l2motion", BED_TYPE_MOODBASE,
             BED_TYPE_VIVASLEEP, BED_TYPE_HOLLYWOOD_DREAMS, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
-            BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
+            BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST, BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP,
         )
     ) or name is None or is_mac_like_name(name):
         return {}
@@ -3205,6 +3209,7 @@ class CapabilityReport:
     service_count: int = 0
     writable_count: int = 0
     bedtech_transport_valid: bool | None = None
+    yzm_p1_receiver_valid: bool | None = None
     manufacturer: str | None = None
     model: str | None = None
     position_feedback: bool = False
@@ -3728,6 +3733,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 self._manual_data[CONF_PROTOCOL_VARIANT] = "mancini"
             return await self._async_reconfigure_continue(exact=True)
+        if bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+            # The app's questions already offer its layout and receiver limits.
+            return await self._async_reconfigure_continue(exact=True)
         if bed_type == "instant_comfort" or (variant is None and len(_setup_routes(bed_type)) >= 2):
             return await self.async_step_reconfigure_route()
         return await self._async_reconfigure_continue(exact=variant is not None)
@@ -3937,7 +3945,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, BED_TYPE_BEDTECH, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
-            BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
+            BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_CISLEEP, BED_TYPE_DORSAL, BED_TYPE_MINDCLOUD,
             BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME,
             BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, *JIECANG_MOTION_APPS,
@@ -5716,6 +5724,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
         self._avocado_disproved_addresses: set[tuple[str, str]] = set()
+        self._yzm_p1_disproved_addresses: set[tuple[str, str]] = set()
         self._jerome_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
@@ -6228,7 +6237,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Address: %s", discovery_info.address)
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
-        _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
+        _LOGGER.debug(
+            "  Manufacturer IDs: %s", list(public_manufacturer_data(discovery_info.manufacturer_data))
+        )
         _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
@@ -7700,6 +7711,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             label = f"{info.name or unknown} ({address})"
             if (bed_type := detect_bed_type(info)) is not None:
                 label += f" · {_family_name(info, bed_type)}"
+            if step_id == "diagnostic" and (hint := ai_zhimian.scan_hints(info)):
+                label += f" · {hint['ai_zhimian_scan']['app_candidate']}?"
             if getattr(info, "connectable", True) is False:
                 label += f" ({not_connectable})"
             rows.append((bed_type is None, SelectOptionDict(value=address, label=label)))
@@ -9667,6 +9680,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and (bed_type, address.upper()) in self._avocado_disproved_addresses
         ) or (
+            bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+            and isinstance(address, str)
+            and (bed_type, address.upper()) in self._yzm_p1_disproved_addresses
+        ) or (
             bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE
             and isinstance(address, str)
             and address.upper() in self._jerome_disproved_addresses
@@ -10241,6 +10258,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.mattresspoint_uart_valid is False
             or report.gmcontrol_writer_valid is False
             or report.bedtech_transport_valid is False
+            or report.yzm_p1_receiver_valid is False
+            or (
+                self._migration is not None
+                and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+                and report.yzm_p1_receiver_valid is not True
+            )
             or (
                 self._migration is not None
                 and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH
@@ -10468,6 +10491,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
             or report.bedtech_transport_valid is False
+            or report.yzm_p1_receiver_valid is False
             or report.sleeptone_gatt_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -11220,7 +11244,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 "topcare", BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
                                 BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES, BED_TYPE_BEYOSA,
-                                BED_TYPE_COMFORT_BED,
+                                BED_TYPE_COMFORT_BED, BED_TYPE_CISLEEP, BED_TYPE_MINDCLOUD,
                                 BED_TYPE_DEWERT_SMART_REMOTE,
                                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
                                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
@@ -11897,6 +11921,28 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     services_discovered = await discover_services(client, address)
+                    if bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+                        await async_import_modules(self.hass, "beds.yzm_p1.transport")
+                        from .beds.yzm_p1.transport import select_roles
+                        from .profiles import yzm_p1
+
+                        try:
+                            if (
+                                not services_discovered
+                                or yzm_p1.receiver_version(
+                                    self.hass, bed_type, address, device_name=device.name,
+                                )
+                                is None
+                            ):
+                                raise BedNotConnectedError("yzm_p1_receiver")
+                            select_roles(client)
+                        except BedNotConnectedError as error:
+                            report.yzm_p1_receiver_valid = False
+                            report.error = str(error)
+                        else:
+                            report.yzm_p1_receiver_valid = True
+                            report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_SEALY_SMART_LIFE:
                         await async_import_modules(self.hass, "beds.sealy_smart_life")
                         from .beds.sealy_smart_life import select_link
@@ -13057,6 +13103,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_topcare_transport_missing"))
         if report.gmcontrol_writer_valid is False and report.error:
             lines.append(f"❌ {report.error}")
+        if report.yzm_p1_receiver_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
         if report.sven_transport_valid is False:
             lines.append(await line("check_transport_missing"))
         if report.atlas_lift_transport_valid is False:
@@ -13276,6 +13324,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._avocado_disproved_addresses.discard(receiver)
             elif receiver in self._avocado_disproved_addresses:
                 report.avocado_transport_valid = False
+
+        if (
+            self._migration is None
+            and bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP)
+            and isinstance(address, str)
+        ):
+            receiver = (bed_type, address.upper())
+            if report.yzm_p1_receiver_valid is False:
+                self._yzm_p1_disproved_addresses.add(receiver)
+            elif report.yzm_p1_receiver_valid is True:
+                self._yzm_p1_disproved_addresses.discard(receiver)
+            elif receiver in self._yzm_p1_disproved_addresses:
+                # An inconclusive retry cannot undo an earlier live mismatch.
+                report.yzm_p1_receiver_valid = False
 
         if bed_type == BED_TYPE_JEROME_ADJUSTABLE_BASE and isinstance(address, str):
             address = address.upper()
@@ -13588,6 +13650,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         transport_mismatch = (
             sync_unverified
+            or report.yzm_p1_receiver_valid is False
             or report.richmat_blbm_receiver_error is not None
             or medeli_lace_unverified
             or (

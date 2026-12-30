@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from ...codec import ai_zhimian
+
 KAIDI_ADV_MARKER = b"\xff\xff\xc0\xff"
 KAIDI_STRIPPED_ADV_MARKER = b"\xc0\xff"
 
@@ -182,7 +184,10 @@ def extract_kaidi_advertisement(
     if not manufacturer_data:
         return None
 
-    for payload in manufacturer_data.values():
+    for company, payload in manufacturer_data.items():
+        # A receiver ID can start with C0 FF and look like a Kaidi room.
+        if ai_zhimian.matches(company, payload):
+            continue
         parsed = parse_kaidi_manufacturer_payload(bytes(payload))
         if parsed is not None:
             return parsed

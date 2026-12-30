@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BUTLER,
+    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DANDY_HOME,
@@ -116,6 +117,7 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
@@ -192,7 +194,7 @@ from .detection import (
     refine_okin_shared_uuid_protocol_from_gatt,
     refine_qrrm_protocol_from_device_info,
 )
-from .diagnostic_payloads import new_connection_attempt_details
+from .diagnostic_payloads import new_connection_attempt_details, public_manufacturer_data
 from .errors import (
     BedGattAccessDeniedError,
     BedModelMismatchError,
@@ -2522,6 +2524,10 @@ class CoordinatorConnectionMixin:
                         raise BedNotConnectedError("harlequin_receiver_mismatch")
                     advertisement_local_name, manufacturer_data = harlequin_advertisement
                     advertisement_name = advertisement_local_name
+                elif self._bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+                    # The YZM P1 builder inspects both scanner caches directly.
+                    advertisement_name = None
+                    advertisement_local_name = None
                 else:
                     connectable_advertisement = bluetooth.async_last_service_info(
                         self.hass,
@@ -2547,7 +2553,8 @@ class CoordinatorConnectionMixin:
                         manufacturer_data = dict(advertisement.manufacturer_data)
                 if manufacturer_data:
                     _LOGGER.debug(
-                        "Using manufacturer data keys for controller creation: %s", sorted(manufacturer_data)
+                        "Using manufacturer data keys for controller creation: %s",
+                        sorted(public_manufacturer_data(manufacturer_data)),
                     )
 
                 # Decided before the new controller exists, so its own startup

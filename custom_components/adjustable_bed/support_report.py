@@ -36,7 +36,8 @@ from .const import (
     connection_gated_by_bond,
     requires_pairing,
 )
-from .diagnostic_payloads import PRIVATE_COMPANIES
+from .diagnostic_payloads import public_manufacturer_data
+from .profiles.ai_zhimian import scan_hints
 from .support_logs import DATA_SUPPORT_LOGS
 
 if TYPE_CHECKING:
@@ -179,10 +180,11 @@ async def _get_bluetooth_info(
     if service_info:
         # Guard against None values for optional BLE advertisement fields
         service_uuids = service_info.service_uuids or []
-        manufacturer_data = service_info.manufacturer_data or {}
+        manufacturer_data = public_manufacturer_data(service_info.manufacturer_data)
         service_data = service_info.service_data or {}
 
         info["last_advertisement"] = {
+            **scan_hints(service_info),
             "captured_at": datetime.now(UTC).isoformat(),
             "device_name": service_info.name,
             "rssi": getattr(service_info, "rssi", None),
@@ -190,7 +192,6 @@ async def _get_bluetooth_info(
             "manufacturer_data": {
                 str(k): bytes(v).hex()
                 for k, v in manufacturer_data.items()
-                if k not in PRIVATE_COMPANIES
             },
             "service_data": {str(k): bytes(v).hex() for k, v in service_data.items()},
             "connectable": service_info_connectable,

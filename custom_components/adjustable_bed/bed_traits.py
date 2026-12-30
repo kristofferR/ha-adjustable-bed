@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
+    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
@@ -161,6 +162,7 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
@@ -739,6 +741,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     )),
     # The apps hold the link to answer the mattress. Settings are single writes.
     **dict.fromkeys((BED_TYPE_FITBED, *GLAMOUR_BED_TYPES), _GLAMOUR),
+    **dict.fromkeys(
+        (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP),
+        replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+            cancellation_only_stop=True, single_command_target=True, allow_position_estimates=False,
+        ),
+    ),
     BED_TYPE_FITBED: replace(_GLAMOUR, single_address_native_both=True, connection_timeout=20),
     BED_TYPE_MLS_SLEEP: replace(_GLAMOUR, connection_timeout=6),
     BED_TYPE_SHUS: replace(

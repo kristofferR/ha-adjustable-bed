@@ -1,0 +1,52 @@
+{
+  "layouts": {
+    "yzm_p1": {
+      "services": {"00003000-0606-0505-0404-030302020101": ["00003001-0606-0505-0404-030302020101", "00003002-0606-0505-0404-030302020101"]},
+      "properties": {
+        "00003001-0606-0505-0404-030302020101": ["write"],
+        "00003002-0606-0505-0404-030302020101": ["notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "mindcloud": {
+      "bed_type": "mindcloud",
+      "protocol_variant": "mirrored",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_03"},
+      "environment": {"memory_store": true}
+    },
+    "mindcloud:shared_foot": {
+      "bed_type": "mindcloud",
+      "protocol_variant": "shared_foot",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM"},
+      "environment": {"memory_store": true}
+    },
+    "mindcloud:split": {
+      "bed_type": "mindcloud",
+      "protocol_variant": "split",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_02"},
+      "environment": {"memory_store": true}
+    },
+    "cisleep": {
+      "bed_type": "cisleep",
+      "protocol_variant": "split",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_02"}
+    },
+    "cisleep:mirrored": {
+      "bed_type": "cisleep",
+      "protocol_variant": "mirrored",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_03"}
+    },
+    "cisleep:shared_foot": {
+      "bed_type": "cisleep",
+      "protocol_variant": "shared_foot",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM"}
+    }
+  }
+}

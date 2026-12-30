@@ -35,6 +35,8 @@
         "title": "Finish setting up {name}",
         "description": "{profile}{setup_note}\n\n{transport}{report_note}",
         "data": {
+          "yzm_head_limit": "Head lift limit",
+          "yzm_foot_limit": "Foot lift limit",
           "name": "Name",
           "motor_count": "Number of motors",
           "has_massage": "Massage controls",
@@ -66,6 +68,8 @@
           "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
+          "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+          "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
           "octo_pin": "Enter the four-digit PIN, or leave empty if the bed does not require one.",
           "octo_motor_count_override": "Automatic uses the number of motors the bed reports.",
@@ -969,7 +973,9 @@
               "agingplace_bed_mode": "Sensor display mode",
               "sleep_assistant_identity": "Device identity",
               "sleep_assistant_parameters": "Selected model settings",
-              "cb24_bed_selection": "Bed side"
+              "cb24_bed_selection": "Bed side",
+              "yzm_head_limit": "Head lift limit",
+              "yzm_foot_limit": "Foot lift limit"
             },
             "data_description": {
               "jiecang_app_transport": "Automatic finds the bed's connection. Change it only if setup can't reach the bed.",
@@ -997,7 +1003,9 @@
               "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
               "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
               "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
-              "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides."
+              "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides.",
+              "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+              "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
             }
           }
         }
@@ -1839,7 +1847,9 @@
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
           "bryte_environment": "Bed environment",
-          "suta_intretech_pin": "Bluetooth PIN"
+          "suta_intretech_pin": "Bluetooth PIN",
+          "yzm_head_limit": "Head lift limit",
+          "yzm_foot_limit": "Foot lift limit"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2004,7 +2014,9 @@
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
           "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
-          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456.",
+          "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+          "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
         }
       },
       "remove_bond": {
@@ -2241,7 +2253,9 @@
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
           "bryte_environment": "Bed environment",
-          "suta_intretech_pin": "Bluetooth PIN"
+          "suta_intretech_pin": "Bluetooth PIN",
+          "yzm_head_limit": "Head lift limit",
+          "yzm_foot_limit": "Foot lift limit"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2396,7 +2410,9 @@
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
           "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
-          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456.",
+          "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+          "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
         }
       },
       "right_settings": {
@@ -2582,7 +2598,9 @@
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
           "bryte_environment": "Bed environment",
-          "suta_intretech_pin": "Bluetooth PIN"
+          "suta_intretech_pin": "Bluetooth PIN",
+          "yzm_head_limit": "Head lift limit",
+          "yzm_foot_limit": "Foot lift limit"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2737,7 +2755,9 @@
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
           "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
-          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456.",
+          "yzm_head_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command.",
+          "yzm_foot_limit": "Receiver limit included in subsequent commands. Changing this setting sends no command."
         }
       },
       "estimated_positions": {
@@ -12321,6 +12341,24 @@
       },
       "best_mattress_speaker_usb": {
         "name": "Speaker USB"
+      },
+      "yzm_wake_schedule": {
+        "name": "Wake schedule"
+      },
+      "yzm_air_fill_schedule": {
+        "name": "Air-fill schedule"
+      },
+      "yzm_firmness_current_0": {
+        "name": "Left head and foot current firmness"
+      },
+      "yzm_firmness_current_1": {
+        "name": "Right head and foot current firmness"
+      },
+      "yzm_firmness_current_2": {
+        "name": "Left waist current firmness"
+      },
+      "yzm_firmness_current_3": {
+        "name": "Right waist current firmness"
       }
     },
     "light": {
@@ -13434,9 +13472,21 @@
       },
       "best_mattress_blanket_screen_off": {
         "name": "Blanket automatic screen off"
+      },
+      "yzm_anti_snore": {
+        "name": "Anti-snore mode"
+      },
+      "yzm_child": {
+        "name": "Child mode"
+      },
+      "yzm_traction": {
+        "name": "{side} traction"
       }
     },
     "binary_sensor": {
+      "yzm_pregnancy": {
+        "name": "Pregnancy mode"
+      },
       "flexsteel_heat_active": {
         "name": "Heating on"
       },
@@ -15927,6 +15977,15 @@
       },
       "best_mattress_foot_massage_level": {
         "name": "Foot massage strength"
+      },
+      "yzm_lift_level": {
+        "name": "{axis} lift level"
+      },
+      "yzm_firmness": {
+        "name": "{zone} firmness"
+      },
+      "yzm_heat": {
+        "name": "Heat level"
       }
     },
     "select": {
@@ -18946,6 +19005,16 @@
         "state": {
           "warm": "Warm",
           "cool": "Cool"
+        }
+      },
+      "yzm_mode": {
+        "name": "Bed mode",
+        "state": {
+          "off": "Off",
+          "anti_snore": "Anti-snore",
+          "pregnancy": "Pregnancy",
+          "pregnancy_child": "Pregnancy and child",
+          "pregnancy_child_anti_snore": "Pregnancy, child and anti-snore"
         }
       }
     },
@@ -25545,6 +25614,111 @@
           "description": "Required when toggling the control box lock."
         }
       }
+    },
+    "yzm_p1_lift": {
+      "name": "Set scoped lift targets",
+      "description": "Adjusts the selected lift axes or applies a preset. Sleep, get up and relax apply to the whole bed. TV and reading can target either side.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "action": {
+          "name": "Action"
+        },
+        "scope": {
+          "name": "Side and zone"
+        },
+        "level": {
+          "name": "Level",
+          "description": "Supply a target from 0 to 20 for Set, or the amount for Raise or Lower. Leave blank for presets and Flat."
+        }
+      }
+    },
+    "yzm_p1_firmness": {
+      "name": "Set scoped firmness",
+      "description": "Changes the firmness of selected zones. Absolute settings start at 15 on CISleep and 20 on MindCloud. Relative settings use the profile's rounding rules.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "action": {
+          "name": "Action"
+        },
+        "scope": {
+          "name": "Side and zone"
+        },
+        "level": {
+          "name": "Level",
+          "description": "Enter the target for Set or the amount to increase or decrease."
+        }
+      }
+    },
+    "yzm_p1_heat": {
+      "name": "Set heat level",
+      "description": "Sets a MindCloud or CISleep bed's heat level. Fractions are rounded down. Level 0 turns heat off.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "level": {
+          "name": "Level"
+        }
+      }
+    },
+    "yzm_p1_fit": {
+      "name": "Run firmness fitting",
+      "description": "Runs the feedback-driven fitting cycle for one side. Supply a target or all four local table inputs.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "level": {
+          "name": "Level"
+        },
+        "weight": {
+          "name": "Weight input"
+        },
+        "age": {
+          "name": "Age input"
+        },
+        "alternative": {
+          "name": "Use the second table entry"
+        },
+        "sleep_position": {
+          "name": "Sleep-position setting"
+        },
+        "cycles": {
+          "name": "Fitting cycles"
+        },
+        "confirmed": {
+          "name": "Confirm fitting"
+        }
+      }
+    },
+    "yzm_p1_air_fill": {
+      "name": "Set air-fill schedule",
+      "description": "Sets or turns off the weekly air-fill schedule at the supplied time.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "hour": {
+          "name": "Hour"
+        },
+        "minute": {
+          "name": "Minute"
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Turn off to clear the schedule at the supplied hour and minute."
+        },
+        "weekdays": {
+          "name": "Weekdays"
+        }
+      }
     }
   },
   "exceptions": {
@@ -29822,6 +29996,45 @@
     },
     "best_mattress_alarm_confirm_slot": {
       "message": "Confirm that the selected Best Mattress alarm slot may be overwritten."
+    },
+    "yzm_p1_receiver": {
+      "message": "The bed did not expose the matching iOS P1 receiver. Check the Bluetooth name and selected app."
+    },
+    "yzm_p1_stop_unavailable": {
+      "message": "Further commands were cancelled. The bed can still move to a target it already received."
+    },
+    "yzm_p1_status_needed": {
+      "message": "Wait for current bed status before using this control."
+    },
+    "yzm_p1_status_changed": {
+      "message": "The bed sent new status while this command was waiting. Try again."
+    },
+    "yzm_p1_mindcloud_lift_mode": {
+      "message": "MindCloud restricts lift movement in the reported mode. Select another bed mode before moving the bed."
+    },
+    "yzm_p1_child_mode": {
+      "message": "Turn off Child mode at the bed before changing its position."
+    },
+    "yzm_p1_option": {
+      "message": "This option is unavailable for the selected app, layout or current bed mode."
+    },
+    "yzm_p1_firmness_minimum": {
+      "message": "Set firmness to at least {minimum} on this bed."
+    },
+    "yzm_p1_firmness_decrease": {
+      "message": "This decrease is too large for at least one selected zone. Use a smaller decrease."
+    },
+    "yzm_p1_memory_empty": {
+      "message": "Save a position for this layout and side before recalling it."
+    },
+    "yzm_p1_fitting_timeout": {
+      "message": "The bed did not reach the next firmness fitting stage in time."
+    },
+    "yzm_p1_air_fill_days": {
+      "message": "Select weekdays to set the air-fill schedule, or turn Enabled off to clear it."
+    },
+    "yzm_p1_alarm_days": {
+      "message": "Select at least one weekday to enable this bed's wake alarm."
     }
   },
   "issues": {

@@ -19,6 +19,7 @@ from .const import BED_TYPE_DIAGNOSTIC, CONF_BED_TYPE, SUPPORTED_BED_TYPES
 from .detection import resolve_bed_type_choice
 from .discovery_hints import ServiceHint, first_pass, service_bed_types
 from .profile_review import suggested_apps
+from .profiles import yzm_p1
 
 
 def connected_service_uuids(runtime: object) -> tuple[str, ...]:
@@ -54,6 +55,18 @@ def fitting_app_choices(
     if info is not None:
         for hint in first_pass(info).hints:
             (shared if isinstance(hint, ServiceHint) else named).update(hint.bed_types)
+    if (
+        isinstance(address, str)
+        and not yzm_p1.APPS.keys() <= shared
+        and (all_info := bluetooth.async_last_service_info(hass, address, connectable=False))
+        is not None
+        and any(
+            bed_type in yzm_p1.APPS
+            for hint in first_pass(all_info).hints
+            for bed_type in hint.bed_types
+        )
+    ):
+        shared.update(yzm_p1.APPS)
     saved = data.get(CONF_BED_TYPE)
     choices = [
         *suggested_apps(hass, data),
@@ -66,4 +79,11 @@ def fitting_app_choices(
         if choice != saved
         and (bed_type := resolve_bed_type_choice(choice)[0]) in SUPPORTED_BED_TYPES
         and bed_type != BED_TYPE_DIAGNOSTIC
+        and (
+            bed_type not in yzm_p1.APPS
+            or yzm_p1.receiver_version(
+                hass, bed_type, address if isinstance(address, str) else None,
+            )
+            is not None
+        )
     ]

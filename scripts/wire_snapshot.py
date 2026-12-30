@@ -2360,6 +2360,7 @@ class Coordinator:
         self.starcode_app_retained_state = None
         self.furnimove_widget_state = (False, None, None)
         self.rize_home_source = "button"
+        self.yzm_p1_lift_inhibited = False
         self.okin_cb = None
         self.client: Any = None
         self.wire_startup: list[StartupStep] = list(wire_startup.DEFAULT_START)

@@ -8523,3 +8523,145 @@ best_mattress_after_sales:
     confirmed:
       selector:
         boolean:
+
+yzm_p1_lift:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [raise, lower, set, flat, sleep, get_up, relax, tv, reading]
+    scope:
+      required: true
+      selector:
+        select:
+          options: [all, left, right, head, foot, left_head, left_foot, right_head, right_foot]
+    level:
+      selector:
+        number:
+          min: 0
+          max: 255
+          step: any
+
+yzm_p1_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [increase, decrease, set]
+    scope:
+      required: true
+      selector:
+        select:
+          options: [all, left, right, head_foot, waist, left_head_foot, right_head_foot, left_waist, right_waist]
+    level:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: any
+
+yzm_p1_heat:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    level:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 5
+          step: any
+          mode: box
+
+yzm_p1_fit:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    mattress_side:
+      required: true
+      selector:
+        select:
+          options: [left, right]
+    level:
+      selector:
+        number:
+          min: 15
+          max: 85
+    weight:
+      selector:
+        number:
+          min: 10
+          max: 500
+          step: 0.1
+          mode: box
+    age:
+      selector:
+        number:
+          min: 5
+          max: 120
+          mode: box
+    alternative:
+      selector:
+        boolean:
+    sleep_position:
+      selector:
+        number:
+          min: 0
+          max: 2
+    cycles:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 3
+    confirmed:
+      required: true
+      selector:
+        boolean:
+
+yzm_p1_air_fill:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    hour:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+    minute:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 59
+    enabled:
+      selector:
+        boolean:
+    weekdays:
+      selector:
+        select:
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          multiple: true

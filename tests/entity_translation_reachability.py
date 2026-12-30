@@ -99,11 +99,13 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.config_flow import _motor_count_options
     from custom_components.adjustable_bed.const import (
         BED_TYPE_BANVILLE,
+        BED_TYPE_CISLEEP,
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
         BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_KEESON,
         BED_TYPE_LP_COMFORT,
+        BED_TYPE_MINDCLOUD,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
@@ -250,6 +252,14 @@ async def factory_controllers() -> list[BedController]:
 
             for prefix in choices(bed_type):
                 controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
+            continue
+        if bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+            # These versions determine which zone and traction entities exist.
+            for name in ("YZM_02", "YZM_03"):
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data[CONF_BLE_DEVICE_NAME] = name
+                for variant in get_variants_for_bed_type(bed_type) or ():
+                    controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
             continue
         if bed_type == "sleep_spa":
             for name, product in (("STAR254255", "s5000"), ("STAR254257", "s5000"),
