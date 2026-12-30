@@ -1747,7 +1747,7 @@ def _requires_memory_preparation(spec: ControllerButtonSpec | None) -> bool:
 def _needs_confirmed_stop_check(spec: ControllerButtonSpec | None) -> bool:
     return _requires_memory_preparation(spec) or (
         spec is not None and spec.requires_confirmation
-        and (spec.save_preset_slot is not None or spec.card.role is CardRole.SAVE)
+        and (spec.save_preset_slot is not None or spec.card.role is CardRole.SAVE or spec.confirm_selected_target)
     )
 
 
@@ -1991,7 +1991,9 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             return None
         from .services import _Selection
 
-        return _Selection.capture([self._confirmation_target()])
+        return _Selection.capture(
+            [self._confirmation_target()], confirm_target=self._spec.confirm_selected_target,
+        )
 
     async def async_press_confirmed(
         self, confirmed: bool, *, selection: _Selection | None = None,
@@ -2437,11 +2439,13 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     def capture_confirmed_stop(self) -> _Selection | None:
         """Stamp both destinations before HA schedules the confirmed button."""
-        if not _needs_confirmed_stop_check(self._spec):
+        if self._spec is None or not _needs_confirmed_stop_check(self._spec):
             return None
         from .services import _Selection
 
-        return _Selection.capture([(self._coordinator, SIDE_BOTH)])
+        return _Selection.capture(
+            [(self._coordinator, SIDE_BOTH)], confirm_target=self._spec.confirm_selected_target,
+        )
 
     async def async_press_confirmed(
         self, confirmed: bool, *, selection: _Selection | None = None,

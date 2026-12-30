@@ -12,6 +12,7 @@ import voluptuous as vol
 from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
+from homeassistant.core import Context
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -379,7 +380,7 @@ def test_receiver_snapshot_pins_queries_global_stop_and_timer_feedback(instant: 
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
-async def test_numbered_save_requires_confirmation_in_ha_services(hass):
+async def test_numbered_save_requires_confirmation_in_ha_services(hass, hass_admin_user):
     coordinator, controller, client, _, _ = await _connected(hass, _data(), b"STAR")
     entry = coordinator.entry
     hass.config.components.add(const.DOMAIN)
@@ -442,6 +443,44 @@ async def test_numbered_save_requires_confirmation_in_ha_services(hass):
             )
         assert _writes(client)[0] == "5a010410309501a5"
         assert _writes(client)[-3:] == ["5a010310300fa5"] * 3
+
+        # The selector routes this same button to a different physical side.
+        selector = next(
+            entity for entity in _select_entities_for(hass, coordinator)
+            if entity.unique_id.endswith("_adjustable_bed_side")
+        )
+        selector.hass = hass
+        get_user = hass.auth.async_get_user
+
+        async def switch_side(user_id):
+            await selector.async_select_option("Right")
+            return await get_user(user_id)
+
+        async def confirm_after_switch(entity_id):
+            await selector.async_select_option("Left")
+            client.write_gatt_char.reset_mock()
+            with patch.object(hass.auth, "async_get_user", switch_side), virtual_clock():
+                await hass.services.async_call(
+                    const.DOMAIN, "press_confirmed", {"entity_id": entity_id, "confirmed": True},
+                    context=Context(user_id=hass_admin_user.id), blocking=True,
+                )
+
+        reset = registry.async_get_entity_id(
+            "button", const.DOMAIN, coordinator.entity_unique_id("adjustable_bed_reset_memory")
+        )
+        assert reset is not None
+        for action_id in (save, reset):
+            with raises_key("bed_changed"):
+                await confirm_after_switch(action_id)
+            client.write_gatt_char.assert_not_awaited()
+
+        # An explicitly addressed shortcut does not use the selector.
+        fixed = registry.async_get_entity_id(
+            "button", const.DOMAIN, coordinator.entity_unique_id("adjustable_bed_voice_left_save_memory_1")
+        )
+        assert fixed is not None
+        await confirm_after_switch(fixed)
+        assert _writes(client)[1:] == ["5a010410409401a5"] * 2
     finally:
         await hass.config_entries.async_unload_platforms(entry, (Platform.BUTTON,))
         await coordinator.async_shutdown()
@@ -508,6 +547,27 @@ async def test_split_button_revalidates_after_reconnect_to_the_long_table(hass, 
             else:
                 await button.async_press()
         assert replacement is not None
+        replacement.write_gatt_char.assert_not_awaited()
+    finally:
+        await co.async_shutdown()
+
+
+async def test_confirmed_save_cannot_acquire_a_side_on_reconnect(hass):
+    co, _, _, _, _ = await _connected(hass, _data(), b"STAR\0")
+    co.entry.mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(const.DOMAIN, {})[co.entry.entry_id] = co
+    button = next(
+        entity for entity in _button_entities_for(hass, co)
+        if entity.unique_id.endswith("_adjustable_bed_save_zero_g")
+    )
+    button.hass = hass
+    try:
+        selection = button.capture_confirmed_stop()
+        assert selection is not None
+        await co.async_disconnect(reason="idle_timeout")
+        _, replacement, _, _ = await _attach_link(co, b"STAR")
+        with virtual_clock(), raises_key("bed_changed"):
+            await button.async_press_confirmed(True, selection=selection)
         replacement.write_gatt_char.assert_not_awaited()
     finally:
         await co.async_shutdown()

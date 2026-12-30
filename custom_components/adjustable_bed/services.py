@@ -1279,18 +1279,27 @@ class _Selection:
     stops: tuple[int, ...]
     primary_feature: str | None = None
     check_batch: Callable[[], None] | None = None
+    app_targets: tuple[tuple[BedChild, str], ...] = ()
 
     @classmethod
     def capture(
         cls, targets: Sequence[tuple[BedTarget, str]], *, primary_feature: str | None = None,
+        confirm_target: bool = False,
     ) -> _Selection:
         children = tuple(tuple(_command_targets(parent, side)) for parent, side in targets)
+        # A receiver can address two sides through one unchanged Save button.
+        app_targets = tuple(
+            (child, target) for group in children for child in group
+            if isinstance(controller := child.capability_controller, BedController)
+            and (target := controller.memory_confirmation_target) is not None
+        ) if confirm_target else ()
         return cls(
             tuple(targets),
             children,
             tuple(_pair_mode(parent) for parent, _ in targets),
             _stop_marks(targets, children),
             primary_feature,
+            app_targets=app_targets,
         )
 
     def stopped(self) -> bool:
@@ -1300,6 +1309,10 @@ class _Selection:
     def require_running(self) -> None:
         if self.stopped():
             raise invalid("action_stopped")
+        for child, target in self.app_targets:
+            controller = child.capability_controller
+            if controller is None or controller.memory_confirmation_target != target:
+                raise _bed_changed()
         if self.check_batch is not None:
             self.check_batch()
 
@@ -1638,7 +1651,9 @@ async def async_save_preset(
 
     targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
-    selection = button_selection or _Selection.capture(targets, primary_feature="favorites")
+    selection = button_selection or _Selection.capture(
+        targets, primary_feature="favorites", confirm_target=confirmed,
+    )
     multi_receiver = len({child.operation_identity for group in selection.children for child in group}) > 1
 
     def may_save_motionflex(child: BedChild) -> bool:
@@ -1684,7 +1699,7 @@ async def async_save_preset(
             probe.update(group)
         elif batch:
             linked.update(group)
-    guard_selection = button_selection is not None or batch or motionflex and (
+    guard_selection = button_selection is not None or bool(selection.app_targets) or batch or motionflex and (
         multi_receiver or confirmed and any(isinstance(parent, PairedBedCoordinator) for parent, _ in targets)
     )
 
