@@ -415,7 +415,7 @@ async def test_all_routes_through_home_assistant(
             state.REGIONS,
             state.LABELS,
         ):
-            assert redacted[key] != runtime.controller_state[key]
+            assert redacted[key] == f"<{type(runtime.controller_state[key]).__name__}>"
     controller = runtime.controller
     notify(receiver, bytearray(_message("F5", "Start")))
     await controller.stop_notify()
@@ -450,9 +450,11 @@ def test_fragment_gate_and_log_demultiplexing():
     assert not list(parser.feed(b'de":"F1","data":"Start"}\r'))
     assert not list(parser.feed(b"\n"))
     assert list(parser.feed(_message("F1", "End"))) == [("F1", "Start"), ("F1", "End")]
-    assert list(parser.feed(_message("M3", "on") + b"LOGSTARTS0")) == [("M3", "on")]
+    assert list(parser.feed(_message("M3", "on") + b"LOG")) == [("M3", "on")]
+    assert not list(parser.feed(b"STARTS0"))
     assert not list(parser.feed(_message("F1", "Start")))
-    assert list(parser.feed(b"LOGEND" + _message("A8", 2))) == [("A8", 2)]
+    assert not list(parser.feed(b"LOGE"))
+    assert list(parser.feed(b"ND" + _message("A8", 2))) == [("A8", 2)]
     for special in (
         b"C",
         b"\x18",
@@ -505,14 +507,15 @@ async def test_reconnect_rechecks_name_and_link_and_fragments_writes(hass):
         "031e0d0a",
     ]
     co.connection_generation += 1
+    client.write_gatt_char.reset_mock()
     co.handle_controller_state_updates.reset_mock()
     callback(notify, bytearray(_message("M3", "on")))
     co.handle_controller_state_updates.assert_not_called()
     with pytest.raises(BedNotConnectedError):
         await ctrl.adjust_cells([33], "lower", "low")
+    client.write_gatt_char.assert_not_called()
     client.start_notify.side_effect = BleakError("subscription failed")
     await ctrl.start_notify()
-    client.write_gatt_char.reset_mock()
     await ctrl.controller_button_specs[0].press_fn(ctrl)
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
         "234631260d",

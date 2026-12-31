@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import struct
 from collections.abc import Iterable, Iterator
 from typing import Final
@@ -14,6 +15,7 @@ NOTIFY: Final = "0000fff1-0000-1000-8000-00805f9b34fb"
 CELL_ORDER: Final = (*range(1, 33, 2), *range(2, 33, 2), 33)
 _STRENGTH: Final = {"raise": (1, (10, 30, 100)), "lower": (2, (3, 5, 10))}
 _MAX_BUFFER: Final = 16384
+_LOG_MARKER: Final = re.compile(rb"LOGSTART|LOGEND")
 _INVALID_NUMBER: Final = b"Invalid Number ! ==> The number should be either 1, 2, 3 or 4\r"
 
 
@@ -79,29 +81,41 @@ class Stream:
 
     def __init__(self) -> None:
         self._tail = b""
+        self._marker_prefix = b""
         # An empty buffer means LOGSTART arrived in its own notification.
         self._log: bytearray | None = None
 
     def feed(self, chunk: bytes) -> Iterator[tuple[str | None, object]]:
         if self._log is None and (chunk in (b"C", b"\x18") or _INVALID_NUMBER in chunk):
             return
-        if b"LOGSTART" in chunk:
-            chunk, _, start = chunk.partition(b"LOGSTART")
-            if not chunk or self._log is None:
+        chunk = self._marker_prefix + chunk
+        self._marker_prefix = b""
+        start = 0
+        for marker in _LOG_MARKER.finditer(chunk):
+            yield from self._consume(chunk[start : marker.start()])
+            start = marker.end()
+            if marker[0] == b"LOGSTART":
                 self._log = bytearray()
-            self._log.extend(start)
-        elif b"LOGEND" in chunk:
-            end, _, chunk = chunk.partition(b"LOGEND")
-            records = _records(bytes(self._log or b"") + end)
-            self._log = None
-            if records:
-                yield None, records
-        elif self._log is not None:
-            self._log.extend(chunk)
-            chunk = b""
-        if self._log is not None and len(self._log) > _MAX_BUFFER:
-            self._log = None
+            elif self._log is not None:
+                records = _records(bytes(self._log))
+                self._log = None
+                if records:
+                    yield None, records
+        # Keep only a possible marker prefix, even across several short callbacks.
+        chunk = chunk[start:]
+        last = chunk.rfind(b"L")
+        if last >= 0 and (b"LOGSTART".startswith(chunk[last:]) or b"LOGEND".startswith(chunk[last:])):
+            self._marker_prefix = chunk[last:]
+            chunk = chunk[:last]
+        yield from self._consume(chunk)
+
+    def _consume(self, chunk: bytes) -> Iterator[tuple[str | None, object]]:
         if not chunk:
+            return
+        if self._log is not None:
+            self._log.extend(chunk)
+            if len(self._log) > _MAX_BUFFER:
+                self._log = None
             return
         self._tail += chunk
         if len(self._tail) > _MAX_BUFFER:
