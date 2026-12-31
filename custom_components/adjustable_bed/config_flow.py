@@ -402,6 +402,7 @@ from .const import (
     BED_TYPE_SLEEPYQ,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTOFFICE,
     BED_TYPE_SOFASIS_HOME,
@@ -772,6 +773,7 @@ _ROLE_CHECK_TYPES: Final = (
     BED_TYPE_NEUMA,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_SPA,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_SMARTOFFICE,
     BED_TYPE_TEC_MOON,
     BED_TYPE_VISPRING,
@@ -1876,6 +1878,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_SLEEP_SPA,
         BED_TYPE_TEC_MOON,
         BED_TYPE_SMART_AIR_BED,
+        BED_TYPE_SMART_MATTRESS_PRO,
         *PV20_BED_TYPES,
         BED_TYPE_TSI_RFP,
         BED_TYPE_MORPHEUS,
@@ -2603,6 +2606,8 @@ def _configure_questions(
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT, BED_TYPE_SIMMONS_PLUS,
         # Setup and Reconfigure identify the Gen2 receiver before offering split head.
         BED_TYPE_LEGGETT_GEN2,
+        # Only Setup and Reconfigure qualify the mattress name and writer.
+        BED_TYPE_SMART_MATTRESS_PRO,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):
@@ -3979,6 +3984,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             select_link(client, data[CONF_ADDRESS])
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMART_MATTRESS_PRO:
+            from .beds.smart_mattress_pro.controller import select_channels
+
+            select_channels(client, data[CONF_ADDRESS])
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
             from .beds.smartoffice import resolve_receiver
 
@@ -4188,6 +4198,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Import what the staged route's family check reads, off the event loop."""
         if richmat_blbm.is_route(data.get(CONF_BED_TYPE), data.get(CONF_PROTOCOL_VARIANT)):
             await async_import_modules(self.hass, "beds.richmat_blbm")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SMART_MATTRESS_PRO:
+            await async_import_modules(self.hass, "beds.smart_mattress_pro.controller")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_SMARTOFFICE:
             await async_import_modules(self.hass, "beds.smartoffice")
@@ -6555,6 +6568,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # that happened to list a picked one is no preference.
             CONF_PREFERRED_ADAPTER: ADAPTER_AUTO,
         }
+        if bed_type == BED_TYPE_SMART_MATTRESS_PRO:
+            # Its peripheral name is the owner's hardware code.
+            data[CONF_NAME] = "Smart Mattress Pro"
         if bed_type == BED_TYPE_SOLACE and info is not None and info.name:
             data[CONF_BLE_DEVICE_NAME] = info.name
         _okin_receiver_cadence(data, bed_type, variant)
@@ -10993,6 +11009,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             elif bed_type == BED_TYPE_AI_MATTRESS:
                 report.error = str(BedNotConnectedError("ai_mattress_receiver"))
             _LOGGER.debug("Skipping the capability probe for %s: %s", address, evidence.status)
+            return report
+        if bed_type == BED_TYPE_SMART_MATTRESS_PRO and (
+            self._pending_entry is None or migration_check is None
+            or device.address.casefold() != address.casefold()
+            or not device.name or device.name != self._pending_entry.get(CONF_BLE_DEVICE_NAME)
+        ):
+            report.error = str(BedNotConnectedError("smart_mattress_pro_gatt"))
             return report
         if is_smartlife and device.address.casefold() != address.casefold():
             return report

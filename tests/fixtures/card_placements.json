@@ -9720,6 +9720,15 @@
  "select:smart_comfort_seat": {
   "card_section": "utility"
  },
+ "select:smart_mattress_range": {
+  "card_section": "firmness"
+ },
+ "select:smart_mattress_turn_hold": {
+  "card_section": "firmness"
+ },
+ "select:smart_mattress_wave_hold": {
+  "card_section": "firmness"
+ },
  "select:smart_sleep_antisnore": {
   "card_section": "utility"
  },
@@ -12356,6 +12365,36 @@
  "sensor:smart_comfort_model": {
   "card_section": "hidden"
  },
+ "sensor:smart_mattress_activity": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_cell_peak": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_height": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_history": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_posture": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_programs": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_support_count": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_surface_peak": {
+  "card_section": "hidden"
+ },
+ "sensor:smart_mattress_weight": {
+  "card_section": "hidden"
+ },
  "sensor:smart_sleep_ai_score": {
   "card_section": "hidden"
  },
@@ -13980,6 +14019,9 @@
  },
  "switch:smart_comfort_read": {
   "card_section": "lighting"
+ },
+ "switch:smart_mattress_turning": {
+  "card_section": "firmness"
  },
  "switch:smart_sleep_child_mode": {
   "card_section": "utility"

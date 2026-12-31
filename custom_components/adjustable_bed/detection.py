@@ -352,6 +352,7 @@ from .const import (
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTOFFICE,
@@ -1037,6 +1038,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
+    BED_TYPE_SMART_MATTRESS_PRO: "Smart Mattress Pro (智能床垫专业版)",
     "smart_zone_bed": "Smart Zone Bed app",
     BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire / Digital Sleep (air mattress)",
     "tsi_rfp": "TSI RFP app",
@@ -2432,6 +2434,14 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             # insufficient to list the device in a new setup.
             return DetectionResult(None, 0.0, ["name:unconfirmed_richmat_word_prefix"])
     _offer_blbm(service_info, first, result)
+    # FFF0 cannot identify this mattress. Offer it only on the ambiguous app picker.
+    if (
+        result.bed_type is not None and result.confidence < 0.7
+        and first.service(BED_TYPE_SMART_MATTRESS_PRO)
+        and getattr(getattr(service_info, "device", None), "name", None)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SMART_MATTRESS_PRO]
     return result
 
 

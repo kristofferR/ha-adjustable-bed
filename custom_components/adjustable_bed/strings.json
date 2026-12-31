@@ -1435,6 +1435,7 @@
     },
     "error": {
       "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
+      "smart_mattress_pro_receiver": "Wake the mattress and enter its exact Bluetooth name from Smart Mattress Pro. Check the capital letters and selected device.",
       "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
@@ -2898,6 +2899,7 @@
       }
     },
     "error": {
+      "smart_mattress_pro_receiver": "Wake the mattress and enter its exact Bluetooth name from Smart Mattress Pro. Check the capital letters and selected device.",
       "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "linak_support_unavailable": "The selected support receiver is no longer available. Choose another standalone Bed Control 6.2 receiver or leave it unassigned.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
@@ -8355,6 +8357,36 @@
       "sleep_smarter_firmware": {
         "name": "Firmware version"
       },
+      "smart_mattress_cell_peak": {
+        "name": "Highest cell pressure"
+      },
+      "smart_mattress_surface_peak": {
+        "name": "Highest surface pressure"
+      },
+      "smart_mattress_support_count": {
+        "name": "Cells supporting the body"
+      },
+      "smart_mattress_posture": {
+        "name": "Body position"
+      },
+      "smart_mattress_height": {
+        "name": "Height"
+      },
+      "smart_mattress_weight": {
+        "name": "Weight"
+      },
+      "smart_mattress_mode": {
+        "name": "Mattress mode"
+      },
+      "smart_mattress_activity": {
+        "name": "Mattress activity"
+      },
+      "smart_mattress_programs": {
+        "name": "Available programs"
+      },
+      "smart_mattress_history": {
+        "name": "Last pressure record"
+      },
       "cnzxa_status": {
         "name": "Bed activity"
       },
@@ -12423,6 +12455,9 @@
       "teralife_quantilife": {
         "name": "Quantilife"
       },
+      "smart_mattress_turning": {
+        "name": "Automatic turning"
+      },
       "cnzxa_snore": {
         "name": "Anti-snore"
       },
@@ -16093,6 +16128,37 @@
           "30": "30 minutes"
         }
       },
+      "smart_mattress_range": {
+        "name": "Movement range",
+        "state": {
+          "normal": "Normal",
+          "small": "Small"
+        }
+      },
+      "smart_mattress_turn_hold": {
+        "name": "Turn hold time",
+        "state": {
+          "0": "0 min",
+          "10": "10 min",
+          "30": "30 min",
+          "45": "45 min",
+          "60": "60 min",
+          "90": "90 min",
+          "120": "120 min"
+        }
+      },
+      "smart_mattress_wave_hold": {
+        "name": "Wave hold time",
+        "state": {
+          "0": "0 min",
+          "10": "10 min",
+          "30": "30 min",
+          "45": "45 min",
+          "60": "60 min",
+          "90": "90 min",
+          "120": "120 min"
+        }
+      },
       "cnzxa_zone": {
         "name": "Time zone"
       },
@@ -19097,6 +19163,25 @@
         "sensitivity": {
           "name": "Sensitivity",
           "description": "How easily snoring makes the bed react."
+        }
+      }
+    },
+    "smart_mattress_pro_adjust_cells": {
+      "name": "Adjust mattress cells",
+      "description": "Raise or lower selected air cells on one Smart Mattress Pro mattress with a single tap. There is no Bluetooth stop command.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress"
+        },
+        "cells": {
+          "name": "Air cells",
+          "description": "Choose one or more cells in the order shown by the app. Each row has two consecutive numbers. Cell 33 is on its own."
+        },
+        "direction": {
+          "name": "Direction"
+        },
+        "strength": {
+          "name": "Strength"
         }
       }
     },
@@ -26130,6 +26215,9 @@
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
     },
+    "smart_mattress_pro_gatt": {
+      "message": "Check that the selected mattress has the exact Bluetooth name and control channel used by Smart Mattress Pro."
+    },
     "cnzxa_gatt": {
       "message": "Check the selected ZXA layout, receiver name and Bluetooth characteristics."
     },
@@ -30465,6 +30553,19 @@
   },
   "selector": {
     "leisi_snore_sensitivity": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    },
+    "smart_mattress_direction": {
+      "options": {
+        "raise": "Raise",
+        "lower": "Lower"
+      }
+    },
+    "smart_mattress_strength": {
       "options": {
         "low": "Low",
         "medium": "Medium",

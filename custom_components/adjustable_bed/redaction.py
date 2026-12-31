@@ -20,9 +20,11 @@ from .codec import zleep
 from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_STAGEHANDS,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
+    CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
     CONF_CHEERS_SMART_BUTLER_RECEIVER,
     CONF_DEWERT_SMART_REMOTE_RECEIVER,
@@ -143,6 +145,7 @@ _HEALTH_KEY = re.compile(
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
     r"|bed_exit|leave_bed|body_move|body_movements?|body_revolve|snore_duration|snore_count|snore_minutes"
     r"|movement_samples|motion_window|smartlife|(?:king_care|sleepyq)_[a-z_]+_pressure|aireloom_adapt|ibedflex|auto_pilot_2|emma_motion_posture|homelink_(?:weight|sleep_depth|sleep_state)"
+    r"|smart_mattress|cell_pressures|surface_pressures|support_cells|pressure_history|program_names"
     r"|(?:side_[12]_pressure|suta_(?:left|right)_pressure(?:_chart)?)"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
@@ -184,9 +187,23 @@ def configured_ergo_wellness_ids(hass: HomeAssistant) -> set[str]:
     }
 
 
-def _bed_id_pattern(ids: Iterable[str]) -> re.Pattern[str] | None:
-    values = sorted(set(ids) - {""}, key=len, reverse=True)
-    return re.compile("|".join(map(re.escape, values)), re.IGNORECASE) if values else None
+def _bed_id_pattern(ids: Iterable[str], hass: HomeAssistant | None) -> re.Pattern[str] | None:
+    values = set(ids) - {""}
+    names: set[str] = set()
+    if hass is not None:
+        values.update(configured_ergo_wellness_ids(hass))
+        # The advertised name repeats the hardware code the owner entered.
+        names = {
+            name
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.data.get(CONF_BED_TYPE) == BED_TYPE_SMART_MATTRESS_PRO
+            and isinstance(name := entry.data.get(CONF_BLE_DEVICE_NAME), str) and name
+        }
+    patterns = [re.escape(value) for value in sorted(values, key=len, reverse=True)]
+    patterns.extend(
+        rf"(?<!\w){re.escape(name)}(?!\w)" for name in sorted(names, key=len, reverse=True)
+    )
+    return re.compile("|".join(patterns), re.IGNORECASE) if patterns else None
 
 
 def _redact(data: Any, keys: set[str], bed_ids: re.Pattern[str] | None, depth: int) -> Any:
@@ -215,18 +232,22 @@ def _redact(data: Any, keys: set[str], bed_ids: re.Pattern[str] | None, depth: i
     return data
 
 
-def redact_data(data: Any, *, ergo_wellness_ids: Iterable[str] = ()) -> Any:
+def redact_data(
+    data: Any, *, hass: HomeAssistant | None = None, ergo_wellness_ids: Iterable[str] = (),
+) -> Any:
     """Redact the diagnostics download.
 
     Removes names, typed text, serials and credentials, keeps only the
     manufacturer prefix of every Bluetooth address and hides health readings.
     """
-    return _redact(data, KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids), 0)
+    return _redact(data, KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids, hass), 0)
 
 
-def redact_bundle(data: Any, *, ergo_wellness_ids: Iterable[str] = ()) -> Any:
+def redact_bundle(
+    data: Any, *, hass: HomeAssistant | None = None, ergo_wellness_ids: Iterable[str] = (),
+) -> Any:
     """Redact a support bundle: the diagnostics policy, but device names stay."""
-    return _redact(data, _BUNDLE_KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids), 0)
+    return _redact(data, _BUNDLE_KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids, hass), 0)
 
 
 def names_pattern(names: Iterable[str]) -> re.Pattern[str] | None:

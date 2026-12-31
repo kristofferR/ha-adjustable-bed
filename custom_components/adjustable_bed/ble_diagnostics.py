@@ -399,7 +399,7 @@ class BLEDiagnosticRunner:
             return False
         if (
             self.coordinator and self.coordinator.address.upper() == self.address
-            and self.coordinator.bed_type == "cnzxa"
+            and self.coordinator.bed_type in ("cnzxa", "smart_mattress_pro")
         ):
             return True
         services = self._safe_services()

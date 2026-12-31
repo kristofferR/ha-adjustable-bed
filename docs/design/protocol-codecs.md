@@ -1451,6 +1451,14 @@ The profile resolves that scale by receiver name and live response. Its
 stream has its own SP2 layouts, rotating updates and memory flags, so the
 Smart Zone Bed decoder and selectors stay unchanged.
 
+## Smart Mattress Pro
+
+[Smart Mattress Pro](../beds/smart-mattress-pro.md) shares the ZXA GATT
+channels. The sequence-numbered ZXA codec cannot emit the CRLF-terminated
+text commands or the five seven-bit masks of an air-cell adjustment. The
+dedicated codec also restores pressure samples to screen order and separates
+diagnostic blocks from JSON. One MED profile covers all hardware versions.
+
 ## Sleep Smarter and the Lenart wall bed
 
 [Sleep Smarter](../beds/sleep-smarter.md) is an Ormatek app, but its 20-byte frames

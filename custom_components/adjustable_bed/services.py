@@ -5340,6 +5340,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
     from .beds.sleepyq.services import register_services as register_sleepyq_services
+    from .beds.smart_mattress_pro.services import (
+        register_services as register_smart_mattress_pro_services,
+    )
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.stagehands.services import register_services as register_stagehands_services
@@ -5465,6 +5468,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_onlysnore_services,
         register_taly_services,
         register_cnzxa_services,
+        register_smart_mattress_pro_services,
         register_fitbed_services,
         register_glamour_services,
         register_heka_services,

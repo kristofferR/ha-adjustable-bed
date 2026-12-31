@@ -2715,6 +2715,35 @@ def smart_air_bed_cases() -> Iterator[Case]:
         )
 
 
+def smart_mattress_pro_cases() -> Iterator[Case]:
+    """One selection and every setting on all three MED hardware branches."""
+    from custom_components.adjustable_bed.codec.smart_mattress_pro import adjust
+    from custom_components.adjustable_bed.profiles.smart_mattress_pro import (
+        PRESETS,
+        SETTINGS,
+        STRENGTHS,
+        TURN,
+    )
+
+    def cells(controller: Any) -> Iterator[Operation]:
+        for direction in ("raise", "lower"):
+            for strength in STRENGTHS:
+                yield f"{direction}:{strength}", functools.partial(
+                    controller.adjust_cells, [1, 33], direction, strength
+                )
+
+    rows = {
+        **{preset.key: preset.frame() for preset in PRESETS},
+        **{f"{s.key}:{v}": s.frame(v) for s in (*SETTINGS, TURN) for v in s.options},
+        **{
+            f"{d}:{strength}": adjust([1, 33], d, level)
+            for d in ("raise", "lower") for level, strength in enumerate(STRENGTHS)
+        },
+    }
+    for sid in scenario_ids("smart_mattress_pro"):
+        yield Case("smart_mattress_pro", sid, scenario(sid), rows, family_actions=cells)
+
+
 def intex_cases() -> Iterator[Case]:
     """Run every key pair for each screen, including the shared Stop route."""
     from custom_components.adjustable_bed.profiles.intex import PROFILES
@@ -4016,6 +4045,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     relax_remote_cases,
     smart_air_bed_cases,
     intex_cases,
+    smart_mattress_pro_cases,
     smartlife_cases,
     fangchuibo_cases,
     king_care_cases,
