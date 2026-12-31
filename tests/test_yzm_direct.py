@@ -253,6 +253,15 @@ async def test_ldfy_incompatible_name_or_characteristics(launch, name, gatt):
     await launch(FLY, "mirrored", name, supported=False, gatt=gatt)
 
 
+@pytest.mark.parametrize("services", [
+    {O_SERVICE: [O_NOTIFY], O_ALT: [O_WRITE]},
+    {O_ALT: [O_WRITE], O_SERVICE: [O_WRITE, O_NOTIFY]},
+])
+async def test_ldfy_requires_both_channels_on_the_first_matching_okin_service(launch, services):
+    gatt = {"services": services, "properties": {O_WRITE: ["write"], O_NOTIFY: ["notify"]}}
+    await launch(FLY, "mirrored", "OKIN", supported=False, gatt=gatt)
+
+
 @pytest.mark.parametrize("route", [FLY, O_SERVICE, O_ALT])
 @pytest.mark.parametrize("layout", LAYOUTS[:2])
 async def test_ldfy_save_and_recall_two_local_positions(launch, route, layout):

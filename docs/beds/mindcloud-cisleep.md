@@ -432,8 +432,11 @@ Choose **乐德飞翼 app (LDFY, iOS)**, then one head and foot or independent
 heads with a shared foot. Bluetooth names starting with YZM, LF or Z012
 use P1 when they contain an underscore or have no delimiter. A hyphen
 without an underscore selects an unsupported receiver. ECBed and OKIN
-names require the matching channels in [Transports](#transports). The lamp,
-motor and schedule features of other apps on those services do not apply.
+names require the matching channels in [Transports](#transports). For OKIN,
+LDFY uses the first matching service the receiver lists. That service must
+provide both channels. Setup rejects receivers that split them across
+services. The lamp, motor and schedule features of other apps on those
+services do not apply.
 
 #### Controls
 
