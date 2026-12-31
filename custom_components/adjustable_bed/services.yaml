@@ -8187,6 +8187,32 @@ auto_pilot_2:
       selector:
         boolean:
 
+smart_mattress_pro_adjust_cells:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    cells:
+      required: true
+      selector:
+        select:
+          multiple: true
+          options: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33"]
+    direction:
+      required: true
+      selector:
+        select:
+          options: [raise, lower]
+          translation_key: smart_mattress_direction
+    strength:
+      default: low
+      selector:
+        select:
+          options: [low, medium, high]
+          translation_key: smart_mattress_strength
+
 cnzxa_sleep_report:
   name: ZXA sleep report
   description: Read one report from the connected bed. Only administrators can request the private response.

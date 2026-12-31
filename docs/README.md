@@ -136,6 +136,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sleepy's Elite](beds/sleepys.md) | The MFRM Sleepy's Elite app and the BOX15, BOX24 and BOX25 receivers | |
 | [SleepyQ](beds/sleepyq.md) | Air bed firmness, lift positions, anti-snore and wake-up alarms | Shared |
 | [Smart Comfort seats](beds/smart-comfort.md) | Smart Comfort by SYNARGY and Smart Comfort (SYNERGY) | |
+| [Smart Mattress Pro](beds/smart-mattress-pro.md) | 智能床垫专业版 air mattresses with 33 cells, turning, wave and pressure readings | |
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE, 6ZONE, [Saatva Solaire and Digital Sleep](beds/smart-zone-bed.md#saatva-solaire) and [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
 | [SmartOffice](beds/smartoffice.md) | OKIN SmartOffice standing desks and TV mounts | |

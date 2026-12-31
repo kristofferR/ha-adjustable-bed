@@ -49,7 +49,6 @@ from .download import is_bundle_filename
 from .pairing import iter_children
 from .profile_decisions import async_profile_decision_history
 from .redaction import (
-    configured_ergo_wellness_ids,
     mentions_only,
     names_pattern,
     redact_bundle,
@@ -256,7 +255,7 @@ async def generate_support_bundle(
                 {**log, "message": names.sub(lambda match: "*" * len(match.group(0)), log["message"])}
                 for log in report[section]
             ]
-    return redact_bundle(report, ergo_wellness_ids=configured_ergo_wellness_ids(hass))
+    return redact_bundle(report, hass=hass)
 
 
 def _advertised_names(data: Any) -> Iterator[str]:

@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTOFFICE,
     BED_TYPE_SMATIC,
@@ -211,6 +212,7 @@ from .profiles.harlequin import receiver_advertisement as harlequin_receiver_adv
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .profiles.tec_moon import TEC_MOON
+from .redaction import REDACTED
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import delete_pairing_required_issue
@@ -925,6 +927,8 @@ class CoordinatorConnectionMixin:
             )
         if self._bed_type == BED_TYPE_SMARTLIFE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("smartlife_receiver")
+        if self._bed_type == BED_TYPE_SMART_MATTRESS_PRO and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("smart_mattress_pro_gatt")
         if self._bed_type == BED_TYPE_SMART_AIR_BED and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("smart_air_bed_receiver")
         if self._bed_type in PV20_BED_TYPES and client.address.casefold() != self.address.casefold():
@@ -989,7 +993,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
+                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, BED_TYPE_SMART_MATTRESS_PRO, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1597,11 +1601,12 @@ class CoordinatorConnectionMixin:
 
                 lookup_elapsed = time.monotonic() - attempt_start
                 attempt_details["lookup_elapsed_seconds"] = round(lookup_elapsed, 3)
+                private_name = self._bed_type == BED_TYPE_SMART_MATTRESS_PRO
                 connect_log(
                     "Device %s found in %.1fs (name: %s) via adapter: %s",
                     self._address,
                     lookup_elapsed,
-                    device.name or "Unknown",
+                    REDACTED if private_name else device.name or "Unknown",
                     device_source or "unknown",
                 )
                 if adapter_result.connectable is False:
@@ -1614,8 +1619,8 @@ class CoordinatorConnectionMixin:
                 _LOGGER.debug(
                     "Device details: address=%s, name=%s, details=%s",
                     device.address,
-                    device.name,
-                    getattr(device, "details", "N/A"),
+                    REDACTED if private_name else device.name,
+                    REDACTED if private_name else getattr(device, "details", "N/A"),
                 )
                 if device.name:
                     self._record_observed_ble_device_name(device.name)
@@ -1863,6 +1868,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_AEROFLEX,
                         BED_TYPE_SMARTLIFE,
                         BED_TYPE_SMART_AIR_BED,
+                        BED_TYPE_SMART_MATTRESS_PRO,
                         *PV20_BED_TYPES,
                         BED_TYPE_TSI_RFP,
                         BED_TYPE_MORPHEUS,
@@ -2023,7 +2029,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                             *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
+                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, BED_TYPE_SMART_MATTRESS_PRO, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

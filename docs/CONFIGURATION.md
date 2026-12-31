@@ -975,6 +975,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
 | Smart Bed (Glamour) | [Left or right receiver](beds/glamour.md#smart-bed) by Bluetooth name. One receiver controls both sides, with Left and Right controls on one address. |
 | Smart Bed and Smart Bed LEA | [Choose the bed type](beds/jiecang.md#smart-bed-and-smart-bed-lea) you picked in the app. It sets whether the bed has massage and a light. |
+| Smart Mattress Pro | Enter the [exact Bluetooth name](beds/smart-mattress-pro.md#setup) used by 智能床垫专业版 for the MED mattress. |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |
 | Sofasis | Choose **Sofasis Home app (also Sofasis Home Bluetooth)** for the main unit. Additional units [appear on their own](beds/sofasis.md#setup). The furniture cannot be combined into a pair. |
 | Softide | Choose the [local model and ordinary or care remote](beds/sleep-assistant.md#softide), exact Bluetooth name and sleep sensor selection. First-use massage initialization is optional and stored after completion. A/B labels never select physical Left/Right sides; Reading mode is a named preset, with no memory programming. |

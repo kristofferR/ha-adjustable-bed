@@ -286,6 +286,7 @@ from .const import (
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
+    BED_TYPE_SMART_MATTRESS_PRO,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTOFFICE,
@@ -5057,6 +5058,23 @@ def _nowsleep_seed(
     return {**data, CONF_PRODUCT_TYPE: choice} if choice else dict(data)
 
 
+def _smart_mattress_pro_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from homeassistant.components import bluetooth
+
+    from .codec.smart_mattress_pro import SERVICE
+
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    address = data.get(CONF_ADDRESS)
+    info = bluetooth.async_last_service_info(context.hass, address, connectable=True) if address else None
+    if (
+        not isinstance(address, str) or not isinstance(name, str) or not name.strip()
+        or info is None or info.address.casefold() != address.casefold()
+        or info.device.name != name or SERVICE not in {s.lower() for s in info.service_uuids}
+    ):
+        return {CONF_BLE_DEVICE_NAME: "smart_mattress_pro_receiver"}
+    return {}
+
+
 def _cnzxa_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -7109,6 +7127,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 pmt.LAYOUTS[pmt.DEFAULT_LAYOUT],
             ).motor_count,
         },
+    ),
+    BED_TYPE_SMART_MATTRESS_PRO: SetupProfile(
+        questions=(Question(CONF_BLE_DEVICE_NAME, text=True),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+        check=_smart_mattress_pro_check,
+        imports=("codec.smart_mattress_pro",),
     ),
     BED_TYPE_CNZXA: _asking(
         BED_TYPE_CNZXA,

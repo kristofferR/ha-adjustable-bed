@@ -49,7 +49,7 @@ from .paired_coordinator import PairedBedCoordinator
 from .pairing import get_child
 from .profile_decisions import async_profile_decision_history
 from .profiles.ai_zhimian import scan_hints
-from .redaction import configured_ergo_wellness_ids, redact_data
+from .redaction import redact_data
 from .runtime_data import entry_runtime
 
 
@@ -136,7 +136,7 @@ async def _async_paired_diagnostics(
         "profile_migration": entry.data.get(CONF_PROFILE_MIGRATION),
         "sides": sides,
     }
-    return redact_data(data, ergo_wellness_ids=configured_ergo_wellness_ids(hass))
+    return redact_data(data, hass=hass)
 
 
 async def async_get_config_entry_diagnostics(
@@ -308,4 +308,4 @@ async def async_get_config_entry_diagnostics(
     data["reachability"] = connection_reachability(hass, coordinator.address) if coordinator else None
 
     # Redact sensitive data (partial MAC redaction - keeps OUI for debugging)
-    return redact_data(data, ergo_wellness_ids=configured_ergo_wellness_ids(hass))
+    return redact_data(data, hass=hass)

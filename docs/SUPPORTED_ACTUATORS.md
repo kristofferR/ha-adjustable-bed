@@ -261,6 +261,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smart Bed (Jiecang) | [Smart Bed](beds/jiecang.md#smart-bed-and-smart-bed-lea) (Base, Base + Massage, Base + Massage + Night Lamp) |
 | Smart Bed LEA | [Smart Bed LEA](beds/jiecang.md#smart-bed-and-smart-bed-lea) (Ecstasy Bed and Opulence Bed) |
 | Smart Comfort | [Smart Comfort seats](beds/smart-comfort.md) |
+| Smart Mattress Pro | [智能床垫专业版](beds/smart-mattress-pro.md) |
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE), [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) (single and dual pumps) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
 | Sofasis | [Sofasis](beds/sofasis.md) sofa beds, recliners and bars |

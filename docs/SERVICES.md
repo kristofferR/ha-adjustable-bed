@@ -231,6 +231,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`lattoflex_apply_position`](#lattoflex_apply_position) | Apply Lattoflex drawing position | Move a Lattoflex bed to a drawing position. |
 | [`sensai_set_firmness`](#sensai_set_firmness) | Set SensAI mattress firmness | Set several mattress zones to one level. |
 | [`sensai_set_sleep_window`](#sensai_set_sleep_window) | Set SensAI sleep window | Set sleep and wake times for one side. |
+| [`smart_mattress_pro_adjust_cells`](#smart_mattress_pro_adjust_cells) | Adjust mattress cells | Raise or lower selected air cells on a Smart Mattress Pro mattress. |
 | [`stareep_set_firmness`](#stareep_set_firmness) | Set Stareep mattress firmness | Set several S3 mattress zones to one level. |
 | [`stareep_set_heating_timer`](#stareep_set_heating_timer) | Set Stareep heating timer | Heat one side of an S3 Pro or S3 Ultra on selected days, or turn its timer off. |
 | [`stareep_set_sleep_schedule`](#stareep_set_sleep_schedule) | Set Stareep bedtime | Set the start and end of sleep for one side of an S3. |
@@ -4374,6 +4375,26 @@ data:
 ```
 
 Avoid sharing automation traces that include these values.
+
+## Smart Mattress Pro
+
+<a id="smart_mattress_pro_adjust_cells"></a>
+`adjustable_bed.smart_mattress_pro_adjust_cells` raises or lowers one or more
+air cells on a single [Smart Mattress Pro](beds/smart-mattress-pro.md) device.
+Give one `device_id`, a nonempty list of `cells` (1 to 33), a `direction`
+(`raise` or `lower`) and an optional `strength` (`low`, `medium` or `high`,
+default `low`). The first 16 rows each have two cells in numerical order.
+Cell 33 sits alone. To adjust the whole mattress, select all 33 cells.
+A call sends one tap. There is no Bluetooth stop or release.
+
+```yaml
+action: adjustable_bed.smart_mattress_pro_adjust_cells
+data:
+  device_id: your_mattress_device_id
+  cells: [1, 2, 33]
+  direction: raise
+  strength: low
+```
 
 ## Snore Monitor
 
