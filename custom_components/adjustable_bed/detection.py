@@ -196,6 +196,7 @@ from .const import (
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LDFY,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_OKIN,
@@ -404,6 +405,7 @@ from .const import (
     BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
+    BED_TYPE_YUNZHIMIAN,
     BED_TYPE_ZERO_G,
     BED_TYPE_ZINUS,
     BED_TYPE_ZLEEP,
@@ -1167,6 +1169,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_FITBED: "FitBed app (AI Mattress)",
     BED_TYPE_MINDCLOUD: "智慧云 app (MindCloud, iOS P1)",
     BED_TYPE_CISLEEP: "CI Sleep app (iOS P1)",
+    BED_TYPE_YUNZHIMIAN: "云智眠3.0 app (Yunzhimian, iOS)",
+    BED_TYPE_LDFY: "乐德飞翼 app (LDFY, iOS)",
     BED_TYPE_GLAMOUR_SMART_BED: "Smart Bed app (Glamour air mattress)",
     BED_TYPE_MLS_SLEEP: "MLS Sleep app",
     BED_TYPE_RUIMENGSI_SLEEP: "瑞梦思Sleep app (Ruimengsi)",
@@ -2181,7 +2185,7 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
         For detailed detection with confidence scores, use detect_new_bed().
     """
     result = detect_new_bed(service_info)
-    if result.bed_type in (BED_TYPE_IFIT, BED_TYPE_GMMOTORS_302, BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+    if result.bed_type in (BED_TYPE_IFIT, BED_TYPE_GMMOTORS_302, BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP, BED_TYPE_YUNZHIMIAN, BED_TYPE_LDFY):
         return None  # The shared prefix only suggests the app.
     if result.bed_type == BED_TYPE_PURELY_SLEEP:
         return None  # Purely Sleep always needs an explicit product choice.
@@ -2818,15 +2822,18 @@ def _detect_with_first_pass(
         elif new_device and result.bed_type != BED_TYPE_LEISI:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_LEISI]))
             result.signals.append("name:leisi_serial")
-    if new_device and first.service(BED_TYPE_MINDCLOUD) and result.confidence < 0.7 and not any(
-        signal.startswith("excluded:") for signal in result.signals
+    if (
+        new_device and first.service(BED_TYPE_LDFY)
+        and (result.confidence < 0.7 or "name:okin_ffe" in result.signals)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         from .profiles import yzm_p1
 
         names = (advertised_local_name(service_info), service_info.name)
         apps = [
             kind for kind, profile in yzm_p1.APPS.items()
-            if profile.receiver_version(*names) is not None
+            if (selected := profile.receiver(*names, manufacturer_data=service_info.manufacturer_data))
+            and any(uuid.lower() in selected.endpoint.services for uuid in service_info.service_uuids)
         ]
         if apps:
             types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps]))
@@ -2834,6 +2841,7 @@ def _detect_with_first_pass(
                 result = DetectionResult(apps[0], 0.5, [*result.signals, "service:yzm_p1"], ambiguous_types=types)
             else:
                 result.ambiguous_types = types
+                result.confidence = min(result.confidence, 0.5)
                 result.signals.append("service:yzm_p1")
     if first.name(BED_TYPE_STAGEHANDS) and not any(
         s.startswith("excluded:") for s in result.signals

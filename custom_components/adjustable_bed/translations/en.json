@@ -12359,6 +12359,24 @@
       },
       "yzm_firmness_current_3": {
         "name": "Right waist current firmness"
+      },
+      "yzm_firmness_0": {
+        "name": "Left head and foot target firmness"
+      },
+      "yzm_firmness_1": {
+        "name": "Right head and foot target firmness"
+      },
+      "yzm_firmness_2": {
+        "name": "Left waist target firmness"
+      },
+      "yzm_firmness_3": {
+        "name": "Right waist target firmness"
+      },
+      "yzm_snore_level": {
+        "name": "Anti-snore level"
+      },
+      "yzm_wake_level": {
+        "name": "Wake level"
       }
     },
     "light": {
@@ -13523,9 +13541,15 @@
       "dandy_home_alarm_scheduled": {
         "name": "Bed alarm scheduled",
         "state_attributes": {
-          "alarm_time": {"name": "Time"},
-          "alarm_weekdays": {"name": "Days"},
-          "alarm_repeats": {"name": "Repeats"},
+          "alarm_time": {
+            "name": "Time"
+          },
+          "alarm_weekdays": {
+            "name": "Days"
+          },
+          "alarm_repeats": {
+            "name": "Repeats"
+          },
           "alarm_wake_position": {
             "name": "Wake position",
             "state": {
@@ -13538,7 +13562,9 @@
               "unknown": "Unknown"
             }
           },
-          "alarm_other_slots": {"name": "Additional alarms"}
+          "alarm_other_slots": {
+            "name": "Additional alarms"
+          }
         }
       },
       "teralife_a_zone_1_active": {
@@ -14346,6 +14372,12 @@
       },
       "flexsteel_sonic_online": {
         "name": "Sonic module online"
+      },
+      "yzm_anti_snore": {
+        "name": "Anti-snore"
+      },
+      "yzm_child": {
+        "name": "Child mode"
       }
     },
     "number": {
@@ -15986,6 +16018,9 @@
       },
       "yzm_heat": {
         "name": "Heat level"
+      },
+      "yzm_snore_level": {
+        "name": "Anti-snore level"
       }
     },
     "select": {
@@ -25617,7 +25652,7 @@
     },
     "yzm_p1_lift": {
       "name": "Set scoped lift targets",
-      "description": "Adjusts the selected lift axes or applies a preset. Sleep, get up and relax apply to the whole bed. TV and reading can target either side.",
+      "description": "Adjusts lift levels or applies a preset. Available actions and sides depend on the app and receiver. Side presets can also move both feet.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -25631,12 +25666,16 @@
         "level": {
           "name": "Level",
           "description": "Supply a target from 0 to 20 for Set, or the amount for Raise or Lower. Leave blank for presets and Flat."
+        },
+        "reference": {
+          "name": "Current levels",
+          "description": "For ECBed receivers only. Enter the four current levels in this order, left head, left foot, right head, right foot. Check them first because the receiver does not report them."
         }
       }
     },
     "yzm_p1_firmness": {
       "name": "Set scoped firmness",
-      "description": "Changes the firmness of selected zones. Absolute settings start at 15 on CISleep and 20 on MindCloud. Relative settings use the profile's rounding rules.",
+      "description": "Changes firmness in the selected zones. Absolute levels start at 20 on MindCloud and 15 on other supported beds.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -25650,12 +25689,16 @@
         "level": {
           "name": "Level",
           "description": "Enter the target for Set or the amount to increase or decrease."
+        },
+        "reference": {
+          "name": "Current levels",
+          "description": "For ECBed receivers only. Enter the four current levels in this order, left head and foot, right head and foot, left waist, right waist. Check them first because the receiver does not report them."
         }
       }
     },
     "yzm_p1_heat": {
       "name": "Set heat level",
-      "description": "Sets a MindCloud or CISleep bed's heat level. Fractions are rounded down. Level 0 turns heat off.",
+      "description": "Sets the heat level on MindCloud, CISleep and Yunzhimian beds. Fractions round down. Level 0 turns heat off.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -25717,6 +25760,59 @@
         },
         "weekdays": {
           "name": "Weekdays"
+        }
+      }
+    },
+    "yzm_mode_time": {
+      "name": "Set the mode schedule",
+      "description": "Sets the start and end time for one side of a Yunzhimian bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "start_hour": {
+          "name": "Start hour"
+        },
+        "start_minute": {
+          "name": "Start minute"
+        },
+        "end_hour": {
+          "name": "End hour"
+        },
+        "end_minute": {
+          "name": "End minute"
+        }
+      }
+    },
+    "yzm_snore": {
+      "name": "Set anti-snore level and duration",
+      "description": "Sets both sides together. On Yunzhimian beds with separate controls, supply both right-side fields to set each side independently.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "level": {
+          "name": "Level"
+        },
+        "seconds": {
+          "name": "Duration in seconds"
+        },
+        "sensitivity": {
+          "name": "Sensitivity",
+          "description": "Use 0 or 8 for Yunzhimian. LDFY with an OKIN receiver accepts 0 to 20 and rounds up to the next even number."
+        },
+        "right_level": {
+          "name": "Right level"
+        },
+        "right_seconds": {
+          "name": "Right duration in seconds"
+        },
+        "right_sensitivity": {
+          "name": "Right sensitivity",
+          "description": "Use 0 or 8."
         }
       }
     }
@@ -29998,7 +30094,7 @@
       "message": "Confirm that the selected Best Mattress alarm slot may be overwritten."
     },
     "yzm_p1_receiver": {
-      "message": "The bed did not expose the matching iOS P1 receiver. Check the Bluetooth name and selected app."
+      "message": "The bed did not expose the receiver for this app. Check the Bluetooth name and selected app."
     },
     "yzm_p1_stop_unavailable": {
       "message": "Further commands were cancelled. The bed can still move to a target it already received."
@@ -30035,6 +30131,15 @@
     },
     "yzm_p1_alarm_days": {
       "message": "Select at least one weekday to enable this bed's wake alarm."
+    },
+    "yzm_reconnect_needed": {
+      "message": "The last bed command ended without a known position or sequence. Reconnect before sending another adjustment."
+    },
+    "yzm_stop_unconfirmed": {
+      "message": "Stop was sent, but an earlier missing response means the bed may not have accepted it. Check the bed and use its remote if needed. Reconnect before sending another adjustment."
+    },
+    "yzm_reference_needed": {
+      "message": "Supply the four current levels from 0 to {maximum} so the bed can preserve the other zones."
     }
   },
   "issues": {
@@ -32070,7 +32175,10 @@
         "gaming": "Gaming",
         "wave": "Wave",
         "breath": "Breath",
-        "undulation": "Undulation"
+        "undulation": "Undulation",
+        "wake_low": "Wake at low intensity",
+        "wake_medium": "Wake at medium intensity",
+        "wake_high": "Wake at high intensity"
       }
     },
     "set_alarm_light_color": {

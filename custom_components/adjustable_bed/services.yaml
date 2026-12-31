@@ -398,7 +398,7 @@ set_alarm:
     wake_action:
       selector:
         select:
-          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, breastfeeding, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, sleep_1, sleep_2, sleep_3, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, alarm_mode, last_saved, leisure, gaming, wave, breath, undulation]
+          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, breastfeeding, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, sleep_1, sleep_2, sleep_3, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, wake_low, wake_medium, wake_high, alarm_mode, last_saved, leisure, gaming, wave, breath, undulation]
           translation_key: set_alarm_wake_action
     slot:
       selector:
@@ -8535,7 +8535,7 @@ yzm_p1_lift:
       required: true
       selector:
         select:
-          options: [raise, lower, set, flat, sleep, get_up, relax, tv, reading]
+          options: [raise, lower, set, flat, sleep, get_up, relax, tv, reading, gold, leg_relax, anti_snore, highest, lowest]
     scope:
       required: true
       selector:
@@ -8547,6 +8547,9 @@ yzm_p1_lift:
           min: 0
           max: 255
           step: any
+    reference:
+      selector:
+        object:
 
 yzm_p1_firmness:
   fields:
@@ -8572,6 +8575,9 @@ yzm_p1_firmness:
           min: 0
           max: 100
           step: any
+    reference:
+      selector:
+        object:
 
 yzm_p1_heat:
   fields:
@@ -8665,3 +8671,81 @@ yzm_p1_air_fill:
         select:
           options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
           multiple: true
+
+yzm_mode_time:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    mattress_side:
+      required: true
+      selector:
+        select:
+          options: [left, right]
+    start_hour:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+    start_minute:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 59
+    end_hour:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+    end_minute:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 59
+
+yzm_snore:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    level:
+      required: true
+      selector:
+        number:
+          min: 3
+          max: 7
+          step: 2
+    seconds:
+      required: true
+      selector:
+        select:
+          options: ["60", "120", "180", "240", "300", "360", "420", "480", "540", "600", "1200", "1800", "2400", "3000", "3600", "7200", "10800", "14400", "18000", "21600", "25200", "28800"]
+    sensitivity:
+      default: 8
+      selector:
+        number:
+          min: 0
+          max: 20
+    right_level:
+      selector:
+        number:
+          min: 3
+          max: 7
+          step: 2
+    right_seconds:
+      selector:
+        select:
+          options: ["60", "120", "180", "240", "300", "360", "420", "480", "540", "600", "1200", "1800", "2400", "3000", "3600", "7200", "10800", "14400", "18000", "21600", "25200", "28800"]
+    right_sensitivity:
+      selector:
+        number:
+          min: 0
+          max: 20

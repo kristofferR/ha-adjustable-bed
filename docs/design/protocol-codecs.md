@@ -275,6 +275,18 @@ The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
 
+## Direct YZM and LDFY receivers
+
+The direct Yunzhimian and LDFY P1 orders reuse `codec/yzm_p1.py`. The
+profile selects the lift trailer, settings, layouts and supported status
+fields. The controller keeps graphical edits separate from actions based
+on the last report. A P1 level frame cannot reproduce the OKIN header,
+ECBed's indexed stop and order pair, its little-endian single-motor counts
+or its fixed preset words. These use `codec/ldfy.py`. Only the controller
+owns the per-connection index and the cancellable gap. Compare the
+[generated tables](../beds/mindcloud-cisleep.md#command-encoders) and
+`tests/fixtures/yzm_direct_actions.tsv`.
+
 ## AI MATTRESS
 
 All 215 frozen writes match the existing Stareep MI encoder. Its notification

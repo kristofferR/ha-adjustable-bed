@@ -51,22 +51,19 @@ def fitting_app_choices(
             if info is not None:
                 break
     named: set[str] = set()
-    shared = set(service_bed_types(service_uuids))
+    advertised = {uuid.lower() for uuid in service_uuids}
+    shared = set(service_bed_types(advertised))
     if info is not None:
+        advertised.update(uuid.lower() for uuid in info.service_uuids or ())
         for hint in first_pass(info).hints:
             (shared if isinstance(hint, ServiceHint) else named).update(hint.bed_types)
     if (
         isinstance(address, str)
-        and not yzm_p1.APPS.keys() <= shared
         and (all_info := bluetooth.async_last_service_info(hass, address, connectable=False))
         is not None
-        and any(
-            bed_type in yzm_p1.APPS
-            for hint in first_pass(all_info).hints
-            for bed_type in hint.bed_types
-        )
     ):
-        shared.update(yzm_p1.APPS)
+        advertised.update(uuid.lower() for uuid in all_info.service_uuids or ())
+        shared.update(yzm_p1.APPS.keys() & service_bed_types(advertised))
     saved = data.get(CONF_BED_TYPE)
     choices = [
         *suggested_apps(hass, data),
@@ -81,9 +78,8 @@ def fitting_app_choices(
         and bed_type != BED_TYPE_DIAGNOSTIC
         and (
             bed_type not in yzm_p1.APPS
-            or yzm_p1.receiver_version(
+            or (receiver := yzm_p1.receiver(
                 hass, bed_type, address if isinstance(address, str) else None,
-            )
-            is not None
+            )) is not None and advertised.intersection(receiver.endpoint.services)
         )
     ]

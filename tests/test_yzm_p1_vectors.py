@@ -48,7 +48,7 @@ def test_status_variants_and_short_reports():
     assert wire.parse(data[:3] + b"\x04" + data[4:], cisleep=False) is None
     assert wire.parse(data[:17], cisleep=True) is None
     right = bytes.fromhex("BB1431020000000000480F0100010000000000")
-    assert wire.parse(right, cisleep=True) == wire.RightSleep(72, 15, True, True)
+    assert wire.parse(right, cisleep=True) == wire.RightSleep(72, 15, True, True, False)
     assert wire.parse(right, cisleep=False) is None
 
 

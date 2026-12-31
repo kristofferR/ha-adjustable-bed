@@ -1,4 +1,4 @@
-"""Connection-bound controller for the two direct YZM P1 iOS apps."""
+"""Connection-bound controller for YZM iPhone apps and LDFY receivers."""
 
 from __future__ import annotations
 
@@ -11,14 +11,16 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError
 
 from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
+from ...codec import ldfy
 from ...codec import yzm_p1 as wire
 from ...command_scheduler import note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME, VARIANT_AUTO
 from ...controller_state import StateUpdate
-from ...errors import BedNotConnectedError, invalid
+from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import yzm_p1 as app
 from ..base import BedController, ControllerSession
 from ..cancellation import cancellable, settled
+from . import targets
 from .entities import (
     AIR_FILL,
     ALARM,
@@ -31,7 +33,9 @@ from .entities import (
     MODE,
     PREGNANCY,
     SLEEP,
+    SNORE_LEVEL,
     TRACTION,
+    WAKE_LEVEL,
     buttons,
     numbers,
     selects,
@@ -59,6 +63,11 @@ if TYPE_CHECKING:
 
 AXES = ("head", "foot", "right_head", "right_foot")
 ALARM_CAPABILITY = AlarmCapability(weekdays=True, time_to_turn_off=True)
+LDFY_ALARM = AlarmCapability(
+    weekdays=True, time_to_turn_off=True, wake_actions=tuple(app.WAKE_LEVELS),
+    requires_wake_action=True, writes_disabled_schedule=True,
+)
+FIRMNESS_REARM_DELAY = 1.0
 STATUS_TIMEOUT = 2
 MODE_CONFIRM_TIMEOUT = 2
 TARGET_CONFIRM_TIMEOUT = 5
@@ -145,18 +154,39 @@ class Link:
     acknowledged_unlock: int | None = None
     notified: set[type] = field(default_factory=set)
     changed: asyncio.Event = field(default_factory=asyncio.Event)
+    index: int = 1
+    index_uncertain: bool = False
+    screen: targets.Screen = targets.Screen()
+    screen_written: bool = False
+    screen_uncertain: bool = False
+    firmness_screen: wire.Levels | None = None
+    firmness_rearm_at: float | None = None
+
+    def advance(self) -> None:
+        self.index = ldfy.advance(self.index)
+
+    def invalidate_lift(self) -> None:
+        self.lift = None
+        self.screen_written = False
+        self.screen_uncertain = True
+
+    def invalidate_firmness(self) -> None:
+        self.general = self.waist = None
+        self.firmness_screen = None
+        self.firmness_rearm_at = None
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
     profile = app.APPS[ctx.bed_type]
     if ctx.client is not None:
-        version = app.receiver_version(
+        receiver = app.receiver(
             ctx.coordinator.hass,
             ctx.bed_type,
             ctx.coordinator.address,
             device_name=ctx.live_device_name,
+            manufacturer_data=ctx.manufacturer_data,
         )
-        if version is None:
+        if receiver is None:
             raise BedNotConnectedError("yzm_p1_receiver")
     else:
         stored = ctx.data.get(CONF_BLE_DEVICE_NAME)
@@ -165,31 +195,35 @@ async def build_controller(ctx: BuildContext) -> BedController:
             ctx.advertisement_local_name,
             ctx.advertisement_name,
         )
-        version = profile.receiver_version(*names)
+        receiver = profile.receiver(*names) or app.Receiver()
     layout = (
         profile.default_layout if ctx.variant in (None, VARIANT_AUTO) else app.Layout(ctx.variant)
     )
+    if profile.ldfy and layout is app.Layout.SPLIT:
+        raise invalid("yzm_p1_option")
     limits = []
     for key, default in zip((app.HEAD_LIMIT, app.FOOT_LIMIT), wire.DEFAULT_LIMITS, strict=True):
         value = ctx.data.get(key)
         limits.append(int(str(value)) if str(value) in app.LIMIT_CHOICES else default)
     return YzmP1Controller(
-        ctx.coordinator, profile, layout, version if version is not None else 1, (limits[0], limits[1])
+        ctx.coordinator, profile, layout, receiver, (limits[0], limits[1])
     )
 
 
 class YzmP1Controller(BedController):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: app.App, layout: app.Layout,
-        version: int, limits: tuple[int, int],
+        receiver: app.Receiver, limits: tuple[int, int],
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile
         self.layout = layout
-        self.version = version
+        self.version = receiver.version
+        self.endpoint = receiver.endpoint
         self.limits = limits
         self._link: Link | None = None
         self._memories: dict[str, tuple[int, int]] = {}
+        self._slots: dict[str, wire.Levels] = {}
 
     @property
     def _lift_inhibited(self) -> bool:
@@ -202,7 +236,7 @@ class YzmP1Controller(BedController):
 
     @property
     def control_characteristic_uuid(self) -> str:
-        return wire.WRITE
+        return self.endpoint.write
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -210,7 +244,7 @@ class YzmP1Controller(BedController):
 
     @property
     def diagnostic_read_exclusions(self) -> frozenset[str]:
-        return frozenset({wire.NOTIFY, wire.WRITE})
+        return frozenset({self.endpoint.notify, self.endpoint.write})
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -223,14 +257,18 @@ class YzmP1Controller(BedController):
 
     @property
     def supports_stop_all(self) -> bool:
-        return False
+        return self.profile.ldfy
 
     @property
     def supports_preset_flat(self) -> bool:
         return self.profile.cisleep or self.layout is app.Layout.MIRRORED
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def alarm_capability(self) -> AlarmCapability | None:
+        if self.profile.yunzhimian or self.endpoint != app.P1:
+            return None
+        if self.profile.ldfy:
+            return LDFY_ALARM
         return ALARM_CAPABILITY
 
     @property
@@ -239,7 +277,7 @@ class YzmP1Controller(BedController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        if self.profile.cisleep:
+        if not self.profile.mindcloud:
             return ()
         return tuple(f"{AXES[index]}_{direction}" for index in self.lift_indices for direction in ("up", "down"))
 
@@ -251,7 +289,7 @@ class YzmP1Controller(BedController):
             case app.Layout.SHARED_FOOT:
                 return (0, 1, 2)
             case app.Layout.SPLIT:
-                return (0, 1, 2, 3) if self.profile.cisleep else (0, 1, 2)
+                return (0, 1, 2) if self.profile.mindcloud else (0, 1, 2, 3)
 
     def _current(self, link: Link) -> bool:
         return (
@@ -274,7 +312,7 @@ class YzmP1Controller(BedController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
         link = self._ready()
-        service = link.client.services.get_service(wire.SERVICE)
+        service = next((s for s in link.client.services if link.write in s.characteristics), None)
         if service is not None:
             for char in service.characteristics:
                 if "read" in char.properties:
@@ -290,7 +328,7 @@ class YzmP1Controller(BedController):
             client = self.client
             if client is None or not client.is_connected:
                 raise BedNotConnectedError
-            write, notify = select_roles(client)
+            write, notify = select_roles(client, self.endpoint)
             link = self._link = Link(client, self._coordinator.connection_generation, write, notify)
             try:
                 await client.start_notify(notify, lambda _sender, data: self._receive(link, bytes(data)))
@@ -314,13 +352,17 @@ class YzmP1Controller(BedController):
                 StateUpdate(key, None)
                 for key in (
                     *LIFT, *FIRMNESS, *FIRMNESS_CURRENT, *TRACTION, HEAT, ANTI_SNORE, CHILD, MODE, PREGNANCY, ALARM, AIR_FILL,
+                    SNORE_LEVEL, WAKE_LEVEL,
                     *(key for keys in SLEEP for key in (keys.heart, keys.breath, keys.snore, keys.movement)),
+                    *(keys.minute_movement for keys in SLEEP if self.profile.snapshots),
                 )
             ))
 
     def _receive(self, link: Link, data: bytes, *, initial_read: bool = False) -> None:
-        if not self._current(link):
+        if self.endpoint != app.P1 or not self._current(link):
             return
+        if not initial_read:
+            self.forward_raw_notification(wire.NOTIFY, data, log_payload=False)
         report = wire.parse(data, cisleep=self.profile.cisleep)
         if report is None or (initial_read and type(report) in link.notified):
             return
@@ -328,17 +370,25 @@ class YzmP1Controller(BedController):
             link.notified.add(type(report))
         match report:
             case wire.General() as status:
+                if self.profile.snapshots:
+                    status = replace(status, current=self._firmness_readback(status.current), heat=min(status.heat, 5))
                 link.general = status
                 link.general_revision += 1
                 _reconcile(link.firmness_pending, status.settings)
                 left, right = self._firmness_readback(status.settings)
                 self.forward_controller_state_updates(
-                    HEAT(status.heat if 0 <= status.heat <= 5 else None),
+                    HEAT(status.heat if not self.profile.ldfy and 0 <= status.heat <= 5 else None),
                     FIRMNESS[0](left), FIRMNESS[1](right),
                     FIRMNESS_CURRENT[0](status.current[0]), FIRMNESS_CURRENT[1](status.current[1]),
-                    *sleep_updates(0, status.heart, status.breathing, status.snore, status.movement),
+                    *sleep_updates(0, status, minute=self.profile.snapshots),
                 )
             case wire.Waist() as status:
+                if self.profile.snapshots:
+                    status = replace(status, current=self._firmness_readback(status.current))
+                    self.forward_controller_state_updates(
+                        SNORE_LEVEL(status.snore_level if status.snore_level in app.SNORE_LEVELS else None),
+                        WAKE_LEVEL(status.wake_level if status.wake_level in app.SNORE_LEVELS else None),
+                    )
                 link.waist = status
                 _reconcile(link.firmness_pending, status.settings, offset=2)
                 left, right = self._firmness_readback(status.settings)
@@ -347,11 +397,14 @@ class YzmP1Controller(BedController):
                     FIRMNESS_CURRENT[2](status.current[0]), FIRMNESS_CURRENT[3](status.current[1]),
                 )
             case wire.Lift() as status:
-                if self.profile.cisleep:
+                if not self.profile.mindcloud:
                     status = replace(status, levels=_replace(status.levels, {
                         index: min(20, level) for index, level in enumerate(status.levels) if level > 20
                     }))
                 link.lift = status
+                if self.profile.snapshots and not link.screen_written:
+                    link.screen = targets.Screen.reported(status.levels)
+                    link.screen_uncertain = False
                 _reconcile(link.lift_pending, status.levels)
                 if link.mode_write is not None:
                     link.mode_write.reported = status.mode
@@ -359,25 +412,33 @@ class YzmP1Controller(BedController):
                     self._accept_mode(link, status.mode)
                 self.forward_controller_state_updates(
                     *(key(level if level <= 20 else None) for key, level in zip(LIFT, status.levels, strict=True)),
-                    ALARM(schedule_text(status.wake, cisleep=self.profile.cisleep)),
+                    ALARM(schedule_text(status.wake, time_only=self.profile.cisleep or self.profile.yunzhimian)),
                 )
                 if not self.profile.cisleep:
-                    self.forward_controller_state_updates(AIR_FILL(schedule_text(status.air_fill, cisleep=False)))
+                    hour, minute, days = status.air_fill
+                    if self.profile.yunzhimian:
+                        days &= 127
+                    self.forward_controller_state_updates(
+                        AIR_FILL(schedule_text((hour, minute, days), time_only=self.profile.ldfy))
+                    )
             case wire.RightSleep() as status:
-                self.forward_controller_state_updates(
-                    *sleep_updates(1, status.heart, status.breathing, status.snore, status.movement)
-                )
+                self.forward_controller_state_updates(*sleep_updates(1, status, minute=self.profile.snapshots))
+        # Yunzhimian refreshes the edited settings on one callback after the delay.
+        if link.firmness_rearm_at is not None and asyncio.get_running_loop().time() >= link.firmness_rearm_at:
+            link.firmness_screen = self._firmness_getters(self._reported_firmness(link))
+            link.firmness_rearm_at = None
         link.changed.set()
 
     def _publish_mode(self, link: Link) -> None:
         mode = 4 if self._lift_inhibited else link.mode
+        known = mode in app.PLAIN_MODE_CODES or self.profile.ldfy and mode in (2, 3)
         self.forward_controller_state_updates(
-            ANTI_SNORE(mode in (1, 9) if mode in app.PLAIN_MODE_CODES else None),
-            CHILD(mode == 4 if mode in app.PLAIN_MODE_CODES else None),
+            ANTI_SNORE(mode in (1, 3, 9) if known else None),
+            CHILD(mode == 4 if known else None),
             MODE(next((label for label, code in app.MINDCLOUD_MODES.items() if code == mode), None)),
         )
-        if self.profile.cisleep:
-            self.forward_controller_state_updates(PREGNANCY(mode in (8, 9) if mode in app.PLAIN_MODE_CODES else None))
+        if self.profile.cisleep or self.profile.ldfy:
+            self.forward_controller_state_updates(PREGNANCY(mode in (8, 9) if known else None))
 
     def _accept_mode(self, link: Link, mode: int) -> None:
         if link.awaiting_mode is not None:
@@ -410,42 +471,75 @@ class YzmP1Controller(BedController):
         self, link: Link, frame: bytes, *, after: Callable[[], None] | None = None,
         validate: Callable[[], None] | None = None, submitted: Callable[[], None] | None = None,
         uncertain: Callable[[], None] | None = None,
+        stop: bool = False,
     ) -> None:
         def check() -> None:
             self._check(link)
             if validate is not None:
                 validate()
 
-        in_flight = False
+        indexed = self.endpoint == app.ECBED
 
-        def submit() -> None:
-            nonlocal in_flight
-            in_flight = True
-            if submitted is not None:
-                submitted()
-
-        def acknowledge() -> None:
-            nonlocal in_flight
+        async def write(order: bytes, *, prerequisite: bool = False) -> None:
             in_flight = False
-            if after is not None:
-                after()
 
-        try:
-            await self._write_gatt_with_retry(
-                wire.WRITE, frame, response=True, characteristic=link.write, expected_client=link.client,
-                before_write=check, track_command_write=True,
-                settle_write=True, write_timeout=5, on_write=acknowledge, on_submit=submit,
-            )
-        finally:
-            if in_flight and uncertain is not None and self._current(link):
-                # Feedback received during the write may predate its submission.
-                uncertain()
+            def submit() -> None:
+                nonlocal in_flight
+                in_flight = True
+                if not prerequisite and submitted is not None:
+                    submitted()
+
+            def acknowledge() -> None:
+                nonlocal in_flight
+                in_flight = False
+                if indexed:
+                    link.advance()
+                if prerequisite and self._current(link):
+                    self._clear_lift_display()
+                if not prerequisite and after is not None:
+                    after()
+
+            try:
+                await self._write_gatt_with_retry(
+                    self.endpoint.write, ldfy.indexed(link.index, order) if indexed else order,
+                    response=True, characteristic=link.write, expected_client=link.client,
+                    cancel_event=asyncio.Event() if stop else None,
+                    before_write=check, track_command_write=not prerequisite,
+                    settle_write=True, write_timeout=5, on_write=acknowledge, on_submit=submit,
+                )
+            finally:
+                if in_flight and self._current(link):
+                    if indexed:
+                        link.index_uncertain = True
+                        if not stop:
+                            self._clear_lift_display()
+                    if uncertain is not None:
+                        # Feedback received during the write may predate its submission.
+                        uncertain()
+
+        if indexed and not stop:
+            if link.index_uncertain:
+                raise invalid("yzm_reconnect_needed")
+            await write(ldfy.INDEXED_STOP, prerequisite=True)
+            try:
+                await cancellable(asyncio.sleep(app.INDEXED_DELAY), self._coordinator.cancel_command)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+            self._check(link)
+        await write(frame)
+        if stop and link.index_uncertain:
+            # Still attempt STOP with the app's last acknowledged index.
+            raise failed("yzm_stop_unconfirmed")
 
     def _position(self, link: Link) -> wire.Lift:
         self._check(link)
         if self._lift_inhibited or link.mode == 4:
-            raise invalid("yzm_p1_child_mode" if self.profile.cisleep else "yzm_p1_mindcloud_lift_mode")
-        if link.lift is None or link.mode not in app.PLAIN_MODE_CODES or link.awaiting_mode is not None:
+            raise invalid("yzm_p1_mindcloud_lift_mode" if self.profile.mindcloud else "yzm_p1_child_mode")
+        if (
+            link.lift is None or link.mode is None or link.awaiting_mode is not None
+            or not self.profile.snapshots and link.mode not in app.PLAIN_MODE_CODES
+        ):
             raise invalid("yzm_p1_status_needed")
         if any(level > 20 for level in link.lift.levels):
             raise invalid("yzm_p1_status_needed")
@@ -498,15 +592,62 @@ class YzmP1Controller(BedController):
     async def set_level(self, index: int, value: int) -> None:
         if index not in self.lift_indices or not 0 <= value <= 20:
             raise invalid("yzm_p1_option")
+        if self.endpoint == app.ECBED:
+            link = self._ready()
+            with self.sent_state(LIFT[index](value), is_current=lambda: self._current(link)):
+                await self._send(link, ldfy.position(index, value))
+            return
+        if self.profile.snapshots:
+            link = await self._screen_link()
+            edited = link.screen.slider(self.layout, index, value, ldfy=self.profile.ldfy)
+            await self._commit_screen(link, edited)
+            return
         await self._set_level(await self._lift_link(), index, value)
+
+    async def _screen_link(self, *, replace_all: bool = False) -> Link:
+        if self.endpoint != app.P1:
+            link = self._ready()
+            if link.screen_uncertain and not replace_all:
+                raise invalid("yzm_reconnect_needed")
+            return link
+        link = await self._lift_link()
+        self._position(link)
+        return link
+
+    async def _commit_screen(self, link: Link, edited: targets.Screen) -> None:
+        previous = link.screen
+        levels = edited.outgoing(self.profile.ldfy and self.layout is app.Layout.MIRRORED)
+        frame = ldfy.lift(levels) if self.endpoint == app.OKIN else self.profile.format.lift(levels)
+
+        def validate() -> None:
+            if self.endpoint == app.P1:
+                self._position(link)
+            if link.screen != previous:
+                raise invalid("yzm_p1_status_changed")
+
+        def remember() -> None:
+            link.screen = edited
+            link.screen_written = True
+            link.screen_uncertain = False
+
+        def uncertain() -> None:
+            link.invalidate_lift()
+            self._clear_lift_display()
+
+        updates = tuple(LIFT[i](levels[i]) for i in self.lift_indices) if self.endpoint == app.OKIN else ()
+        with self.sent_state(*updates, is_current=lambda: self._current(link)):
+            await self._send(link, frame, validate=validate, after=remember, uncertain=uncertain)
+
+    def _clear_lift_display(self) -> None:
+        self.forward_controller_state_updates(*(LIFT[i](None) for i in self.lift_indices))
 
     async def _step_level(self, link: Link, index: int, delta: int) -> None:
         value = self._lift_targets(link)[index]
         await self._set_level(link, index, max(0, min(20, value + delta)))
 
     async def step(self, index: int, delta: int) -> None:
-        if self.profile.cisleep:
-            raise NotImplementedError("CISleep exposes absolute targets")
+        if not self.profile.mindcloud:
+            raise NotImplementedError("This app exposes absolute targets")
         await self._step_level(await self._lift_link(), index, delta)
 
     async def move_head_up(self) -> None:
@@ -522,7 +663,18 @@ class YzmP1Controller(BedController):
         await self.step(1, -1)
 
     async def stop_all(self) -> None:
-        """Only the coordinator's cancellation of upcoming writes is proved."""
+        if not self.profile.ldfy:
+            return
+        link = self._ready()
+        order = ldfy.INDEXED_STOP if self.endpoint == app.ECBED else ldfy.STOP
+        try:
+            await self._send(link, order, stop=True)
+        finally:
+            # A later adjustment must not resume the interrupted target on another axis.
+            if self.endpoint == app.P1 or link.screen_written:
+                link.invalidate_lift()
+            if self._current(link):
+                self._clear_lift_display()
 
     async def move_head_stop(self) -> None:
         await self.stop_all()
@@ -534,10 +686,36 @@ class YzmP1Controller(BedController):
     move_feet_down = move_legs_down
 
     async def preset_memory(self, memory_num: int) -> None:
-        raise NotImplementedError("Use the layout's local memory button")
+        if not self.supports_memory_presets:
+            raise NotImplementedError("Use the layout's local memory button")
+        if (saved := self._slots.get(str(memory_num))) is None:
+            raise invalid("yzm_p1_memory_empty")
+        link = await self._screen_link(replace_all=True)
+        await self._commit_screen(link, link.screen.recall(saved, self.layout is app.Layout.MIRRORED))
 
     async def program_memory(self, memory_num: int) -> None:
-        raise NotImplementedError("Use the layout's confirmed save button")
+        if not self.supports_memory_presets or memory_num not in (1, 2):
+            raise NotImplementedError("Use the layout's confirmed save button")
+        link = await self._screen_link()
+        proposed = {**self._slots, str(memory_num): link.screen.outgoing(self.layout is app.Layout.MIRRORED)}
+
+        async def commit() -> None:
+            await self._coordinator.async_write_app_state(self, proposed)
+            self._slots = proposed
+
+        await settled(commit(), eager_start=True)
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self.profile.ldfy and self.endpoint != app.ECBED
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return self.supports_memory_presets
+
+    @property
+    def memory_slot_count(self) -> int:
+        return 2 if self.supports_memory_presets else 0
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -561,7 +739,9 @@ class YzmP1Controller(BedController):
 
     @property
     def persisted_app_state(self) -> Mapping[str, object] | None:
-        return None if self.profile.cisleep else self._memories
+        if self.supports_memory_presets:
+            return self._slots
+        return self._memories if self.profile.mindcloud else None
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -572,6 +752,14 @@ class YzmP1Controller(BedController):
         return True
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        if self.supports_memory_presets:
+            self._slots = {
+                slot: (levels[0], levels[1], levels[2], levels[3])
+                for slot in ("1", "2")
+                if isinstance(levels := state.get(slot), (list, tuple)) and len(levels) == 4
+                and all(type(level) is int and 0 <= level <= 20 for level in levels)
+            }
+            return
         self._memories = {
             side: (levels[0], levels[1])
             for side in ("left", "right")
@@ -582,6 +770,16 @@ class YzmP1Controller(BedController):
     async def graphical_preset(self, name: str, *, right: bool) -> None:
         if right and (self.profile.cisleep or self.layout is app.Layout.MIRRORED):
             raise invalid("yzm_p1_option")
+        if self.profile.snapshots:
+            if name not in self.profile.graphical_presets:
+                raise invalid("yzm_p1_option")
+            scope = "all" if self.layout is app.Layout.MIRRORED else "right" if right else "left"
+            if self.endpoint == app.ECBED:
+                await self._send(self._ready(), ldfy.preset(name, scope))
+                return
+            link = await self._screen_link(replace_all=scope == "all")
+            await self._commit_screen(link, link.screen.preset(scope, name))
+            return
         link = await self._lift_link()
         position = self._position(link)
         levels = self._lift_targets(link)
@@ -616,6 +814,8 @@ class YzmP1Controller(BedController):
         )
 
     async def set_heat(self, value: int) -> None:
+        if self.profile.ldfy or not 0 <= value <= 5:
+            raise invalid("yzm_p1_option")
         link = self._ready()
         with self.sent_state(HEAT(value), is_current=lambda: self._current(link)):
             await self._send(link, self.profile.format.heat(value, self.limits))
@@ -678,6 +878,8 @@ class YzmP1Controller(BedController):
                 self._publish_mode(link)
 
     async def set_mode(self, selection: str, enabled: bool) -> None:
+        if self.profile.ldfy or self.profile.yunzhimian and selection != "child":
+            raise invalid("yzm_p1_option")
         link = await self._lift_link()
         disabling_child = selection == "child" and not enabled
         mode = self._mode(link, unlocking=disabling_child)
@@ -687,14 +889,14 @@ class YzmP1Controller(BedController):
             if mode == 4:
                 raise invalid("yzm_p1_option")
             code = (8 if mode in (8, 9) else 0) + int(enabled)
-        elif self.profile.cisleep and mode in (0, 4):
+        elif (self.profile.cisleep or self.profile.yunzhimian) and mode in (0, 4):
             code = 4 if enabled else 0
         else:
             raise invalid("yzm_p1_option")
         await self._write_mode(link, code, mode, unlocking=disabling_child)
 
     async def set_mindcloud_mode(self, code: int) -> None:
-        if self.profile.cisleep or code not in app.MINDCLOUD_MODES.values():
+        if not self.profile.mindcloud or code not in app.MINDCLOUD_MODES.values():
             raise invalid("yzm_p1_option")
         link = await self._lift_link()
         unlocking = code != 4
@@ -704,16 +906,47 @@ class YzmP1Controller(BedController):
         await self._write_mode(link, code, mode, unlocking=unlocking)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if self.alarm_capability is None:
+            raise invalid("yzm_p1_option")
         if alarm.enabled and not alarm.weekdays:
             raise invalid("yzm_p1_alarm_days")
-        await self.schedule(alarm.hour, alarm.minute, alarm.weekdays if alarm.enabled else ())
+        if self.profile.ldfy:
+            if (level := app.WAKE_LEVELS.get(alarm.wake_action)) is None:
+                raise invalid("yzm_p1_option")
+            await self._send(self._ready(), self.profile.format.schedule(
+                alarm.hour, alarm.minute, alarm.weekdays if alarm.enabled else (), level=level,
+            ))
+        else:
+            await self.schedule(alarm.hour, alarm.minute, alarm.weekdays if alarm.enabled else ())
 
     async def schedule(self, hour: int, minute: int, days: tuple[int, ...], *, air_fill: bool = False) -> None:
-        if air_fill and self.profile.cisleep:
+        if self.profile.ldfy or air_fill and self.profile.cisleep or not air_fill and self.profile.yunzhimian:
             raise invalid("yzm_p1_option")
         await self._send(self._ready(), self.profile.format.schedule(
             hour, minute, days, self.limits, air_fill=air_fill
         ))
+
+    async def mode_time(self, right: bool, start_hour: int, start_minute: int, end_hour: int, end_minute: int) -> None:
+        if not self.profile.yunzhimian:
+            raise invalid("yzm_p1_option")
+        await self._send(self._ready(), wire.mode_time(right, start_hour, start_minute, end_hour, end_minute))
+
+    async def snore_level(self, level: int) -> None:
+        if not self.profile.ldfy or self.endpoint != app.P1 or level not in app.SNORE_LEVELS:
+            raise invalid("yzm_p1_option")
+        link = self._ready()
+        with self.sent_state(SNORE_LEVEL(level), is_current=lambda: self._current(link)):
+            await self._send(link, ldfy.snore_level(level))
+
+    async def snore_settings(self, left: wire.Snore, right: wire.Snore | None) -> None:
+        if not self.profile.yunzhimian and self.endpoint != app.OKIN:
+            raise invalid("yzm_p1_option")
+        if self.endpoint == app.OKIN:
+            if right is not None:
+                raise invalid("yzm_p1_option")
+            level, sensitivity, seconds = left
+            left = level, sensitivity + sensitivity % 2, seconds
+        await self._send(self._ready(), wire.snore(left, right))
 
     async def _firmness_link(self) -> Link:
         link = self._ready()
@@ -727,6 +960,9 @@ class YzmP1Controller(BedController):
         return (*link.general.settings, *link.waist.settings)
 
     def _firmness_readback(self, settings: tuple[int, int]) -> tuple[int, int]:
+        if self.profile.snapshots:
+            minimum = 15 if self.profile.ldfy else 0
+            return max(minimum, app.rounded_firmness(settings[0])), max(minimum, app.rounded_firmness(settings[1]))
         if self.profile.cisleep:
             left, right = settings
             return app.rounded_firmness(left), app.rounded_firmness(right)
@@ -772,10 +1008,65 @@ class YzmP1Controller(BedController):
     async def set_firmness(self, index: int, value: int) -> None:
         if index not in self.profile.firmness_indices(self.version) or not 0 <= value <= 100:
             raise invalid("yzm_p1_option")
-        await self._firmness_targets(await self._firmness_link(), {index: app.rounded_firmness(value)})
+        link = await self._firmness_link()
+        if self.profile.yunzhimian:
+            # The first slider interaction opens the app's editing window on this link.
+            if link.firmness_screen is None:
+                link.firmness_screen = self._firmness_getters(self._reported_firmness(link))
+                link.firmness_rearm_at = asyncio.get_running_loop().time() + FIRMNESS_REARM_DELAY
+            observed = link.firmness_screen
+            levels = _replace(observed, {index: max(15, app.rounded_firmness(value))})
 
-    async def scoped_lift(self, action: str, scope: str, amount: float = 0) -> None:
+            def remember() -> None:
+                link.firmness_screen = levels
+
+            def validate() -> None:
+                if link.firmness_screen != observed:
+                    raise invalid("yzm_p1_status_changed")
+
+            await self._send(
+                link, self.profile.format.firmness(levels), validate=validate, after=remember,
+                uncertain=link.invalidate_firmness,
+            )
+            return
+        await self._firmness_targets(link, {index: app.rounded_firmness(value)})
+
+    async def scoped_lift(
+        self, action: str, scope: str, amount: float = 0, reference: tuple[int, ...] | None = None,
+    ) -> None:
+        if self.endpoint == app.OKIN or not targets.accepts_lift(self.profile, action, scope, amount):
+            raise invalid("yzm_p1_option")
+        if self.endpoint == app.ECBED:
+            if action == "set":
+                # Each motor has just one unambiguous name for the selected layout.
+                axes = ("head", "foot") if self.layout is app.Layout.MIRRORED else ("left_head", "foot", "right_head")
+                if scope not in axes:
+                    raise invalid("yzm_p1_option")
+                await self.set_level(axes.index(scope), int(amount))
+            elif scope in ("all", "left", "right") and action in app.LDFY_PRESETS:
+                await self._send(self._ready(), ldfy.preset("flat" if action == "sleep" else action, scope))
+            else:
+                baseline = targets.reference(reference, 20)
+                levels = targets.voice_lift(self.profile, action, scope, amount, baseline)
+                await self._send(self._ready(), ldfy.lift(levels))
+            return
+        if reference is not None:
+            raise invalid("yzm_p1_option")
         link = await self._lift_link()
+        if self.profile.snapshots:
+            observed = self._position(link).levels
+            updated = targets.voice_lift(self.profile, action, scope, amount, observed)
+            tail = (20, 20) if self.profile.yunzhimian and action in app.YUN_LONG_TAIL else None
+
+            def validate() -> None:
+                if self._position(link).levels != observed:
+                    raise invalid("yzm_p1_status_changed")
+
+            await self._send(
+                link, self.profile.format.lift(updated, voice=True, tail=tail),
+                validate=validate, uncertain=link.invalidate_lift,
+            )
+            return
         levels = self._lift_targets(link)
         if (preset := self.profile.voice_presets.get(action)) is not None:
             head, foot = preset
@@ -796,11 +1087,45 @@ class YzmP1Controller(BedController):
             })
         await self._lift(link, levels, voice=True)
 
-    async def scoped_firmness(self, action: str, scope: str, amount: float) -> None:
+    async def scoped_firmness(
+        self, action: str, scope: str, amount: float, reference: tuple[int, ...] | None = None,
+    ) -> None:
         if action == "set" and amount < (minimum := self.profile.scoped_firmness_minimum):
             raise invalid("yzm_p1_firmness_minimum", minimum=minimum)
-        link = await self._firmness_link()
+        if self.endpoint == app.OKIN or self.endpoint != app.ECBED and reference is not None:
+            raise invalid("yzm_p1_option")
+        link = self._ready() if self.endpoint == app.ECBED else await self._firmness_link()
         indices = app.FIRMNESS_SCOPES[scope]
+        if self.profile.snapshots:
+            baseline = (
+                wire.ZERO if self.endpoint == app.ECBED and action == "set" and scope == "all"
+                else targets.reference(reference, 100) if self.endpoint == app.ECBED
+                else self._reported_firmness(link)
+            )
+            retained = self._firmness_getters(baseline)
+            delta = amount if action == "increase" else -amount
+            changes = {
+                index: int(amount) if action == "set" else app.rounded_firmness(retained[index] + delta)
+                for index in indices
+            }
+            if self.profile.ldfy:
+                changes = {index: max(15, value) for index, value in changes.items()}
+            elif min(changes.values()) < 0:
+                raise invalid("yzm_p1_firmness_decrease")
+            updated = _replace(retained, changes)
+
+            def validate() -> None:
+                if self._reported_firmness(link) != baseline:
+                    raise invalid("yzm_p1_status_changed")
+
+            if self.endpoint == app.ECBED:
+                await self._send(link, ldfy.firmness(updated))
+            else:
+                await self._send(
+                    link, self.profile.format.firmness(updated), validate=validate,
+                    uncertain=link.invalidate_firmness,
+                )
+            return
         if action == "set":
             updates = dict.fromkeys(indices, int(amount))
         else:
@@ -872,14 +1197,13 @@ class YzmP1Controller(BedController):
         return state_flags(self)
 
 
-def schedule_text(schedule: tuple[int, int, int], *, cisleep: bool) -> str | None:
+def schedule_text(schedule: tuple[int, int, int], *, time_only: bool) -> str | None:
     hour, minute, mask = schedule
     if hour > 23 or minute > 59 or mask > 127:
         return None
     if mask == 0:
         return None
-    if cisleep:
-        # The installed callback discards the transformed weekday data.
+    if time_only:
         return f"{hour:02}:{minute:02}"
     days = ", ".join(
         day[:3].capitalize() for bit, day in enumerate(WEEKDAYS) if mask & (1 << bit)
@@ -887,6 +1211,9 @@ def schedule_text(schedule: tuple[int, int, int], *, cisleep: bool) -> str | Non
     return f"{hour:02}:{minute:02} ({days})"
 
 
-def sleep_updates(side: int, heart: int, breath: int, snore: bool, movement: bool) -> tuple[StateUpdate, ...]:
+def sleep_updates(side: int, status: wire.General | wire.RightSleep, *, minute: bool) -> tuple[StateUpdate, ...]:
     keys = SLEEP[side]
-    return keys.heart(heart), keys.breath(breath), keys.snore(snore), keys.movement(movement)
+    updates = (
+        keys.heart(status.heart), keys.breath(status.breathing), keys.snore(status.snore), keys.movement(status.movement),
+    )
+    return (*updates, keys.minute_movement(status.minute_movement)) if minute else updates

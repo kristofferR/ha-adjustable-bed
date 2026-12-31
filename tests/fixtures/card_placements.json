@@ -731,6 +731,12 @@
  "binary_sensor:tsi_rfp_music_massage": {
   "card_section": "massage"
  },
+ "binary_sensor:yzm_anti_snore": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:yzm_child": {
+  "card_section": "hidden"
+ },
  "binary_sensor:yzm_pregnancy": {
   "card_section": "hidden"
  },
@@ -8742,12 +8748,15 @@
   "card_section": "lighting"
  },
  "number:yzm_firmness": {
-  "card_section": "utility"
+  "card_section": "firmness"
  },
  "number:yzm_heat": {
-  "card_section": "utility"
+  "card_section": "climate"
  },
  "number:yzm_lift_level": {
+  "card_section": "utility"
+ },
+ "number:yzm_snore_level": {
   "card_section": "utility"
  },
  "number:zleep_adjustment_delay": {
@@ -13086,6 +13095,18 @@
  "sensor:yzm_air_fill_schedule": {
   "card_section": "hidden"
  },
+ "sensor:yzm_firmness_0": {
+  "card_section": "hidden"
+ },
+ "sensor:yzm_firmness_1": {
+  "card_section": "hidden"
+ },
+ "sensor:yzm_firmness_2": {
+  "card_section": "hidden"
+ },
+ "sensor:yzm_firmness_3": {
+  "card_section": "hidden"
+ },
  "sensor:yzm_firmness_current_0": {
   "card_section": "hidden"
  },
@@ -13096,6 +13117,12 @@
   "card_section": "hidden"
  },
  "sensor:yzm_firmness_current_3": {
+  "card_section": "hidden"
+ },
+ "sensor:yzm_snore_level": {
+  "card_section": "hidden"
+ },
+ "sensor:yzm_wake_level": {
   "card_section": "hidden"
  },
  "sensor:yzm_wake_schedule": {

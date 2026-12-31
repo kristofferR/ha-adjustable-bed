@@ -273,8 +273,10 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
-    if bed_type in (const.BED_TYPE_MINDCLOUD, const.BED_TYPE_CISLEEP):
-        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "YZM_03"
+    if bed_type in const.YZM_BED_TYPES:
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = (
+            "DemoBed" if bed_type == const.BED_TYPE_YUNZHIMIAN else "YZM_03"
+        )
         return await create_controller(coordinator, bed_type, variant, client=None)
     if bed_type == const.BED_TYPE_ZINUS:
         from custom_components.adjustable_bed.profiles.zinus import M666

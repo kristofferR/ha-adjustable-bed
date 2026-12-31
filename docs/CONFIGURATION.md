@@ -887,6 +887,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | Lace Smart Bed (蕾丝智能床) | Choose [Lace Smart Bed](beds/medeli-lace.md#lace-smart-bed) if you use 蕾丝智能床. Setup asks the bed whether it has a lumbar motor. For 蕾丝智慧睡眠V8, choose [Leisi](beds/leisi.md#choosing-a-profile). |
 | LACLOUD Pharaoh | Choose **라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh)**. Setup asks because many beds have `OKIN` in their name. See [LACLOUD Pharaoh](beds/keeson.md#lacloud-pharaoh). |
+| LDFY (乐德飞翼) | Choose a single head or independent heads with a shared foot. The [LDFY](beds/mindcloud-cisleep.md#ldfy) Bluetooth receiver determines the available actions. |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
 | Leisi (蕾丝智慧睡眠V8) | Choose the [controls your bed has](beds/leisi.md#choosing-a-profile): back and legs, with lumbar, or with a left and right side. Setup preselects them from a known serial number. Turn on massage if the bed has it. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |
@@ -1004,6 +1005,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Vitapur RisePro | [Choose the motor layout you picked in the app](beds/jiecang.md#vitapur-risepro), then whether the bed has massage and a light. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
 | whaleSLEEP | Whether the [Bluetooth name](beds/nowsleep.md#detection--setup) starts with SmartBed and has 18 characters, filled in when Home Assistant can see the bed. |
+| Yunzhimian (云智眠3.0) | Select the [Yunzhimian](beds/mindcloud-cisleep.md#yunzhimian) layout shown in the iPhone app. Only direct receivers are supported. |
 | ZLEEP AI, SLEEPONE AI, SE SLEEP | Home Assistant reads the [model](beds/zleep.md#choosing-a-profile) from the Bluetooth advertisement. Choose it by its name in the app if it does not. |
 | ZXA | Choose the [layout and side](beds/cnzxa.md#choosing-a-profile) shown in 众信安智能设备. |
 | アシステック / Yamada | See the [setup steps](beds/keeson.md#アシステック--yamada). |
