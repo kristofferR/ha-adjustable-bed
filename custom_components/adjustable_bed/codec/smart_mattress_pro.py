@@ -79,27 +79,28 @@ class Stream:
 
     def __init__(self) -> None:
         self._tail = b""
-        self._log = bytearray()
+        # An empty buffer means LOGSTART arrived in its own notification.
+        self._log: bytearray | None = None
 
     def feed(self, chunk: bytes) -> Iterator[tuple[str | None, object]]:
-        if chunk in (b"C", b"\x18") or _INVALID_NUMBER in chunk:
+        if self._log is None and (chunk in (b"C", b"\x18") or _INVALID_NUMBER in chunk):
             return
         if b"LOGSTART" in chunk:
             chunk, _, start = chunk.partition(b"LOGSTART")
-            if not chunk:
-                self._log.clear()
+            if not chunk or self._log is None:
+                self._log = bytearray()
             self._log.extend(start)
         elif b"LOGEND" in chunk:
             end, _, chunk = chunk.partition(b"LOGEND")
-            records = _records(bytes(self._log) + end)
-            self._log.clear()
+            records = _records(bytes(self._log or b"") + end)
+            self._log = None
             if records:
                 yield None, records
-        elif self._log:
+        elif self._log is not None:
             self._log.extend(chunk)
             chunk = b""
-        if len(self._log) > _MAX_BUFFER:
-            self._log.clear()
+        if self._log is not None and len(self._log) > _MAX_BUFFER:
+            self._log = None
         if not chunk:
             return
         self._tail += chunk

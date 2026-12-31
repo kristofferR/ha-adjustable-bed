@@ -382,7 +382,10 @@ async def test_all_routes_through_home_assistant(
     assert sensors[state.SUPPORT].native_value == 0
     assert sensors[state.PROGRAMS].extra_state_attributes[state.LABELS] == {"F2": "均压"}
     record = bytes([26, 12, 31, 1, 2, 3]) + b"\x01\x02" * 168 + b"\x03\x04" * 33 + b"\x05\x06"
-    notify(receiver, bytearray(b"LOGSTARTM0" + bytes(6) + record * 4))
+    notify(receiver, bytearray(b"LOGSTART"))
+    history = b"M0" + bytes(6) + record * 4
+    for offset in range(0, len(history), 180):
+        notify(receiver, bytearray(history[offset : offset + 180]))
     notify(receiver, bytearray(b"LOGEND" + _message("M4", "on")))
     assert reading("smart_mattress_mode").state == "Pressure relief"
     assert sensors[state.HISTORY].native_value == "2026-12-31 01:02:03"

@@ -41,6 +41,8 @@ def test_mattress_sessions(route, instant):
         values[key].append(value)
     assert values["smart_mattress_mode"] == ["Off", "Automatic", "Pressure relief"]
     assert values["smart_mattress_posture"] == ["On back"]
+    assert values["smart_mattress_history"] == ["2024-12-31 01:02:03"]
+    assert len(values["pressure_history"][0]) == 4
     assert values["support_cells"][-1] == {"waist": [17, 18], "thigh": [23, 24]}
     assert [v[:2] for v in values["cell_pressures"]][:3] == [[1, 17], [1.1, 17], [1.1, 17.1]]
     assert values["cell_pressures"][-1][-1] == 32.9

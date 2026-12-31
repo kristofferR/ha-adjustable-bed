@@ -55,6 +55,14 @@ class Mattress:
             notify(NOTIFY, packet[96:] + _line("A8", 0))
             notify(NOTIFY, _line("D2", [1, 2, 3]) + _line("D6", {"wrist": [9], "leg": [12]}))
             notify(NOTIFY, _line("A7", {"F1": "Flat"}))
+            notify(NOTIFY, b"LOGSTART")
+            record = bytes((24, 12, 31, 1, 2, 3)) + bytes(404)
+            notify(NOTIFY, b"M0" + bytes(6))
+            notify(NOTIFY, record[:1])  # 0x18 is a year inside a history block.
+            data = (record * 4)[1:]
+            for offset in range(0, len(data), 180):
+                notify(NOTIFY, data[offset : offset + 180])
+            notify(NOTIFY, b"LOGEND")
             return b""
         if action != "write" or uuid != WRITE or not self.subscribed:
             raise ValueError("Unexpected mattress operation")
