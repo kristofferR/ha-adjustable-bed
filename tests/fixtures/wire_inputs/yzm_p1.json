@@ -6,6 +6,27 @@
         "00003001-0606-0505-0404-030302020101": ["write"],
         "00003002-0606-0505-0404-030302020101": ["notify"]
       }
+    },
+    "ecbed": {
+      "services": {"6e403601-b5a3-f393-e0a9-e50e24dcca9e": ["6e403602-b5a3-f393-e0a9-e50e24dcca9e", "6e403603-b5a3-f393-e0a9-e50e24dcca9e"]},
+      "properties": {
+        "6e403602-b5a3-f393-e0a9-e50e24dcca9e": ["write"],
+        "6e403603-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+      }
+    },
+    "okin_0": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]},
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "okin_5": {
+      "services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]},
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
     }
   },
   "scenarios": {
@@ -47,6 +68,78 @@
       "protocol_variant": "shared_foot",
       "layout_id": "yzm_p1",
       "factory_kwargs": {"device_name": "YZM"}
+    },
+    "yunzhimian": {
+      "bed_type": "yunzhimian",
+      "protocol_variant": "mirrored",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "DemoBed"}
+    },
+    "yunzhimian:shared_foot": {
+      "bed_type": "yunzhimian",
+      "protocol_variant": "shared_foot",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "DemoBed"}
+    },
+    "yunzhimian:split": {
+      "bed_type": "yunzhimian",
+      "protocol_variant": "split",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "DemoBed"}
+    },
+    "ldfy": {
+      "bed_type": "ldfy",
+      "protocol_variant": "mirrored",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_01"},
+      "environment": {"memory_store": true}
+    },
+    "ldfy:shared_foot": {
+      "bed_type": "ldfy",
+      "protocol_variant": "shared_foot",
+      "layout_id": "yzm_p1",
+      "factory_kwargs": {"device_name": "YZM_01"},
+      "environment": {"memory_store": true}
+    },
+    "ldfy:ecbed": {
+      "bed_type": "ldfy",
+      "protocol_variant": "mirrored",
+      "layout_id": "ecbed",
+      "factory_kwargs": {"device_name": "ECBed"}
+    },
+    "ldfy:ecbed:shared_foot": {
+      "bed_type": "ldfy",
+      "protocol_variant": "shared_foot",
+      "layout_id": "ecbed",
+      "factory_kwargs": {"device_name": "ECBed"}
+    },
+    "ldfy:okin_0": {
+      "bed_type": "ldfy",
+      "protocol_variant": "mirrored",
+      "layout_id": "okin_0",
+      "factory_kwargs": {"device_name": "OKIN"},
+      "environment": {"memory_store": true}
+    },
+    "ldfy:okin_0:shared_foot": {
+      "bed_type": "ldfy",
+      "protocol_variant": "shared_foot",
+      "layout_id": "okin_0",
+      "factory_kwargs": {"device_name": "OKIN"},
+      "environment": {"memory_store": true}
+    },
+    "ldfy:okin_5": {
+      "bed_type": "ldfy",
+      "protocol_variant": "mirrored",
+      "layout_id": "okin_5",
+      "factory_kwargs": {"device_name": "OKIN"},
+      "environment": {"memory_store": true}
+    },
+    "ldfy:okin_5:shared_foot": {
+      "bed_type": "ldfy",
+      "protocol_variant": "shared_foot",
+      "layout_id": "okin_5",
+      "factory_kwargs": {"device_name": "OKIN"},
+      "environment": {"memory_store": true}
     }
   }
 }

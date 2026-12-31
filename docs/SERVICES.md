@@ -237,11 +237,13 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
 | [`cnzxa_sleep_report`](#cnzxa_sleep_report) | ZXA sleep report | Read one private report from a connected bed. |
 
-| [`yzm_p1_air_fill`](#yzm-p1) | Set air-fill schedule | Schedule weekly air fill on a MindCloud bed. |
-| [`yzm_p1_firmness`](#yzm-p1) | Set scoped firmness | Adjust firmness for selected MindCloud or CISleep zones. |
+| [`yzm_mode_time`](#yzm-p1) | Set the mode schedule | Set one side's start and end time on Yunzhimian. |
+| [`yzm_p1_air_fill`](#yzm-p1) | Set air-fill schedule | Schedule weekly air fill on MindCloud or Yunzhimian. |
+| [`yzm_p1_firmness`](#yzm-p1) | Set scoped firmness | Adjust firmness on selected mattress zones. |
 | [`yzm_p1_fit`](#yzm-p1) | Run firmness fitting | Run feedback-driven fitting on one mattress side. |
-| [`yzm_p1_heat`](#yzm-p1) | Set heat level | Set the MindCloud or CISleep heat level. |
+| [`yzm_p1_heat`](#yzm-p1) | Set heat level | Set heat on MindCloud, CISleep or Yunzhimian. |
 | [`yzm_p1_lift`](#yzm-p1) | Set scoped lift targets | Adjust lift targets with the supported scopes. |
+| [`yzm_snore`](#yzm-p1) | Set anti-snore level and duration | Set anti-snore behavior on Yunzhimian or LDFY OKIN. |
 
 # General actions
 ## Targeting a Bed or Side
@@ -4755,8 +4757,43 @@ Choose one receiver. Lift and firmness scopes refer to its built-in sides.
 
 | Action | Parameters and behavior |
 | --- | --- |
-| `adjustable_bed.yzm_p1_lift` | Set, raise, lower or flatten selected lift axes on MindCloud or CISleep. Sleep, get-up and relax use `scope: all`. TV and reading support `left`, `right` or `all`. |
-| `adjustable_bed.yzm_p1_firmness` | Set or adjust firmness for a side, a zone or the whole bed. The absolute range is 20–100 for MindCloud and 15–100 for CISleep. |
-| `adjustable_bed.yzm_p1_fit` | Fit the selected mattress side. Set `confirmed: true` and supply a final level or all four local table inputs. `alternative` chooses the second table entry and `sleep_position` is the app's adjustment selector, 0–2. Each cycle waits for current firmness before sending the next target. |
-| `adjustable_bed.yzm_p1_heat` | Set heat from 0 to 5. Fractions round down. Level 0 turns heat off. |
-| `adjustable_bed.yzm_p1_air_fill` | MindCloud hour and minute. Supply weekdays to schedule air fill, or set `enabled: false` to turn it off. Off preserves the supplied time and sends a zero weekday mask. An explicit empty weekday list also turns it off when `enabled` is omitted. |
+| `adjustable_bed.yzm_p1_lift` | Set, raise, lower or flatten selected axes. See the [preset scopes](beds/mindcloud-cisleep.md#presets). Some one-sided presets also move both feet. |
+| `adjustable_bed.yzm_mode_time` | For Yunzhimian, choose `mattress_side` (`left` or `right`) and supply `start_hour`, `start_minute`, `end_hour` and `end_minute` in 24-hour time. |
+| `adjustable_bed.yzm_snore` | Set `level` (3, 5 or 7) and `seconds`. For Yunzhimian set `sensitivity` to 0 or 8. For LDFY OKIN use 0–20, rounded up to an even value. The default is 8. |
+| `adjustable_bed.yzm_p1_firmness` | Set or adjust firmness for a side, a zone or the whole bed. Absolute levels are 20–100 for MindCloud and 15–100 for CISleep, Yunzhimian and LDFY. |
+| `adjustable_bed.yzm_p1_fit` | Fit one MindCloud or CISleep mattress side. Set `confirmed: true` and supply a final level or all four local table inputs. `alternative` chooses the second table entry and `sleep_position` is the app's adjustment selector, 0–2. Each cycle waits for current firmness before sending the next target. |
+| `adjustable_bed.yzm_p1_heat` | Set heat from 0 to 5 on MindCloud, CISleep or Yunzhimian. Fractions round down. Level 0 turns heat off. |
+| `adjustable_bed.yzm_p1_air_fill` | Supply the hour and minute for MindCloud or Yunzhimian. Supply weekdays to schedule air fill, or set `enabled: false` to turn it off. Off preserves the supplied time and sends a zero weekday mask. An explicit empty weekday list also turns it off when `enabled` is omitted. |
+
+For lift or firmness, choose a `scope`. Both accept `all`, `left` and `right`.
+Lift supports `head` and `foot`. Firmness uses `head_foot` and `waist`.
+Prefix a zone with `left_` or `right_` for one side. Choose `set` and
+supply an absolute `level`, or use a positive amount with `raise` or
+`lower` for lift and `increase` or `decrease` for firmness. For lift
+presets, including `flat`, omit the level.
+
+On LDFY, scoped actions apply to the direct P1 and ECBed receivers. For
+a combined head-and-foot change, raise or lower by one step. Set a
+specific head or foot when using an absolute level. Use `foot` to lower
+both feet. The app cannot lower the right foot alone. The `highest` and
+`lowest` actions address one head, both heads or both feet.
+For an absolute `set` on ECBed, use `head` in the single-head layout or
+`left_head` and `right_head` individually in the independent layout.
+Use `foot` for the shared foot motor in either layout.
+For ECBed orders that preserve a zone, supply `reference` with the four
+current levels. Verify them before sending, since a wrong reference can
+move an unintended part of the bed.
+
+| Reference | Order |
+| --- | --- |
+| Lift (0–20) | Left head, left foot, right head, right foot |
+| Firmness (0–100) | Left head and foot, right head and foot, left waist, right waist |
+
+The anti-snore action uses whole minutes from 1 to 9, multiples of 10
+minutes from 10 to 50, or whole hours from 1 to 8, expressed in seconds.
+It sets both sides together. Only if your Yunzhimian app has separate
+controls, supply `right_level` and `right_seconds` together and optionally
+`right_sensitivity`. LDFY P1 uses the anti-snore number instead.
+For LDFY P1 wake alarms, supply a time and a `wake_action` of `wake_low`,
+`wake_medium` or `wake_high` even when disabling the alarm. Select at
+least one weekday when enabling it.

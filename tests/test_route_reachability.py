@@ -4781,3 +4781,57 @@ async def test_yzm_p1_scoped_preset_routes(launch, layout, profile, tv):
         home.push(lift_status(cisleep=profile == "cisleep"))
         assert await home.action("yzm_p1_lift", action=preset, scope=scope) == [packet]
         home.settle_targets()
+
+
+@pytest.mark.parametrize(("route", "layout"), [
+    (route, layout)
+    for route in ("yunzhimian", "ldfy", "ecbed_order", "okin")
+    for layout in ("mirrored", "shared_foot", "split")
+    if layout != "split" or route == "yunzhimian"
+])
+async def test_yzm_direct_layout_buttons_and_sliders(launch, route, layout, monkeypatch):
+    """Exercise every side and preset through the entities the chosen layout installs."""
+    from custom_components.adjustable_bed.profiles import yzm_p1
+    from tests.test_yzm_direct import E_STOP, O_SERVICE, PRESETS, open_bed
+
+    monkeypatch.setattr(yzm_p1, "INDEXED_DELAY", 0)
+    home = await open_bed(launch, O_SERVICE if route == "okin" else route, layout)
+    home.push(lift_status((0, 0, 0, 0)))
+    names = ("both",) if layout == "mirrored" else ("left", "right")
+    indexed = {
+        "both": ("2003", "2103", "1101", "2303", "2203", "2403"),
+        "left": ("2803", "2903", "2D03", "2B03", "2A03", "2C03"),
+        "right": ("3003", "3103", "3503", "3303", "3203", "3403"),
+    }
+    count = 1
+    prefix = "090818" if route == "okin" else "AA0AC7"
+    tail = "1412" if route == "yunzhimian" else "1414"
+    left = right = 0
+    for side in names:
+        for i, (head, foot) in enumerate(((5, 0), (0, 20), (0, 0), (20, 20), (10, 20), (20, 0))):
+            key = "yzm_" + PRESETS[i] + ("_right" if side == "right" else "")
+            if side == "both" and PRESETS[i] == "flat":
+                key = "preset_flat"
+            writes = await home.button(key)
+            if route == "ecbed_order":
+                assert writes == [f"{count:02X}{E_STOP}", f"{count+1:02X}01{indexed[side][i]}00000000"]
+                count += 2
+                continue
+            if side != "right":
+                left = head
+            if side != "left":
+                right = head
+            assert writes == [f"{prefix}{left:02X}{foot:02X}{right:02X}{foot:02X}{tail}"]
+    levels = [left, 0, right, 0]
+    axes = {"mirrored": 2, "shared_foot": 3, "split": 4}[layout]
+    for axis in range(axes):
+        writes = await home.number(f"yzm_lift_{axis}", 10)
+        if route == "ecbed_order":
+            motor = ("03", "07", "0B")[axis]
+            assert writes == [f"{count:02X}{E_STOP}", f"{count+1:02X}01{motor}0126020000"]
+            count += 2
+        else:
+            levels[axis] = 10
+            if layout == "mirrored" or layout == "shared_foot" and axis == 1:
+                levels[axis + 2] = 10
+            assert writes == [prefix + bytes(levels).hex().upper() + tail]

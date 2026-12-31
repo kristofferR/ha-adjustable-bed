@@ -1,4 +1,4 @@
-"""App profiles derived from the two iOS P1 dispatchers."""
+"""iPhone app dispatchers for direct YZM orders and LDFY's alternate receivers."""
 from __future__ import annotations
 
 import re
@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.components import bluetooth
 
 from ..bluetooth_transport import advertised_local_name
+from ..codec import ai_zhimian
 from ..codec import yzm_p1 as wire
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
@@ -19,6 +20,8 @@ if TYPE_CHECKING:
 
 MINDCLOUD: Final = "mindcloud"
 CISLEEP: Final = "cisleep"
+YUNZHIMIAN: Final = "yunzhimian"
+LDFY: Final = "ldfy"
 HEAD_LIMIT: Final = "yzm_head_limit"
 FOOT_LIMIT: Final = "yzm_foot_limit"
 LIMIT_CHOICES: Final = {str(value): str(value) for value in range(10, 31)}
@@ -35,6 +38,32 @@ LAYOUTS: Final[dict[str, str]] = {
     Layout.SHARED_FOOT: "Independent heads, shared foot",
     Layout.SPLIT: "Split bed",
 }
+LDFY_LAYOUTS: Final = {key: label for key, label in LAYOUTS.items() if key != Layout.SPLIT}
+
+
+@dataclass(frozen=True, slots=True)
+class Endpoint:
+    services: tuple[str, ...]
+    write: str
+    notify: str
+
+
+P1: Final = Endpoint((wire.SERVICE,), wire.WRITE, wire.NOTIFY)
+ECBED: Final = Endpoint(
+    ("6e403601-b5a3-f393-e0a9-e50e24dcca9e",),
+    "6e403602-b5a3-f393-e0a9-e50e24dcca9e", "6e403603-b5a3-f393-e0a9-e50e24dcca9e",
+)
+OKIN: Final = Endpoint(
+    ("0000ffe0-0000-1000-8000-00805f9b34fb", "0000ffe5-0000-1000-8000-00805f9b34fb"),
+    "0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb",
+)
+INDEXED_DELAY: Final = 0.1
+
+
+@dataclass(frozen=True, slots=True)
+class Receiver:
+    endpoint: Endpoint = P1
+    version: int = 1
 
 LIFT_SCOPES: Final[Mapping[str, tuple[int, ...]]] = MappingProxyType({
     "all": (0, 1, 2, 3),
@@ -62,16 +91,32 @@ VOICE_PRESETS: Final[Mapping[str, tuple[int, int]]] = MappingProxyType({
     "sleep": (0, 0), "get_up": (17, 0), "relax": (10, 10), "tv": (20, 10), "reading": (17, 6),
 })
 SIDE_SCOPED_PRESETS: Final = frozenset(("tv", "reading"))
+SCREEN_PRESETS: Final = MappingProxyType({
+    "gold": (5, 0), "leg_relax": (0, 20), "flat": (0, 0),
+    "reading": (20, 20), "relax": (10, 20), "get_up": (20, 0),
+})
+YUN_PRESETS: Final = MappingProxyType({
+    "gold": (5, 0), "leg_relax": (0, 20), "relax": (10, 10), "tv": (20, 10),
+    "reading": (20, 10), "get_up": (15, 3), "sleep": (0, 0),
+})
+LDFY_PRESETS: Final = MappingProxyType({
+    **SCREEN_PRESETS, "sleep": (0, 0), "tv": (20, 10), "anti_snore": (6, 0),
+})
+YUN_LONG_TAIL: Final = frozenset(("gold", "leg_relax", "relax"))
+WAKE_LEVELS: Final = {"wake_low": 3, "wake_medium": 5, "wake_high": 7}
+SNORE_LEVELS: Final = (3, 5, 7)
+SNORE_SECONDS: Final = (*range(60, 541, 60), *range(600, 3001, 600), *range(3600, 28801, 3600))
 
 
 def rounded_firmness(value: float) -> int:
     return min(100, int((int(value) + 2) / 5) * 5)
 
 
-def scanner_names(
-    hass: HomeAssistant, address: str | None, device_name: str | None = None,
-) -> tuple[str | None, ...]:
-    """Collect live device, packet local, and advertised names from both HA caches."""
+def receiver(
+    hass: HomeAssistant, bed_type: str, address: str | None, *, device_name: str | None = None,
+    manufacturer_data: Mapping[int, bytes] | None = None,
+) -> Receiver | None:
+    """Use both HA scanner caches for setup, reconfiguration and live control."""
     infos = (
         tuple(
             info
@@ -82,22 +127,21 @@ def scanner_names(
         if isinstance(address, str)
         else ()
     )
-    return (
+    if bed_type == YUNZHIMIAN and any(
+        protected_record(info.manufacturer_data) for info in infos
+    ):
+        return None
+    names = (
         device_name,
         *(advertised_local_name(info) for info in infos),
         *(info.name for info in infos),
     )
+    return APPS[bed_type].receiver(*names, manufacturer_data=manufacturer_data)
 
 
-def receiver_version(
-    hass: HomeAssistant,
-    bed_type: str,
-    address: str | None,
-    *,
-    device_name: str | None = None,
-) -> int | None:
-    """Resolve the verified P1 receiver version across setup, suggestions and runtime."""
-    return APPS[bed_type].receiver_version(*scanner_names(hass, address, device_name))
+def protected_record(records: Mapping[int, bytes] | None) -> bool:
+    """Any one of the three manufacturer formats rules out Yunzhimian's direct path."""
+    return any(ai_zhimian.matches(company, payload) for company, payload in (records or {}).items())
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +160,22 @@ class App:
         return self.key == CISLEEP
 
     @property
+    def mindcloud(self) -> bool:
+        return self.key == MINDCLOUD
+
+    @property
+    def ldfy(self) -> bool:
+        return self.key == LDFY
+
+    @property
+    def yunzhimian(self) -> bool:
+        return self.key == YUNZHIMIAN
+
+    @property
+    def snapshots(self) -> bool:
+        return self.ldfy or self.yunzhimian
+
+    @property
     def suffix_limits(self) -> bool:
         return self.format.all_frame_limits
 
@@ -124,7 +184,7 @@ class App:
         if not name:
             return None
         name = name.upper()
-        if name.startswith("YZM"):
+        if name.startswith("YZM") or self.ldfy and name.startswith(("LF", "Z012")):
             if "_" in name:
                 version = name.split("_", 2)[1][:2]
                 if len(version) < 2:
@@ -132,7 +192,7 @@ class App:
                 number = re.match(r"\s*[+-]?[0-9]+", version)
                 return int(number[0]) if number else 0
             return None if "-" in name else 1
-        if not self.cisleep and name.startswith("LF"):
+        if self.mindcloud and name.startswith("LF"):
             return 1
         return None
 
@@ -144,15 +204,50 @@ class App:
             or upper.startswith("YZM") and "-" in upper and "_" not in upper
         )
 
-    def receiver_version(self, *names: str | None) -> int | None:
+    def receiver(
+        self, *names: str | None, manufacturer_data: Mapping[int, bytes] | None = None,
+    ) -> Receiver | None:
         """Qualify the same name evidence in discovery, setup and runtime."""
+        if self.yunzhimian:
+            # Only the fresh model's fallback selects P1. Every recognized prefix
+            # is a different device type or uses a protected writer.
+            if protected_record(manufacturer_data) or any(
+                name and name.upper().startswith((
+                    "YZM", "YST", "YQAB4C", "SLFC", "XG0", "CL", "IT", "JR", "SJ", "XL", "YSF",
+                )) for name in names
+            ):
+                return None
+            return Receiver() if any(
+                name and name.strip() and not re.fullmatch(r"(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", name)
+                for name in names
+            ) else None
         if any(name and self.blocked_name(name) for name in names):
             return None
-        return next(
-            (version for name in names if (version := self.version(name)) is not None), None
-        )
+        found: Receiver | None = None
+        for name in names:
+            if not name:
+                continue
+            upper = name.upper()
+            if self.ldfy and upper.startswith("ECBED"):
+                candidate = Receiver(ECBED, 3)
+            elif self.ldfy and upper.startswith("OKIN"):
+                candidate = Receiver(OKIN, 4)
+            elif self.ldfy and upper.startswith(("LF", "Z012")) and "-" in name and "_" not in name:
+                return None
+            elif (version := self.version(name)) is not None:
+                candidate = Receiver(P1, version)
+            else:
+                continue
+            if found and found.endpoint != candidate.endpoint:
+                return None
+            found = found or candidate
+        return found
 
     def firmness_indices(self, version: int) -> tuple[int, ...]:
+        if self.ldfy:
+            return ()
+        if self.yunzhimian:
+            return (0, 1)
         if self.cisleep:
             return (0, 1, 2, 3) if version == 2 else (0, 1)
         if version in (36, 37, 38, 39):
@@ -160,7 +255,7 @@ class App:
         return (0, 1, 2, 3) if version in (2, 6, 32) else (0, 1)
 
     def traction(self, version: int) -> bool:
-        return version == 3 or not self.cisleep and version == 33
+        return self.mindcloud and version in (3, 33) or self.cisleep and version == 3
 
 
 APPS: Final = {
@@ -178,6 +273,14 @@ APPS: Final = {
         MappingProxyType({"flat": (0, 0), "tv": (20, 10), "yoga": (10, 20), "phone": (17, 6), "free": (10, 10)}),
         MappingProxyType({"tv": (10, 5), "yoga": (5, 10), "free": (5, 5)}), Layout.SPLIT,
         MappingProxyType({**VOICE_PRESETS, "tv": (10, 0)}), 15,
+    ),
+    YUNZHIMIAN: App(
+        YUNZHIMIAN, wire.Format(False, False, 0, False),
+        SCREEN_PRESETS, MappingProxyType({}), Layout.MIRRORED, YUN_PRESETS, 15,
+    ),
+    LDFY: App(
+        LDFY, wire.Format(False, False, 3, False, (20, 20)),
+        SCREEN_PRESETS, MappingProxyType({}), Layout.MIRRORED, LDFY_PRESETS, 15,
     ),
 }
 ARROW_INTERVAL_MS: Final = 100

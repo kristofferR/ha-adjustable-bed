@@ -141,6 +141,7 @@ from .const import (
     BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LDFY,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
@@ -286,6 +287,7 @@ from .const import (
     BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
+    BED_TYPE_YUNZHIMIAN,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
     BEDJET_POWERLAYER_FOOT_MAX_ANGLE,
@@ -742,11 +744,15 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     # The apps hold the link to answer the mattress. Settings are single writes.
     **dict.fromkeys((BED_TYPE_FITBED, *GLAMOUR_BED_TYPES), _GLAMOUR),
     **dict.fromkeys(
-        (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP),
+        (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP, BED_TYPE_YUNZHIMIAN),
         replace(
             _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
             cancellation_only_stop=True, single_command_target=True, allow_position_estimates=False,
         ),
+    ),
+    BED_TYPE_LDFY: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        single_command_target=True, allow_position_estimates=False,
     ),
     BED_TYPE_FITBED: replace(_GLAMOUR, single_address_native_both=True, connection_timeout=20),
     BED_TYPE_MLS_SLEEP: replace(_GLAMOUR, connection_timeout=6),

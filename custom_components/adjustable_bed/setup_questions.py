@@ -92,7 +92,6 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
-    BED_TYPE_CISLEEP,
     BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -199,7 +198,6 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
     BED_TYPE_MINAMOTO,
-    BED_TYPE_MINDCLOUD,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
@@ -5852,7 +5850,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 CONF_MOTOR_PULSE_DELAY_MS: yzm_p1.ARROW_INTERVAL_MS,
             },
             questions=(
-                Question(CONF_PROTOCOL_VARIANT, yzm_p1.LAYOUTS, profile.default_layout),
+                Question(
+                    CONF_PROTOCOL_VARIANT, yzm_p1.LDFY_LAYOUTS if profile.ldfy else yzm_p1.LAYOUTS,
+                    profile.default_layout,
+                ),
                 *(
                     Question(key, yzm_p1.LIMIT_CHOICES, str(default), advanced=True)
                     for key, default in ((yzm_p1.HEAD_LIMIT, 20), (yzm_p1.FOOT_LIMIT, 18))
@@ -5860,10 +5861,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 ),
             ),
         )
-        for bed_type, profile in (
-            (BED_TYPE_MINDCLOUD, yzm_p1.APPS[yzm_p1.MINDCLOUD]),
-            (BED_TYPE_CISLEEP, yzm_p1.APPS[yzm_p1.CISLEEP]),
-        )
+        for bed_type, profile in yzm_p1.APPS.items()
     },
     BED_TYPE_FITBED: SetupProfile(
         owns=_MATTRESS_ONLY,

@@ -127,6 +127,7 @@ from .const import (
     BED_TYPE_SYMPHONY,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_YUNZHIMIAN,
     BED_TYPE_ZSERIES,
     CONF_BED_TYPE,
     CONF_MOTOR_COUNT,
@@ -1978,6 +1979,7 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
 _NO_STOP_COMMAND: Final = {
     BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
     BED_TYPE_CISLEEP: "yzm_p1_stop_unavailable",
+    BED_TYPE_YUNZHIMIAN: "yzm_p1_stop_unavailable",
     BED_TYPE_MINDCLOUD: "yzm_p1_stop_unavailable",
     "ibedflex": "ibedflex_stop_unavailable",
     "sleepyq": "sleepyq_stop_unavailable",

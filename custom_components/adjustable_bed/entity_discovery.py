@@ -12,11 +12,10 @@ from .beds.lifecycle import CapabilitySnapshotPolicy
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
-    BED_TYPE_CISLEEP,
     BED_TYPE_MEISE_MOTION,
-    BED_TYPE_MINDCLOUD,
     BED_TYPE_MOTOSLEEP,
     BED_TYPE_WSILVER_PRODUCTS,
+    YZM_BED_TYPES,
 )
 from .entity import PlacedInCard
 from .entity_runtime import EntityRuntime, controller_side_scope
@@ -148,8 +147,8 @@ def async_setup_dynamic_entities(
 
     for runtime in (coordinator, *additional_coordinators):
         if runtime.bed_type in (
-            BED_TYPE_ADJUSTABLE_BED, BED_TYPE_ADJUSTABLE_LUMBAR, BED_TYPE_CISLEEP,
-            BED_TYPE_MEISE_MOTION, BED_TYPE_MINDCLOUD, BED_TYPE_MOTOSLEEP,
+            BED_TYPE_ADJUSTABLE_BED, BED_TYPE_ADJUSTABLE_LUMBAR, *YZM_BED_TYPES,
+            BED_TYPE_MEISE_MOTION, BED_TYPE_MOTOSLEEP,
         ):
             # A new link can restore controls or identify a different receiver version.
             entry.async_on_unload(runtime.register_connection_state_callback(discover_on_connect))

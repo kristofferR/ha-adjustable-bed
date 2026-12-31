@@ -82,7 +82,6 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BUTLER,
-    BED_TYPE_CISLEEP,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DANDY_HOME,
@@ -117,7 +116,6 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
-    BED_TYPE_MINDCLOUD,
     BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
@@ -181,6 +179,7 @@ from .const import (
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_NORDIC_APPS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
+    YZM_BED_TYPES,
     grants_one_connection_per_pairing_window,
     requires_pairing,
     uses_route_native_bond,
@@ -2524,7 +2523,7 @@ class CoordinatorConnectionMixin:
                         raise BedNotConnectedError("harlequin_receiver_mismatch")
                     advertisement_local_name, manufacturer_data = harlequin_advertisement
                     advertisement_name = advertisement_local_name
-                elif self._bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
+                elif self._bed_type in YZM_BED_TYPES:
                     # The YZM P1 builder inspects both scanner caches directly.
                     advertisement_name = None
                     advertisement_local_name = None

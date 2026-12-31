@@ -145,6 +145,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Lace | [Lace Smart Bed](beds/medeli-lace.md#lace-smart-bed) |
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
+| LDFY (乐德飞翼) | [LDFY](beds/mindcloud-cisleep.md#ldfy) |
 | Leggett & Platt | [Leggett & Platt](beds/leggett-platt.md) |
 | Leisi (蕾丝) | [Leisi](beds/leisi.md) |
 | Lenart | [Lenart wall bed](beds/lenart-wall-bed.md) |
@@ -309,6 +310,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
 | whaleSLEEP | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
+| Yunzhimian (云智眠3.0) | [Yunzhimian](beds/mindcloud-cisleep.md#yunzhimian) |
 | ZaoZuo (造作) | [造作新家智能床 app](beds/richmat.md#richmat-download-page-apps) |
 | Zhong Xin An | [ZXA](beds/cnzxa.md) |
 | Zinus | [Zinus智能](beds/zinus.md), [Zinus智能 M666](beds/suta.md#zinus-m666) |

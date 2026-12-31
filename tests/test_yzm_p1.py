@@ -117,14 +117,14 @@ async def launch(
     hass, mock_bleak_client, mock_coordinator_connected, enable_custom_integrations,
     mock_async_ble_device_from_address,
 ):
-    async def setup(app, layout, name="YZM_02", *, address=ADDRESS, supported=True, gatt=GATT, enabled_entities=(), **options):
+    async def setup(app, layout, name="YZM_02", *, address=ADDRESS, supported=True, gatt=GATT, write_uuid=WRITE, enabled_entities=(), **options):
         client = mock_bleak_client
         client.services = FakeServices(gatt)
         client.name = name
         mock_async_ble_device_from_address.return_value.name = name
 
         async def write(char, data, *, response):
-            assert response and char.uuid == WRITE and data
+            assert response and char.uuid == write_uuid and data
 
         client.start_notify = AsyncMock()
         client.stop_notify = AsyncMock()
@@ -612,7 +612,7 @@ async def test_fitting_cancels_while_waiting_without_a_release_write(launch):
     assert home.writes == ["AA08C50A6E1E28"]
 
 
-@pytest.mark.parametrize("profile", ["mindcloud", "cisleep"])
+@pytest.mark.parametrize("profile", ["mindcloud", "cisleep", "yunzhimian", "ldfy"])
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
 async def test_manual_setup_offers_app_and_layout(
     hass, monkeypatch, mock_bleak_client, mock_async_ble_device_from_address, profile,
@@ -625,7 +625,7 @@ async def test_manual_setup_offers_app_and_layout(
     monkeypatch.setattr(config_flow, "get_discovered_service_info", lambda *_, **_options: [])
     monkeypatch.setattr(config_flow.AdjustableBedConfigFlow, "_verification_possible", lambda _: False)
     mock_bleak_client.services = FakeServices(GATT)
-    mock_async_ble_device_from_address.return_value.name = "YZM_02"
+    mock_async_ble_device_from_address.return_value.name = "DemoBed" if profile == "yunzhimian" else "YZM_02"
     manager = hass.config_entries.flow
     result = await manager.async_init(DOMAIN, context={"source": SOURCE_USER})
     result = await manager.async_configure(result["flow_id"], {"address": "manual"})
@@ -633,15 +633,17 @@ async def test_manual_setup_offers_app_and_layout(
     result = await manager.async_configure(result["flow_id"], {"address": ADDRESS})
     assert result["step_id"] == "finish_settings", result
     fields = form_fields(result["data_schema"])
-    assert set(options_of(fields["protocol_variant"])) == {"mirrored", "shared_foot", "split"}
+    layouts = {"mirrored", "shared_foot"} if profile == "ldfy" else {"mirrored", "shared_foot", "split"}
+    selected = "shared_foot" if profile == "ldfy" else "split"
+    assert set(options_of(fields["protocol_variant"])) == layouts
     assert ("yzm_head_limit" in fields) == ("yzm_foot_limit" in fields) == (profile == "mindcloud")
-    answers = {"name": "YZM P1 bed", "connection_mode": "idle", "protocol_variant": "split"}
+    answers = {"name": "YZM P1 bed", "connection_mode": "idle", "protocol_variant": selected}
     if profile == "mindcloud":
         answers.update(yzm_head_limit="28", yzm_foot_limit="17")
     result = await manager.async_configure(result["flow_id"], answers)
     assert result["type"] == "create_entry", result
     assert result["data"]["bed_type"] == profile
-    assert result["data"]["protocol_variant"] == "split"
+    assert result["data"]["protocol_variant"] == selected
     if profile == "mindcloud":
         assert result["data"]["yzm_head_limit"] == "28"
         assert result["data"]["yzm_foot_limit"] == "17"
@@ -751,16 +753,24 @@ def test_reconfigure_qualifies_shared_service_suggestions(
     assert {"mindcloud", "cisleep"}.intersection(choices) == expected
 
 
-@pytest.mark.parametrize(("source", "name", "properties", "valid"), [
-    ("user", "YZM_02", ["write-without-response"], False),
-    ("user", "YZM-02", ["write"], False),
-    ("reconfigure", "YZM_02", ["write-without-response"], False),
-    ("reconfigure", "YZM_02", ["write"], True),
+@pytest.mark.parametrize(("source", "app", "name", "gatt", "valid"), [
+    ("user", "cisleep", "YZM_02", "no_response", False),
+    ("user", "cisleep", "YZM-02", "yzm_p1", False),
+    ("reconfigure", "cisleep", "YZM_02", "no_response", False),
+    ("reconfigure", "cisleep", "YZM_02", "yzm_p1", True),
+    ("user", "yunzhimian", "DemoBed", "yzm_p1", True),
+    ("reconfigure", "yunzhimian", "YZM_02", "yzm_p1", False),
+    ("user", "ldfy", "YZM_03", "yzm_p1", True),
+    ("user", "ldfy", "ECBed-01", "ecbed", True),
+    ("user", "ldfy", "OKIN-01", "okin_0", True),
+    ("reconfigure", "ldfy", "OKIN-01", "okin_5", True),
+    ("reconfigure", "ldfy", "OKIN-01", "ecbed", False),
+    ("user", "ldfy", "LF-01", "yzm_p1", False),
 ])
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
-async def test_setup_and_reconfigure_probe_the_p1_receiver(
+async def test_setup_and_reconfigure_probe_the_yzm_receiver(
     hass, monkeypatch, mock_bleak_client, mock_async_ble_device_from_address,
-    source, name, properties, valid,
+    source, app, name, gatt, valid,
 ):
     from custom_components.adjustable_bed import config_flow
     from tests.form_helpers import answer_app, form_fields, options_of, past_fitting_apps
@@ -772,9 +782,12 @@ async def test_setup_and_reconfigure_probe_the_p1_receiver(
     monkeypatch.setattr(config_flow, "read_ble_device_info", AsyncMock(return_value=(None, None)))
     probe = AsyncMock(return_value=mock_bleak_client)
     monkeypatch.setattr("bleak_retry_connector.establish_connection", probe)
-    mock_bleak_client.services = FakeServices({
-        **GATT, "properties": {WRITE: properties, NOTIFY: ["notify"]},
-    })
+    layout = "shared_foot" if app == "ldfy" else "split"
+    layouts = json.loads((Path(__file__).parent / "fixtures/wire_inputs/yzm_p1.json").read_text())["layouts"]
+    if gatt == "no_response":
+        layouts["yzm_p1"]["properties"][WRITE] = ["write-without-response"]
+        gatt = "yzm_p1"
+    mock_bleak_client.services = FakeServices(layouts[gatt])
     mock_async_ble_device_from_address.return_value.name = name
     manager = hass.config_entries.flow
     context = {"source": source}
@@ -796,16 +809,16 @@ async def test_setup_and_reconfigure_probe_the_p1_receiver(
     result = await manager.async_init(DOMAIN, context=context)
     if source == "reconfigure":
         result = await past_fitting_apps(hass, result)
-        result = await manager.async_configure(result["flow_id"], {"bed_type": "cisleep"})
+        result = await manager.async_configure(result["flow_id"], {"bed_type": app})
         assert result["step_id"] == "profile_questions", result
-        result = await manager.async_configure(result["flow_id"], {"protocol_variant": "split"})
+        result = await manager.async_configure(result["flow_id"], {"protocol_variant": layout})
     else:
         result = await manager.async_configure(result["flow_id"], {"address": "manual"})
-        result = await answer_app(hass, result, "cisleep")
+        result = await answer_app(hass, result, app)
         result = await manager.async_configure(result["flow_id"], {"address": ADDRESS})
     if result["step_id"] == "finish_settings":
         result = await manager.async_configure(result["flow_id"], {
-            "name": "Bed", "connection_mode": "idle", "protocol_variant": "split",
+            "name": "Bed", "connection_mode": "idle", "protocol_variant": layout,
         })
     result = await _advance_progress(hass, result)
 
@@ -815,7 +828,10 @@ async def test_setup_and_reconfigure_probe_the_p1_receiver(
     else:
         assert result["step_id"] == "verify_connection", result
         fields = form_fields(result["data_schema"])
-        assert "finish" not in options_of(fields["action"])
+        if valid:
+            assert "action" not in fields
+        else:
+            assert "finish" not in options_of(fields["action"])
     assert probe.await_args.kwargs["use_services_cache"] is False
     mock_bleak_client.write_gatt_char.assert_not_awaited()
     manager.async_abort(result["flow_id"])
@@ -1436,6 +1452,9 @@ def test_fitting_app_suggestions_find_all_scanner_service_when_offline(
         ("cisleep", "YZM_02", "YZT_02", True, b"", b"", False),
         ("cisleep", "YZM_02", "LF", True, b"", b"", False),
         ("mindcloud", ADDRESS, ADDRESS, True, b"", b"", False),
+        ("yunzhimian", ADDRESS, "DemoBed", False, b"", b"", True),
+        ("yunzhimian", "DemoBed", "YZM_01", False, b"", b"", False),
+        ("ldfy", "LF_01", "OKIN-01", False, b"", b"", False),
     ],
 )
 @pytest.mark.usefixtures("enable_custom_integrations", "mock_coordinator_connected")
@@ -1482,6 +1501,7 @@ async def test_scanner_caches_setup_and_reconfigure_match_runtime(
         config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)),
     )
 
+    layout = "shared_foot" if app == "ldfy" else "split"
     manager = hass.config_entries.flow
     context = {"source": source}
     entry = None
@@ -1507,13 +1527,13 @@ async def test_scanner_caches_setup_and_reconfigure_match_runtime(
         result = await past_fitting_apps(hass, result)
         result = await manager.async_configure(result["flow_id"], {"bed_type": app})
         assert result["step_id"] == "profile_questions", result
-        result = await manager.async_configure(result["flow_id"], {"protocol_variant": "split"})
+        result = await manager.async_configure(result["flow_id"], {"protocol_variant": layout})
     else:
         result = await manager.async_configure(result["flow_id"], {"address": "manual"})
         result = await answer_app(hass, result, app)
         result = await manager.async_configure(result["flow_id"], {"address": ADDRESS})
         if result["step_id"] == "finish_settings":
-            answers = {"name": "Bed", "connection_mode": "idle", "protocol_variant": "split"}
+            answers = {"name": "Bed", "connection_mode": "idle", "protocol_variant": layout}
             if app == "mindcloud":
                 answers.update(yzm_head_limit="20", yzm_foot_limit="18")
             result = await manager.async_configure(result["flow_id"], answers)

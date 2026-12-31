@@ -99,18 +99,19 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.config_flow import _motor_count_options
     from custom_components.adjustable_bed.const import (
         BED_TYPE_BANVILLE,
-        BED_TYPE_CISLEEP,
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
         BED_TYPE_ERGOMOTION_SYNC,
         BED_TYPE_KEESON,
+        BED_TYPE_LDFY,
         BED_TYPE_LP_COMFORT,
-        BED_TYPE_MINDCLOUD,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
+        BED_TYPE_YUNZHIMIAN,
         OKIN_GATEWAY_APP_TYPES,
         PURPLE_SMART_BASE_CHOICES,
         RICHMAT_REMOTE_APPS,
+        YZM_BED_TYPES,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles import dauphin, richmat_blbm, richmat_early
@@ -253,9 +254,13 @@ async def factory_controllers() -> list[BedController]:
             for prefix in choices(bed_type):
                 controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
             continue
-        if bed_type in (BED_TYPE_MINDCLOUD, BED_TYPE_CISLEEP):
-            # These versions determine which zone and traction entities exist.
-            for name in ("YZM_02", "YZM_03"):
+        if bed_type in YZM_BED_TYPES:
+            # Receiver and version determine the controls on each layout.
+            receivers = {
+                BED_TYPE_YUNZHIMIAN: ("DemoBed",),
+                BED_TYPE_LDFY: ("YZM_01", "ECBed", "OKIN"),
+            }
+            for name in receivers.get(bed_type, ("YZM_02", "YZM_03")):
                 coordinator = _FactoryCoordinator()
                 coordinator.entry.data[CONF_BLE_DEVICE_NAME] = name
                 for variant in get_variants_for_bed_type(bed_type) or ():
