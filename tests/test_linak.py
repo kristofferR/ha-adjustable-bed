@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, call, patch
 
 import pytest
 from bleak.exc import BleakError
@@ -957,6 +958,55 @@ class TestLinakController:
             LINAK_POSITION_BACK_UUID,
             LINAK_POSITION_LEG_UUID,
         ]
+
+    @pytest.mark.parametrize(
+        ("log_level", "expect_mtu"),
+        [
+            pytest.param(logging.INFO, False, id="debug_disabled"),
+            pytest.param(logging.DEBUG, True, id="debug_enabled"),
+        ],
+    )
+    async def test_start_notify_mtu_logging(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        log_level: int,
+        expect_mtu: bool,
+    ) -> None:
+        """Test that the MTU is only accessed when debug logging is enabled."""
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        await coordinator.async_connect()
+
+        controller = coordinator.controller
+        mock_bleak_client.start_notify.reset_mock()
+        caplog.clear()
+
+        with (
+            caplog.at_level(
+                log_level,
+                logger="custom_components.adjustable_bed.beds.linak.controller",
+            ),
+            patch.object(
+                type(mock_bleak_client),
+                "mtu_size",
+                new_callable=PropertyMock,
+                return_value=247,
+                create=True,
+            ) as mock_mtu,
+        ):
+            await controller.start_notify(MagicMock())
+
+        mock_bleak_client.start_notify.assert_called()
+
+        if expect_mtu:
+            mock_mtu.assert_called_once_with()
+            assert "mtu_size=247" in caplog.text
+        else:
+            mock_mtu.assert_not_called()
+            assert "mtu_size=247" not in caplog.text
 
 
 class TestLinakCorpusProfiles:

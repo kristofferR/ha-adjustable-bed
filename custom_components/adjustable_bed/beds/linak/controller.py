@@ -2124,11 +2124,14 @@ class LinakController(BedController):
             motor_count,
             self._coordinator.address,
         )
-        _LOGGER.debug(
-            "Client state: is_connected=%s, mtu_size=%s",
-            self.client.is_connected,
-            getattr(self.client, "mtu_size", "N/A"),
-        )
+        # Avoid reading mtu_size unless debug logging is enabled,
+        # as the BlueZ backend may emit a warning when accessed.
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug(
+                "Client state: is_connected=%s, mtu_size=%s",
+                self.client.is_connected,
+                getattr(self.client, "mtu_size", "N/A"),
+            )
 
         position_chars = self._build_position_characteristics(motor_count)
 
