@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 from bleak.exc import BleakError
@@ -351,6 +352,48 @@ class TestCoordinatorConnection:
 
         assert result is True
         assert coordinator.controller is not None
+
+    @pytest.mark.parametrize(
+        ("log_level", "expect_mtu"),
+        [
+            pytest.param(logging.INFO, False, id="debug_disabled"),
+            pytest.param(logging.DEBUG, True, id="debug_enabled"),
+        ],
+    )
+    async def test_connect_mtu_logging(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        caplog: pytest.LogCaptureFixture,
+        log_level: int,
+        expect_mtu: bool,
+    ) -> None:
+        """Test that the MTU is only accessed when debug logging is enabled."""
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+
+        with (
+            caplog.at_level(
+                log_level,
+                logger="custom_components.adjustable_bed.coordinator",
+            ),
+            patch.object(
+                type(mock_bleak_client),
+                "mtu_size",
+                new_callable=PropertyMock,
+                return_value=247,
+                create=True,
+            ) as mock_mtu,
+        ):
+            assert await coordinator.async_connect() is True
+
+        if expect_mtu:
+            mock_mtu.assert_called_once_with()
+            assert "mtu_size=247" in caplog.text
+        else:
+            mock_mtu.assert_not_called()
+            assert "mtu_size=247" not in caplog.text
 
     async def test_connect_records_the_scanner_that_actually_routed_the_client(
         self,
