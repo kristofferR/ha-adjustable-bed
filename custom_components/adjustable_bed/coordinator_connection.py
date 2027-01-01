@@ -2307,12 +2307,14 @@ class CoordinatorConnectionMixin:
                     self._connection_attempt_details.append(attempt_details)
                     continue
 
-                # Log connection details
-                _LOGGER.debug(
-                    "BleakClient connected: is_connected=%s, mtu_size=%s",
-                    self._client.is_connected,
-                    getattr(self._client, "mtu_size", "N/A"),
-                )
+                # Avoid reading mtu_size unless debug logging is enabled,
+                # as the BlueZ backend may emit a warning when accessed.
+                if _LOGGER.isEnabledFor(logging.DEBUG):
+                    _LOGGER.debug(
+                        "BleakClient connected: is_connected=%s, mtu_size=%s",
+                        self._client.is_connected,
+                        getattr(self._client, "mtu_size", "N/A"),
+                    )
 
                 # Discover services and log hierarchy
                 attempt_details["service_discovery"]["attempted"] = True
