@@ -130,6 +130,20 @@ def build(route: Route) -> Recipe:
         )
         extra["brightness:45"] = method("set_light_level", 45)
         extra["brightness:44"] = method("set_light_level", 44)
+    if not options.get("old"):
+        setting = extra["comfort"]["data"]
+        alarms = [{"at": "06:15:17", "comforts": [setting]}]
+        if direct:
+            # An empty entry consumes a slot. Both routine steps reuse the next one.
+            flat = dict.fromkeys(setting, 0)
+            alarms.extend([
+                {"at": "06:20:00", "comforts": []},
+                {"at": "07:00:05", "comforts": [setting, flat]},
+            ])
+        extra["reload_alarms"] = {
+            "service": "skye_nightstand.reload_alarms",
+            "data": {"alarms": alarms},
+        }
     extra["fault:link_loss"] = method("move_back_up")
     extra["after_reconnect:stop"] = method("move_back_stop")
     extra["after_reconnect:identify"] = press("skye_identify")

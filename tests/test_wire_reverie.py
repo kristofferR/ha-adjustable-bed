@@ -76,6 +76,33 @@ def test_serta_two_way_and_wake_timing(sid: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("instant", "first", "last"),
+    [(0, "023b2f", "032c23"), (1, "032b38", "041c2c")],
+)
+def test_skye_reload_uses_local_time_and_keeps_routine_in_one_slot(
+    instant: int, first: str, last: str
+) -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"]["skye_nightstand:firmware_1_0"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    writes = [op for op in trace.operations if op.command == "reload_alarms"]
+    # At 684.926 s into each capture, count down to 06:15:17 and 07:00:05.
+    # Slot 13 has no motion. Firmware 1.0 waits four seconds for slot 14.
+    assert all(op.kind is True for op in writes)
+    assert [
+        (op.at_ms - writes[0].at_ms, op.characteristic[4:8], op.payload.hex()) for op in writes
+    ] == [
+        (0, "10c0", "02"),
+        (7, "10d0", f"8c190a040503{first}00"),
+        (14, "10c0", f"01030c00{first}00"),
+        (4000, "10d0", f"8e190a040503{last}00"),
+        (4007, "10c0", f"01030e00{last}00"),
+        (4014, "10d0", f"8e0000000000{last}00"),
+        (4021, "10c0", f"01030e00{last}00"),
+    ]
+
+
+@pytest.mark.parametrize(
     ("sid", "characteristic", "start", "stop", "renewable"),
     [
         ("mattress1st:without-response", PLC_CHAR, "550154", "55ffaa", True),
