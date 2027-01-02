@@ -29,7 +29,7 @@ def commands() -> str:
         return _hex(codec.frame(payload))
 
     def write(role: str, value: int | bytes) -> str:
-        return f"{role.upper()} {_hex(bytes([value]) if isinstance(value, int) else value)}"
+        return f"{role.upper()} {_hex(codec.control_byte(value) if isinstance(value, int) else value)}"
 
     h, f, third = app.DIRECTIONS
     hp, fp, tp = app.POSITIONS

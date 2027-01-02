@@ -22,6 +22,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.beds.reverie.skye import LAYOUT, MOVING, select_receiver
+from custom_components.adjustable_bed.codec import reverie as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_new_bed
@@ -61,6 +62,22 @@ def frames(n):
 
 def payloads(client):
     return [row.split(": ")[-1] for row in written(client).split(" | ") if row]
+
+
+@pytest.mark.parametrize(
+    "key",
+    [key for key, case in V.items() if case["inputs"].get("kind") in ("raw", "level", "step")],
+)
+def test_110_control_bytes(key):
+    inputs = V[key]["inputs"]
+    if inputs["kind"] == "step":
+        value = app.step(inputs["current"], up=inputs["up"])
+        assert value is not None
+    elif inputs["kind"] == "level":
+        value = inputs["level"] * app.DIRECT.massage_step
+    else:
+        value = inputs["value"]
+    assert [codec.control_byte(value)] == [bytes.fromhex(f) for f in V[key]["frames"]]
 
 
 def receiver(name, *, layout=0, firmware=b"\x03\x01", omit=(), read_only=(), third=0):
@@ -409,8 +426,27 @@ async def test_brightness_request_after_toggle(add_skye, hass, feedback):
             bed.client.read_gatt_char.side_effect = BleakError("Read failed")
         await hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
         assert payloads(bed.client) == ["00", *frames(70)]
+        slider = bed.entity("number", "light_level")
+        assert float(hass.states.get(slider).state) == 0
+        assert hass.states.is_state(light, "off")
         await bed.use("number", "light_level", "set_value", value=6)
         assert payloads(bed.client) == ["06", *frames(70)]
+        assert float(hass.states.get(slider).state) == 6
+        assert hass.states.is_state(light, "on")
+        await bed.use("number", "light_level", "set_value", value=12)
+        assert payloads(bed.client) == ["09", "0C", *frames(70)]
+        assert float(hass.states.get(slider).state) == 12
+
+
+async def test_light_report_during_write_wins_over_command(add_skye, hass):
+    bed = await add_skye("RevPLC")
+    receive = bed.client.handlers[char("10a0")]
+    bed.client.handlers[char("10a0")] = lambda sender, _: receive(sender, bytearray([2]))
+    bed.client.read_gatt_char.side_effect = BleakError("Read failed")
+    with virtual_clock():
+        await bed.use("number", "light_level", "set_value", value=3)
+    assert payloads(bed.client) == ["03", *frames(70)]
+    assert float(hass.states.get(bed.entity("number", "light_level")).state) == 2
 
 
 def comfort(head, foot, third, mh, mf):

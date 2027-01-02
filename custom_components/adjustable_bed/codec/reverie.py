@@ -77,9 +77,14 @@ def arm_alarm(slot: int, seconds: int) -> bytes:
     return bytes((0x01, 0x03, slot, 0x00, *_hms(seconds), 0x00))
 
 
+def control_byte(value: int) -> bytes:
+    """Encode one Protocol 110 control value for the selected characteristic."""
+    return bytes((value,))
+
+
 def percent(value: int) -> bytes:
     """110 position or brightness setter, clamped before conversion to a byte."""
-    return bytes((max(0, min(100, value)),))
+    return control_byte(max(0, min(100, value)))
 
 
 def variant(setting: int | None = None) -> bytes:

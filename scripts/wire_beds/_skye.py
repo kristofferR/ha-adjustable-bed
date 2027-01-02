@@ -4,7 +4,7 @@ from typing import Any
 
 from scripts.wire_calls import method, press, stop
 
-from . import Notify, Recipe, Route
+from . import Notify, ReadDenied, Recipe, Route
 from ._purple_powerbase import _DATA, _FIRMWARE, _alarm, _Module108, _Module110
 
 
@@ -39,9 +39,10 @@ class OldOrNew(SkyeProbes, _Module108):
 class Direct(SkyeProbes, _Module110):
     """The 110 receiver replies to layout queries and reports raw levels."""
 
-    def __init__(self, layout: int, firmware: bytes):
+    def __init__(self, layout: int, firmware: bytes, *, silent_light_level: int | None):
         super().__init__(6, firmware, False)
         self.layout = layout
+        self.silent_light_level = silent_light_level
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if uuid == _FIRMWARE and action == "subscribe":
@@ -49,6 +50,8 @@ class Direct(SkyeProbes, _Module110):
         return super().respond(action, uuid, data, now_ms, notify)
 
     def _value(self, number: str) -> bytes:
+        if number == "10A0" and self.light == self.silent_light_level:
+            raise ReadDenied("Light status unavailable")
         if number in ("1020", "1021", "1022", "1023", "1043", "10C0", "10D0"):
             return b"\0"
         return super()._value(number)
@@ -66,7 +69,8 @@ class Direct(SkyeProbes, _Module110):
             notify(f"db80{number}-f324-29c3-38d1-85c0c2e86885", data)
         elif number == "10A0" and len(data) == 1 and data[0] <= 100:
             self.light = data[0]
-            notify("db8010a0-f324-29c3-38d1-85c0c2e86885", data)
+            if self.light != self.silent_light_level:
+                notify("db8010a0-f324-29c3-38d1-85c0c2e86885", data)
         elif number == "10D0" and len(data) == 1 and data[0] not in (1, 2, 3):
             raise ValueError("Unknown preset")
         elif number == "10D0" and len(data) == 10 and max(data[4:6]) > 10:
@@ -80,7 +84,11 @@ def build(route: Route) -> Recipe:
     direct = options["module"] == "110"
     third = {"lumbar_position": 4} if direct and not route.sid.endswith(":two") else {}
     bed = (
-        Direct(options["layout"], bytes.fromhex(options.get("firmware", "0301")))
+        Direct(
+            options["layout"],
+            bytes.fromhex(options.get("firmware", "0301")),
+            silent_light_level=options.get("silent_light_level"),
+        )
         if direct
         else OldOrNew(options.get("old", False))
     )

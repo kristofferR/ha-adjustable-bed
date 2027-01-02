@@ -510,6 +510,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
         self.layout = layout
         self._session: ControllerSession | None = None
         self._saved = 0
+        self._light_reports = 0
         self._raw = {"head": 0, "foot": 0}
         self._positions: dict[str, int] = {}
         self._firmware = (0, 0)
@@ -622,6 +623,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
         elif key in app.ZONES.values():
             self._massage_value("head" if key == "1061" else "foot", raw)
         elif key == "10a0":
+            self._light_reports += 1
             self._handle_light(None, data)
 
     async def _read_channel(self, channel: BleakGATTCharacteristic) -> None:
@@ -689,7 +691,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        await self._write_role(role(char_uuid), bytes((value,)), cancel_event)
+        await self._write_role(role(char_uuid), codec.control_byte(value), cancel_event)
 
     async def _write_bytes_to_char(
         self, char_uuid: str, value: bytes, *, cancel_event: asyncio.Event | None = None
@@ -807,7 +809,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
             try:
                 await self._write_gatt_with_retry(
                     channel.uuid,
-                    bytes((value,)),
+                    codec.control_byte(value),
                     characteristic=channel,
                     cancel_event=asyncio.Event(),
                     expected_client=self._link,
@@ -832,7 +834,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
         return (0, 100) if self.model.third_motor else None
 
     async def _write_preset_mode(self, mode: int) -> None:
-        await self._write_role("10d0", bytes((mode,)))
+        await self._write_role("10d0", codec.control_byte(mode))
 
     def _setting_frame(
         self, setting: Setting, *, slot: int | None = None, seconds: int = 0
@@ -891,13 +893,26 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
     async def _write_light(
         self, value: int, cancel: asyncio.Event | None = None, *, save: bool = False
     ) -> None:
+        reports = self._light_reports
+
+        def needs_update() -> bool:
+            # A receiver report during the write takes precedence over a commanded level.
+            return (
+                self._link is not None
+                and self.client is self._link
+                and self._light_reports == reports
+            )
+
         def written() -> None:
-            # A delivered change can precede a notification or a failed status read.
-            self._light_brightness = value
+            if needs_update():
+                self._light_brightness = value
             if save:
                 self._saved = value
 
-        await self._write_role("10a0", codec.percent(value), cancel, on_write=written)
+        with self.sent_state(
+            LIGHT_LEVEL(value), UNDER_BED_LIGHTS_ON(bool(value)), is_current=needs_update
+        ):
+            await self._write_role("10a0", codec.percent(value), cancel, on_write=written)
 
     async def _light(self, value: int) -> None:
         await self._write_light(value)
@@ -971,7 +986,7 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
             raw = value
             await self._write_gatt_with_retry(
                 channel.uuid,
-                bytes((value,)),
+                codec.control_byte(value),
                 characteristic=channel,
                 cancel_event=cancel,
                 expected_client=self._link,
@@ -983,7 +998,9 @@ class Skye110(SkyeControls, PurplePowerbase110Controller):
             raise invalid("option_unavailable")
         value = level * self.massage_step
         await self._write_role(
-            app.ZONES[zone], bytes((value,)), on_write=partial(self._massage_value, zone, value)
+            app.ZONES[zone],
+            codec.control_byte(value),
+            on_write=partial(self._massage_value, zone, value),
         )
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:

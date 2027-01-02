@@ -75,6 +75,31 @@ def test_serta_two_way_and_wake_timing(sid: str) -> None:
         ]
 
 
+def test_skye_turning_off_without_light_feedback() -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"]["skye_nightstand:two"]
+    light = "db8010a0-f324-29c3-38d1-85c0c2e86885"
+    for instant in (0, 1):
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        for command in ("lights_toggle", "lights_off"):
+            write, read = [
+                op for op in trace.operations
+                if op.command == command and op.characteristic == light
+            ]
+            assert write.kind is True and write.payload == b"\0"
+            assert read.kind == "read"
+            assert [
+                kind for _, trigger, kind, uuid, *_ in trace.device
+                if uuid == light and trace.operations[trigger - 1].command == command
+            ] == ["read_error"]
+            states = {
+                key: value for at_ms, _, _, key, value in trace.published
+                if at_ms == read.at_ms
+            }
+            assert states["light_level"] == 0
+            assert states["under_bed_lights_on"] is False
+
+
 @pytest.mark.parametrize(
     ("instant", "first", "last"),
     [(0, "023b2f", "032c23"), (1, "032b38", "041c2c")],
