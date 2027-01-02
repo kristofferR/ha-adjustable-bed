@@ -11512,6 +11512,24 @@
  "sensor:massage_intensity": {
   "card_section": "hidden"
  },
+ "sensor:massage_mattress_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:massage_mattress_history": {
+  "card_section": "hidden"
+ },
+ "sensor:massage_mattress_intensity": {
+  "card_section": "massage"
+ },
+ "sensor:massage_mattress_program": {
+  "card_section": "massage"
+ },
+ "sensor:massage_mattress_time": {
+  "card_section": "massage"
+ },
+ "sensor:massage_mattress_timer": {
+  "card_section": "massage"
+ },
  "sensor:massage_timer": {
   "card_section": "massage",
   "card_role": "timer"

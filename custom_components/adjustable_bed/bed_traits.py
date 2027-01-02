@@ -618,6 +618,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, allow_position_estimates=False, single_address_native_both=False,
         queue_conflicting_commands=True, connection_timeout=10,
     ),
+    # Reports arrive only while subscribed. No controller action can wake an idle link.
+    "massage_mattress": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        persistent_connection=True, single_address_native_both=False, single_command_target=True,
+        cancellation_only_stop=True,
+    ),
     "sleepyq": replace(
         _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
@@ -1508,6 +1514,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "smartlife": DeviceKind.MATTRESS,
     "king_care": DeviceKind.MATTRESS,
     "ghostbed_topper": DeviceKind.MATTRESS,
+    "massage_mattress": DeviceKind.MATTRESS,
     "fangchuibo": DeviceKind.MATTRESS,
     BED_TYPE_VIBRA_SONIC: DeviceKind.MATTRESS,
     BED_TYPE_VIBRASONIC: DeviceKind.MATTRESS,

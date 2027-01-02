@@ -37,6 +37,7 @@ from .codec import cheerssleep as cheerssleep_codec
 from .codec import emma_motion as emma_motion_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
+from .codec import massage_mattress as massage_mattress_codec
 from .codec import medeli_lace as medeli_lace_codec
 from .codec import mline as mline_codec
 from .codec import relax_remote as relax_remote_codec
@@ -59,6 +60,7 @@ from .const import (
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
+    BED_TYPE_MASSAGE_MATTRESS,
     BED_TYPE_MEISE_MOTION,
     BED_TYPE_MLINE,
     BED_TYPE_MPE_V2,
@@ -97,6 +99,8 @@ from .diagnostic_payloads import (
     format_payload,
     new_connection_attempt_details,
     payload_ascii_preview,
+    private_identity_addresses,
+    public_advertisement_records,
     public_manufacturer_data,
     summarize_repeated_payloads,
 )
@@ -109,6 +113,7 @@ from .profiles import (
     ergo_wellness,
     heka,
     king_care,
+    massage_mattress,
     medeli_lace,
     sensai,
     sleep_assist_pro,
@@ -1028,6 +1033,7 @@ class BLEDiagnosticRunner:
                 or (avocado is not None and avocado.privacy_revision != revision)
                 or self._private_zxa_channel(uuid, bytes(value), read_target=target)
                 or self._private_mattress_value(uuid)
+                or (uuid == massage_mattress_codec.NOTIFY and massage_mattress_codec.private_history(bytes(value)))
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (
                     uuid == heka.IO
@@ -1547,6 +1553,7 @@ class BLEDiagnosticRunner:
         """Filter and retain one capture payload while holding the notification lock."""
         sensitive = (
             self._private_mattress_value(uuid)
+            or (uuid == massage_mattress_codec.NOTIFY and massage_mattress_codec.private_history(payload))
             or uuid in _PRIVATE_CHARACTERISTICS
             or self._private_sleep_assist_pro_channel(uuid, service_uuid)
             or (
@@ -1957,6 +1964,13 @@ class BLEDiagnosticRunner:
         )
         return rows
 
+    def _massage_mattress_capture(self) -> bool:
+        return (
+            getattr(self.coordinator, "bed_type", None) == BED_TYPE_MASSAGE_MATTRESS
+            or self.address in private_identity_addresses(self.hass)
+            or any(map(massage_mattress.has_identity, self._capture_names()))
+        )
+
     def _service_info_snapshot_to_dict(
         self,
         service_info: Any,
@@ -1965,6 +1979,7 @@ class BLEDiagnosticRunner:
         selected_for_connection: bool,
     ) -> dict[str, Any]:
         """Convert a Bluetooth service snapshot to a dictionary."""
+        records = {} if self._massage_mattress_capture() else public_advertisement_records(service_info)
         snapshot = {
             **ai_zhimian.scan_hints(service_info),
             "captured_at": datetime.now(UTC).isoformat(),
@@ -1974,7 +1989,7 @@ class BLEDiagnosticRunner:
             "rssi": getattr(service_info, "rssi", None),
             "connectable": connectable,
             "service_uuids": [str(uuid) for uuid in (service_info.service_uuids or [])],
-            "manufacturer_data": format_mapping_payloads(service_info.manufacturer_data),
+            "manufacturer_data": format_mapping_payloads(records),
             "service_data": format_mapping_payloads(service_info.service_data),
             "scanner_time": self._serialize_scanner_time(getattr(service_info, "time", None)),
             "selected_for_connection": selected_for_connection,
@@ -1982,9 +1997,7 @@ class BLEDiagnosticRunner:
                 selected_for_connection and self._using_non_connectable_fallback
             ),
         }
-        kaidi_advertisement = extract_kaidi_advertisement(
-            public_manufacturer_data(service_info.manufacturer_data)
-        )
+        kaidi_advertisement = extract_kaidi_advertisement(records)
         if kaidi_advertisement is not None:
             snapshot["kaidi"] = kaidi_advertisement_to_dict(kaidi_advertisement)
         return snapshot
@@ -2111,7 +2124,7 @@ class BLEDiagnosticRunner:
             # BlueZ duplicates the advertisement under props. Only retain
             # recognizable records here, never opaque backend objects.
             if str(key).lower().replace("_", "") == "manufacturerdata":
-                if not isinstance(value, dict):
+                if not isinstance(value, dict) or self._massage_mattress_capture():
                     continue
                 value = public_manufacturer_data({
                     company: bytes(payload) for company, payload in value.items()

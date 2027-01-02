@@ -223,6 +223,7 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
+    BED_TYPE_MASSAGE_MATTRESS,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
     BED_TYPE_MEISEMOBELL,
@@ -568,7 +569,7 @@ from .const import (
     # Detection result type
     DetectionResult,
 )
-from .diagnostic_payloads import public_manufacturer_data
+from .diagnostic_payloads import public_advertisement_records
 from .discovery_hints import (
     EXCLUDED_DEVICE_PATTERNS,
     GENERIC_SHARED_SERVICE_UUIDS,
@@ -1228,6 +1229,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
     BED_TYPE_GHOSTBED_TOPPER: "GhostBed Massage Topper app",
+    BED_TYPE_MASSAGE_MATTRESS: "Massage Mattress app (read-only)",
     BED_TYPE_BEVMARKS: "Bevmarks app",
     BED_TYPE_BEDFLEX: "BedFlex app (adjustable bed)",
     BED_TYPE_DIAMOND_MATTRESS: "Diamond Mattress app (AF-DM05 and AF-DM06 bases)",
@@ -3257,6 +3259,16 @@ def _detect_with_first_pass(
             # KingKoil Smartlife registers the same COWAY names.
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_KING_CARE]))
             result.signals.append(hint)
+    if first.name(BED_TYPE_MASSAGE_MATTRESS) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            _lead_with(result, BED_TYPE_MASSAGE_MATTRESS)
+        elif new_device and result.bed_type != BED_TYPE_MASSAGE_MATTRESS:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_MASSAGE_MATTRESS,
+            ]))
+            result.signals.append("name:massage_mattress_app_candidate")
     if first.name(BED_TYPE_GHOSTBED_TOPPER) and result.bed_type is None:
         # Its service is shared and no other app reads this name.
         result = DetectionResult(BED_TYPE_GHOSTBED_TOPPER, 0.9, ["name:ghostbed_topper", *result.signals])
@@ -4504,7 +4516,7 @@ def _detect_bed_type_detailed(
         service_info.name,
     )
     _LOGGER.debug("  Service UUIDs: %s", service_uuids)
-    _LOGGER.debug("  Manufacturer IDs: %s", list(public_manufacturer_data(service_info.manufacturer_data)))
+    _LOGGER.debug("  Manufacturer IDs: %s", list(public_advertisement_records(service_info)))
 
     # Parse Kaidi metadata up front so validated Kaidi advertisements are not
     # discarded by the generic "mouse" exclusion before protocol detection.

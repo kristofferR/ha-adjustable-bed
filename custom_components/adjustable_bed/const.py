@@ -541,6 +541,7 @@ CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_KING_CARE: Final = "king_care"
 BED_TYPE_GHOSTBED_TOPPER: Final = "ghostbed_topper"
+BED_TYPE_MASSAGE_MATTRESS: Final = "massage_mattress"
 BED_TYPE_SLEEPYQ: Final = "sleepyq"
 BED_TYPE_FANGCHUIBO: Final = "fangchuibo"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
@@ -1383,6 +1384,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMARTLIFE,
     BED_TYPE_KING_CARE,
     BED_TYPE_GHOSTBED_TOPPER,
+    BED_TYPE_MASSAGE_MATTRESS,
     BED_TYPE_SLEEPYQ,
     BED_TYPE_FANGCHUIBO,
     BED_TYPE_AIRELOOM_ADAPT,

@@ -310,6 +310,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_M_MOTION,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MASSAGE_MATTRESS,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEDELI,
     BED_TYPE_MEMBERS_MARK,
@@ -621,7 +622,7 @@ from .detection import (
     resolve_bed_type_choice,
     suggested_app,
 )
-from .diagnostic_payloads import public_manufacturer_data
+from .diagnostic_payloads import public_advertisement_records
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
@@ -2099,6 +2100,7 @@ def _motor_count_options(
         BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_GHOSTBED_TOPPER,
+        BED_TYPE_MASSAGE_MATTRESS,
         BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
@@ -2857,6 +2859,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_GHOSTBED_TOPPER,
+        BED_TYPE_MASSAGE_MATTRESS,
         BED_TYPE_SLEEPYQ,
         BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
@@ -6250,7 +6253,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
         _LOGGER.debug(
-            "  Manufacturer IDs: %s", list(public_manufacturer_data(discovery_info.manufacturer_data))
+            "  Manufacturer IDs: %s", list(public_advertisement_records(discovery_info))
         )
         _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
@@ -6302,7 +6305,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # can be diagnosed and reported later. Without this the signals behind a
         # false positive are lost once the discovery card is dismissed (HA only
         # persists the bare MAC for devices the user explicitly ignores).
-        device_info = capture_device_info(discovery_info)
+        device_info = capture_device_info(discovery_info, bed_type=bed_type)
         try:
             await async_get_discovery_log(self.hass).async_record(
                 address=device_info.address,
@@ -6964,7 +6967,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             except IntegrationNotFound:
                 version = None
             url = build_misidentified_issue_url(
-                capture_device_info(info),
+                capture_device_info(info, bed_type=bed_type),
                 detection.bed_type,
                 detection.confidence,
                 detection.signals,

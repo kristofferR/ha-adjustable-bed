@@ -31,6 +31,7 @@ from .ble_diagnostics import BLEDiagnosticRunner
 from .bluetooth_diagnostics import connection_reachability
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_MASSAGE_MATTRESS,
     CONF_BED_TYPE,
     CONF_BLE_BOND_ESTABLISHED,
     CONF_PREFERRED_ADAPTER,
@@ -44,7 +45,12 @@ from .const import (
     requires_pairing,
 )
 from .detection import detect_bed_type_detailed
-from .diagnostic_payloads import format_mapping_payloads
+from .diagnostic_payloads import (
+    format_mapping_payloads,
+    private_advertisement_identity,
+    private_identity_addresses,
+    public_advertisement_records,
+)
 from .download import is_bundle_filename
 from .pairing import iter_children
 from .profile_decisions import async_profile_decision_history
@@ -298,7 +304,9 @@ async def _build_bluetooth_section(
     info["target_address"] = address
 
     try:
-        info["nearby_devices"] = _build_nearby_device_inventory(hass, address)
+        info["nearby_devices"] = _build_nearby_device_inventory(
+            hass, address, target_bed_type=coordinator.bed_type if coordinator else None
+        )
     except Exception as err:
         info["nearby_devices_error"] = str(err)
 
@@ -318,6 +326,7 @@ def _build_nearby_device_inventory(
     hass: HomeAssistant,
     target_address: str,
     *,
+    target_bed_type: str | None = None,
     limit: int = _MAX_NEARBY_BLUETOOTH_DEVICES,
 ) -> dict[str, Any]:
     """Return a ranked, bounded inventory of nearby Bluetooth devices."""
@@ -333,11 +342,17 @@ def _build_nearby_device_inventory(
 
     devices: list[dict[str, Any]] = []
     normalized_target = target_address.upper()
-    for snapshots in grouped.values():
+    private_addresses = private_identity_addresses(hass)
+    if target_bed_type == BED_TYPE_MASSAGE_MATTRESS:
+        private_addresses.add(normalized_target)
+    for address, snapshots in grouped.items():
         candidates = [
             _nearby_device_snapshot(service_info, normalized_target) for service_info in snapshots
         ]
         best = max(candidates, key=_nearby_device_priority)
+        # The highest-ranked scanner may only have a cached alias.
+        if address in private_addresses or any(map(private_advertisement_identity, snapshots)):
+            best["manufacturer_data"] = {}
         sources = sorted(
             (
                 {
@@ -418,7 +433,6 @@ def _nearby_device_snapshot(
     raw_source = getattr(service_info, "source", None)
     source = raw_source if isinstance(raw_source, str) else None
     service_uuids = getattr(service_info, "service_uuids", None) or []
-    manufacturer_data = getattr(service_info, "manufacturer_data", None)
     service_data = getattr(service_info, "service_data", None)
     address = str(getattr(service_info, "address", "")).upper()
 
@@ -430,9 +444,7 @@ def _nearby_device_snapshot(
         "connectable": bool(getattr(service_info, "connectable", True)),
         "is_target": address == target_address,
         "service_uuids": sorted(str(uuid).lower() for uuid in service_uuids),
-        "manufacturer_data": format_mapping_payloads(
-            manufacturer_data if isinstance(manufacturer_data, dict) else None
-        ),
+        "manufacturer_data": format_mapping_payloads(public_advertisement_records(service_info)),
         "service_data": format_mapping_payloads(
             service_data if isinstance(service_data, dict) else None
         ),

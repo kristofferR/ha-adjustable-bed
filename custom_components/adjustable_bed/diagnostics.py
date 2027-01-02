@@ -18,6 +18,7 @@ from .beds.vibradorm.vmat_discovery import vmat_manufacturer_diagnostics
 from .beds.vmatbasic.discovery import manufacturer_diagnostics as vmatbasic_manufacturer_diagnostics
 from .bluetooth_diagnostics import connection_reachability
 from .const import (
+    BED_TYPE_MASSAGE_MATTRESS,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_BED_TYPE,
@@ -41,7 +42,7 @@ from .const import (
     VIBRADORM_NORDIC_APPS,
 )
 from .coordinator import AdjustableBedCoordinator
-from .diagnostic_payloads import public_manufacturer_data
+from .diagnostic_payloads import private_advertisement_identity, public_advertisement_records
 from .diagnostics_utils import get_gatt_summary
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import async_is_discovery_disabled
@@ -107,7 +108,7 @@ async def _async_paired_diagnostics(
             )
             discovery_key = "vmatbasic_discovery" if child.bed_type == BED_TYPE_VMATBASIC else "vibradorm_app_discovery"
             discovery_parser = vmatbasic_manufacturer_diagnostics if child.bed_type == BED_TYPE_VMATBASIC else manufacturer_discovery_diagnostics
-            manufacturer = public_manufacturer_data(service_info.manufacturer_data if service_info else None)
+            manufacturer = public_advertisement_records(service_info, bed_type=child.bed_type)
             sides[side]["advertisement"] = {
                 "available": service_info is not None,
                 "connectable": connectable,
@@ -199,7 +200,7 @@ async def async_get_config_entry_diagnostics(
         coordinator.address,
         allow_non_connectable=True,
     )
-    manufacturer = public_manufacturer_data(service_info.manufacturer_data if service_info else None)
+    manufacturer = public_advertisement_records(service_info, bed_type=coordinator.bed_type)
     if service_info:
         advertisement_info = {
             **scan_hints(service_info),
@@ -237,12 +238,15 @@ async def async_get_config_entry_diagnostics(
         for record in await async_get_discovery_log(hass).async_all()
         if _normalize_ble_address(record.get("address")) in entry_addresses
     ]
+    private_history = coordinator.bed_type == BED_TYPE_MASSAGE_MATTRESS or (
+        service_info is not None and private_advertisement_identity(service_info)
+    )
     auto_discovery_log = [
         {
             "detected_at": record["detected_at"],
             "address": record["address"],
             "service_uuids": record["service_uuids"],
-            "manufacturer_data": record["manufacturer_data"],
+            "manufacturer_data": {} if private_history else record["manufacturer_data"],
             "bed_type": record["bed_type"],
             "confidence": record["confidence"],
             "signals": record["signals"],

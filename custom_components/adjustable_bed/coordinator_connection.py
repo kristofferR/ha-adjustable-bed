@@ -194,7 +194,7 @@ from .detection import (
     refine_okin_shared_uuid_protocol_from_gatt,
     refine_qrrm_protocol_from_device_info,
 )
-from .diagnostic_payloads import new_connection_attempt_details, public_manufacturer_data
+from .diagnostic_payloads import new_connection_attempt_details
 from .errors import (
     BedGattAccessDeniedError,
     BedModelMismatchError,
@@ -2558,8 +2558,7 @@ class CoordinatorConnectionMixin:
                         manufacturer_data = dict(advertisement.manufacturer_data)
                 if manufacturer_data:
                     _LOGGER.debug(
-                        "Using manufacturer data keys for controller creation: %s",
-                        sorted(public_manufacturer_data(manufacturer_data)),
+                        "Using %d manufacturer records for controller creation", len(manufacturer_data),
                     )
 
                 # Decided before the new controller exists, so its own startup
