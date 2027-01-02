@@ -12189,6 +12189,24 @@
       "zleep_pillow_right_current_height": {
         "name": "Right pillow current height"
       },
+      "massage_mattress_program": {
+        "name": "Massage program"
+      },
+      "massage_mattress_intensity": {
+        "name": "Massage intensity"
+      },
+      "massage_mattress_timer": {
+        "name": "Massage timer"
+      },
+      "massage_mattress_time": {
+        "name": "Massage time"
+      },
+      "massage_mattress_firmware": {
+        "name": "Firmware version"
+      },
+      "massage_mattress_history": {
+        "name": "Latest massage report"
+      },
       "ghostbed_topper_temperature": {
         "name": "Temperature"
       },
@@ -29730,6 +29748,9 @@
     },
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
+    },
+    "massage_mattress_receiver": {
+      "message": "This Bluetooth device cannot report massage settings. Check that you selected the right mattress and close the phone app."
     },
     "ghostbed_topper_receiver": {
       "message": "This Bluetooth device does not offer the massage topper controls. Close the app and check that you chose the right device."

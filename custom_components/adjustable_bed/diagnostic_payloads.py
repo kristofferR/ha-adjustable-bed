@@ -5,10 +5,18 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
+from homeassistant.const import CONF_ADDRESS
+
+from .bluetooth_transport import advertised_local_name
 from .codec import ai_zhimian, zleep
-from .profiles import mok_planet
+from .const import BED_TYPE_MASSAGE_MATTRESS, CONF_BED_TYPE, DOMAIN
+from .profiles import massage_mattress, mok_planet
+
+if TYPE_CHECKING:
+    from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
+    from homeassistant.core import HomeAssistant
 
 # Manufacturer records no export may contain: HomeLink's registration keys and
 # sleep data, the device address in ZLEEP AI's and the serial number that is Mok Planet's.
@@ -26,6 +34,40 @@ def private_record(company: int, payload: bytes) -> bool:
 def public_manufacturer_data(data: Mapping[int, bytes] | None) -> dict[int, bytes]:
     """Keep identifiers out of raw exports and derived fields such as company IDs."""
     return {k: v for k, v in (data or {}).items() if not private_record(k, v)}
+
+
+def private_identity_addresses(hass: HomeAssistant) -> set[str]:
+    """Include unloaded entries and nearby mattresses in another bed's capture."""
+    return {
+        address.upper()
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.data.get(CONF_BED_TYPE) == BED_TYPE_MASSAGE_MATTRESS
+        and isinstance(address := entry.data.get(CONF_ADDRESS), str)
+    }
+
+
+def private_advertisement_identity(info: BluetoothServiceInfoBleak) -> bool:
+    """The manufacturer record can identify the receiver across scanner aliases."""
+    names = (
+        getattr(info, "name", None),
+        getattr(getattr(info, "device", None), "name", None),
+        advertised_local_name(info),
+    )
+    return any(map(massage_mattress.has_identity, names))
+
+
+def public_advertisement_records(
+    info: BluetoothServiceInfoBleak | None, *, bed_type: str | None = None
+) -> dict[int, bytes]:
+    """Some receivers use their whole manufacturer record as a stable ID."""
+    if (
+        info is None
+        or bed_type == BED_TYPE_MASSAGE_MATTRESS
+        or not isinstance(records := getattr(info, "manufacturer_data", None), Mapping)
+        or private_advertisement_identity(info)
+    ):
+        return {}
+    return public_manufacturer_data(records)
 
 
 def payload_length(data: bytes | bytearray | memoryview | None) -> int | None:

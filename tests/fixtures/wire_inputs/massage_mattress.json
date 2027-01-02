@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "massage_mattress": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["notify", "write"]}
+    }
+  },
+  "scenarios": {
+    "massage_mattress": {
+      "bed_type": "massage_mattress",
+      "entry_data": {"has_massage": false, "disable_angle_sensing": true, "connection_mode": "always"}
+    }
+  }
+}

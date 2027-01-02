@@ -1610,3 +1610,12 @@ All three apps read stored sleep reports the same way, through
 `codec/zleep_sleep.py`. The delete two of them offer is left out of the codec.
 `beds/zleep/nights.py` keeps the last night and an unfinished download by address
 in memory, never on disk, because a controller lives for one connection.
+
+## Massage Mattress
+
+[Massage Mattress](../beds/massage-mattress.md) reports its settings, time,
+firmware and daily use at fixed offsets on FFE1. GhostBed's topper uses different
+characteristics and a different status layout. The examples in
+`tests/massage_mattress_vectors.py` require a separate receive decoder.
+The profile maps program names and timer durations. No request encoder is
+registered because the final messages sent by the phone are unknown.

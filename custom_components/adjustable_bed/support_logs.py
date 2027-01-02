@@ -17,9 +17,11 @@ from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_CLOSE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 
-from .codec import ai_zhimian, zleep
+from .beds.kaidi import protocol as kaidi
+from .codec import zleep
 from .const import DOMAIN
 from .diagnostic_payloads import PRIVATE_COMPANIES
+from .profiles import massage_mattress
 
 MAX_LOG_ENTRIES = 500
 MAX_PAIRING_LOG_ENTRIES = 200
@@ -50,6 +52,7 @@ _PRIVATE_AD = re.compile(
 # Skip quoted data (including the BlueZ signature 'a{qv}') and stop at the
 # dictionary's closing brace. A source address can also contain "06:".
 _MANUFACTURER_FIELD = re.compile(r"""(?i)manufacturer[ _]?data['"]?""")
+_EMPTY_MANUFACTURER = re.compile(r"\s*[:=]\s*(?:\{\s*\}|None\b)")
 _QUOTED = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
 _MANUFACTURER_ITEM = re.compile(
     r"""(?i)[{,]\s*['"]?(0x[0-9a-f]{1,4}|[0-9]{1,5})['"]?\s*:\s*|(\})|"""
@@ -88,19 +91,33 @@ DATA_SUPPORT_LOGS: HassKey[SupportLogBuffer] = HassKey("adjustable_bed_support_l
 
 
 def _private_manufacturer_log(message: str) -> bool:
-    """Preserve other uses of shared company IDs when we can read the record."""
+    """BlueZ may log an ID without any device name. Keep only known public records."""
     for field in _MANUFACTURER_FIELD.finditer(message):
+        if _EMPTY_MANUFACTURER.match(message, field.end()):
+            continue
+        if massage_mattress.has_identity(message):
+            return True
+        public_record = False
         for match in _MANUFACTURER_ITEM.finditer(message, field.end()):
             if match[2]:
                 break
             if not match[1]:
                 continue
             company = int(match[1], 16 if match[1].lower().startswith("0x") else 10)
-            if company not in (ai_zhimian.TAGGED, ai_zhimian.COMPACT) and company & 0xFF != 6:
-                continue
             raw = _MANUFACTURER_BYTES.match(message, match.end())
-            if raw is None or ai_zhimian.matches(company, codecs.escape_decode(raw[2].encode())[0]):
+            if raw is None or company != 0xFFFF:
                 return True
+            payload = codecs.escape_decode(raw[2].encode())[0]
+            advertisement = kaidi.parse_kaidi_manufacturer_payload(payload)
+            if advertisement is None or advertisement.adv_type not in (
+                kaidi.KAIDI_ADV_TYPE_SINGLE,
+                kaidi.KAIDI_ADV_TYPE_BROADCAST,
+                kaidi.KAIDI_ADV_TYPE_DISCOVERABLE,
+            ):
+                return True
+            public_record = True
+        if not public_record:
+            return True
     return False
 
 

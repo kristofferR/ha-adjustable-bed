@@ -523,6 +523,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_LACE_SMART_BED: _ControllerSpec("medeli_lace.controller", "MedeliLaceController", {"profile": BED_TYPE_LACE_SMART_BED}),
     BED_TYPE_LEISI: _ControllerSpec("leisi.controller", "LeisiController"),
     "ghostbed_topper": _ControllerSpec("ghostbed_topper.controller", "GhostBedTopperController"),
+    "massage_mattress": _ControllerSpec("massage_mattress", "MassageMattressController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),
     BED_TYPE_ORTHO_FALCON: _ControllerSpec(
