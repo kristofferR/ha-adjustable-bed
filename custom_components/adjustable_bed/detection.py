@@ -588,6 +588,7 @@ from .profiles import (
     ahb_mybed,
     btvibro,
     cheers_z_series,
+    delavender,
     lacloud_pharaoh,
     leisi,
     lenart_wall_bed,
@@ -823,11 +824,14 @@ def is_mac_like_name(name: str | None) -> bool:
 
 def _check_manufacturer_data(
     manufacturer_data: dict[int, bytes] | None,
+    *,
+    allow_company_only: bool = True,
 ) -> tuple[str | None, float, int | None]:
     """Check manufacturer data for bed identification.
 
     Args:
         manufacturer_data: Dictionary mapping Company ID to data bytes
+        allow_company_only: Whether a company ID without a matching payload identifies a bed.
 
     Returns:
         Tuple of (bed_type, confidence, manufacturer_id) or (None, 0.0, None)
@@ -846,12 +850,12 @@ def _check_manufacturer_data(
 
     # DewertOkin: Company ID 1643 (0x066B)
     # Source: com.dewertokin.okinsmartcomfort app disassembly
-    if MANUFACTURER_ID_DEWERTOKIN in manufacturer_data:
+    if allow_company_only and MANUFACTURER_ID_DEWERTOKIN in manufacturer_data:
         return BED_TYPE_OKIN_HANDLE, 0.95, MANUFACTURER_ID_DEWERTOKIN
 
     # Vibradorm: Company ID 944 (0x03B0)
     # Source: de.vibradorm.vra app disassembly
-    if MANUFACTURER_ID_VIBRADORM in manufacturer_data:
+    if allow_company_only and MANUFACTURER_ID_VIBRADORM in manufacturer_data:
         return BED_TYPE_VIBRADORM, 0.95, MANUFACTURER_ID_VIBRADORM
 
     # Logicdata: Company ID 1351 (0x0547)
@@ -859,7 +863,8 @@ def _check_manufacturer_data(
     if MANUFACTURER_ID_LOGICDATA in manufacturer_data:
         if silvermotion_scan_matches(manufacturer_data):
             return BED_TYPE_SILVERMOTION, 0.95, MANUFACTURER_ID_LOGICDATA
-        return BED_TYPE_LOGICDATA, 0.95, MANUFACTURER_ID_LOGICDATA
+        if allow_company_only:
+            return BED_TYPE_LOGICDATA, 0.95, MANUFACTURER_ID_LOGICDATA
 
     # Leggett & Platt Gen2 / LP Comfort Connect (control box 209-M001): advertises
     # only manufacturer data under company 0x092D with an "XP"/"CP" payload prefix
@@ -4560,7 +4565,12 @@ def _detect_bed_type_detailed(
                 )
 
     # Priority 1: Check manufacturer data (highest confidence, unique signal)
-    mfr_bed_type, mfr_confidence, mfr_id = _check_manufacturer_data(service_info.manufacturer_data)
+    # A partial Delavender packet can put a receiver ID in the company field.
+    # Keep independently validated payloads, including other apps with the same name.
+    mfr_bed_type, mfr_confidence, mfr_id = _check_manufacturer_data(
+        service_info.manufacturer_data,
+        allow_company_only=not delavender.private_advertisement(service_info),
+    )
     # A host-map record is a candidate hint, not proof of the source's first
     # raw manufacturer AD field or an exact one of its three product profiles.
     # The complete payload predicate ignores company ID, even a known family ID.

@@ -42,14 +42,17 @@ from .const import (
     VIBRADORM_NORDIC_APPS,
 )
 from .coordinator import AdjustableBedCoordinator
-from .diagnostic_payloads import private_advertisement_identity, public_advertisement_records
+from .diagnostic_payloads import (
+    private_advertisement_identity,
+    public_advertisement_records,
+    scan_hints,
+)
 from .diagnostics_utils import get_gatt_summary
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import async_is_discovery_disabled
 from .paired_coordinator import PairedBedCoordinator
 from .pairing import get_child
 from .profile_decisions import async_profile_decision_history
-from .profiles.ai_zhimian import scan_hints
 from .redaction import redact_data
 from .runtime_data import entry_runtime
 

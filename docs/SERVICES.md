@@ -851,6 +851,17 @@ scan result and any protocol or bed version it can infer from that packet.
 Several apps use these Bluetooth names and services. This hint helps identify
 the receiver without selecting a controller or enabling AI智眠 commands.
 
+**Delavender AI?** in the same browser means the device advertised a name
+starting with `M3`, `M6`, `H1`, `D4`, `D2` or `L2` and manufacturer data.
+The report's `delavender_scan` section describes the layout the iPhone app
+would show, including the side choices, firmness zones and visible tabs.
+For example, an M61S has two adjustment groups even though the app hides the
+pressure side picker. A match on the shared Bluetooth service and both
+characteristics appears as `shared_gatt_match` when the capture can check it.
+Other apps use the same names and service. This is identification only.
+Home Assistant offers no Delavender controls and omits the receiver ID and
+raw notifications from the capture.
+
 See [Getting Help](GETTING_HELP.md) for the capture procedure, privacy details,
 and how to download the report.
 

@@ -21,7 +21,7 @@ from .beds.kaidi import protocol as kaidi
 from .codec import zleep
 from .const import DOMAIN
 from .diagnostic_payloads import PRIVATE_COMPANIES
-from .profiles import massage_mattress
+from .profiles import delavender, massage_mattress
 
 MAX_LOG_ENTRIES = 500
 MAX_PAIRING_LOG_ENTRIES = 200
@@ -49,6 +49,7 @@ _PRIVATE_AD = re.compile(
     + "|".join(f"{company}|0x{company:04x}" for company in sorted(PRIVATE_COMPANIES))
     + rf")\b|service[ _]?data.*?\b{zleep.ADVERTISEMENT}['\"]?\s*:"
 )
+_DELAVENDER_NAME = re.compile(r"(?<![\w:])(?:" + "|".join(delavender.PREFIXES) + ")(?!:)")
 # Skip quoted data (including the BlueZ signature 'a{qv}') and stop at the
 # dictionary's closing brace. A source address can also contain "06:".
 _MANUFACTURER_FIELD = re.compile(r"""(?i)manufacturer[ _]?data['"]?(?=\s*[:={<])""")
@@ -90,12 +91,21 @@ _FAILED_BLE_WRITE_PAYLOAD = re.compile(
 DATA_SUPPORT_LOGS: HassKey[SupportLogBuffer] = HassKey("adjustable_bed_support_logs")
 
 
+def contains_manufacturer_data(message: str) -> bool:
+    """BlueZ can log just the changed property, without its device name."""
+    return _MANUFACTURER_FIELD.search(message) is not None
+
+
 def _private_manufacturer_log(message: str) -> bool:
     """BlueZ may log an ID without any device name. Keep only known public records."""
     for field in _MANUFACTURER_FIELD.finditer(message):
         if _EMPTY_MANUFACTURER.match(message, field.end()):
             continue
-        if massage_mattress.has_identity(message):
+        if (
+            massage_mattress.has_identity(message)
+            or _DELAVENDER_NAME.search(message)
+            or delavender.SERVICE in message.lower()
+        ):
             return True
         public_record = False
         for match in _MANUFACTURER_ITEM.finditer(message, field.end()):
