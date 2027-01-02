@@ -6305,7 +6305,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # can be diagnosed and reported later. Without this the signals behind a
         # false positive are lost once the discovery card is dismissed (HA only
         # persists the bare MAC for devices the user explicitly ignores).
-        device_info = capture_device_info(discovery_info)
+        device_info = capture_device_info(discovery_info, bed_type=bed_type)
         try:
             await async_get_discovery_log(self.hass).async_record(
                 address=device_info.address,
@@ -6967,7 +6967,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             except IntegrationNotFound:
                 version = None
             url = build_misidentified_issue_url(
-                capture_device_info(info),
+                capture_device_info(info, bed_type=bed_type),
                 detection.bed_type,
                 detection.confidence,
                 detection.signals,

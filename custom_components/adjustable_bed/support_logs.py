@@ -51,7 +51,7 @@ _PRIVATE_AD = re.compile(
 )
 # Skip quoted data (including the BlueZ signature 'a{qv}') and stop at the
 # dictionary's closing brace. A source address can also contain "06:".
-_MANUFACTURER_FIELD = re.compile(r"""(?i)manufacturer[ _]?data['"]?""")
+_MANUFACTURER_FIELD = re.compile(r"""(?i)manufacturer[ _]?data['"]?(?=\s*[:={<])""")
 _EMPTY_MANUFACTURER = re.compile(r"\s*[:=]\s*(?:\{\s*\}|None\b)")
 _QUOTED = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
 _MANUFACTURER_ITEM = re.compile(

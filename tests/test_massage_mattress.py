@@ -30,7 +30,7 @@ from custom_components.adjustable_bed.unsupported import capture_device_info
 from scripts.wire_inputs import case
 from scripts.wire_snapshot import FakeServices
 from tests import massage_mattress_vectors as v
-from tests.form_helpers import select_options
+from tests.form_helpers import answer_app, select_options
 
 BED = "massage_mattress"
 NAME = "Massage_Mat_N_4415"
@@ -120,6 +120,23 @@ async def home(hass, mock_bleak_client, mock_coordinator_connected, enable_custo
     }
     yield coordinator, client, rows
     client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_selected_profile_hides_aliased_id_in_report_link(hass, mock_bluetooth_service_info):
+    info = _advertise(mock_bluetooth_service_info, "HMSoft", "HMSoft", (SERVICE,))
+    info.manufacturer_data = {0x1234: b"private receiver id"}
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info)
+    assert result["step_id"] == "bluetooth_disambiguate"
+    result = await flow.async_configure(result["flow_id"], {"bed_type_choice": "show_all"})
+    result = await answer_app(hass, result, BED)
+    assert result["step_id"] == "finish_settings"
+    link = result["description_placeholders"]["report_note"]
+    assert "misidentified-bed.yml" in link
+    assert "0x1234" not in link
+    assert b"private receiver id".hex() not in link
+    flow.async_abort(result["flow_id"])
 
 
 async def test_reports_reach_entities_and_end_with_the_link(hass, home, caplog):

@@ -30,6 +30,18 @@ from custom_components.adjustable_bed.support_proxy_logs import (
 from custom_components.adjustable_bed.support_report import async_check_log_file
 
 
+def test_manufacturer_log_descriptions_survive_without_payloads():
+    for message in (
+        "Detected Kaidi bed at AA:BB:CC:DD:EE:FF by manufacturer data (type=1)",
+        "Kaidi init: no manufacturer_data available",
+        "Ignoring PairLink-format manufacturer data for a bed",
+        "Using manufacturer data keys for controller creation: [1643]",
+    ):
+        assert sanitize_log_message(message) == message
+    for field in ("manufacturer_data=", "ManufacturerData: ", "manufacturer data "):
+        assert "private" not in sanitize_log_message(field + "{4660: b'private'}")
+
+
 async def test_memory_logs_include_failure_before_capture_without_file(hass: HomeAssistant, caplog, tmp_path):
     """Setup failures survive until a bundle even when HA only logs to stdout."""
     hass.config.config_dir = str(tmp_path)
