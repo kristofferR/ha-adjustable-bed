@@ -24,6 +24,7 @@ Home Assistant actually takes.
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from dataclasses import dataclass
 from enum import StrEnum
@@ -53,6 +54,14 @@ _ESPHOME_DOMAIN = "esphome"
 _CONF_SOURCE = "source"
 _CONF_SOURCE_DOMAIN = "source_domain"
 _CONF_SOURCE_MODEL = "source_model"
+_MAC_ADDRESS_PATTERN = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
+
+
+def is_mac_like_name(name: str | None) -> bool:
+    """Check if name is None, empty, or looks like a MAC address."""
+    if not name:
+        return True
+    return bool(_MAC_ADDRESS_PATTERN.match(name))
 
 
 def advertised_local_name(info: bluetooth.BluetoothServiceInfoBleak | None) -> str | None:

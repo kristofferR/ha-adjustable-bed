@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Final
 
 from bluetooth_data_tools import parse_advertisement_data
 
-from ..bluetooth_transport import advertised_local_name
+from ..bluetooth_transport import advertised_local_name, is_mac_like_name
 
 if TYPE_CHECKING:
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -28,7 +28,8 @@ _MODELS: Final = {
 
 
 def matches_prefix(name: object) -> bool:
-    return isinstance(name, str) and name.startswith(PREFIXES)
+    # HA can substitute an address starting with D2 or D4 for a missing name.
+    return isinstance(name, str) and name.startswith(PREFIXES) and not is_mac_like_name(name)
 
 
 def without_receiver_id(info: BluetoothServiceInfoBleak) -> BluetoothServiceInfoBleak:

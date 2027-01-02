@@ -37,7 +37,7 @@ from .bluetooth_freshness import (
     has_fresh_complete_local_name,
     has_fresh_complete_local_name_matching,
 )
-from .bluetooth_transport import advertised_local_name
+from .bluetooth_transport import advertised_local_name, is_mac_like_name
 from .codec import ai_zhimian
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -704,9 +704,6 @@ def _is_motosleep_local_name(device_name: str) -> bool:
     )
 
 
-# MAC address regex pattern (XX:XX:XX:XX:XX:XX or XX-XX-XX-XX-XX-XX)
-MAC_ADDRESS_PATTERN = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
-
 # Richmat remote code pattern (e.g., QRRM, V1RM, BURM, ZR10, ZR60)
 # Matches: 2 alphanumeric + "R" + "M" or "N" (like QRRM, V1RM, BURM, A0RN)
 # Or: "ZR" + 2 alphanumeric chars (like ZR10, ZR60, ZRA2, ZRS3)
@@ -813,13 +810,6 @@ def is_richmat_receiver_name(device_name: str) -> bool:
         _RICHMAT_ADVERTISED_CODE.match(device_name) is not None
         or any(name.startswith(pattern) for pattern in RICHMAT_NAME_PATTERNS)
     ) and not any(name.startswith(pattern) for pattern in LEGGETT_RICHMAT_NAME_PATTERNS)
-
-
-def is_mac_like_name(name: str | None) -> bool:
-    """Check if name is None, empty, or looks like a MAC address."""
-    if not name:
-        return True
-    return bool(MAC_ADDRESS_PATTERN.match(name))
 
 
 def _check_manufacturer_data(

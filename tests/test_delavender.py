@@ -245,6 +245,15 @@ async def test_shared_names_still_ask_for_the_app(hass, enable_custom_integratio
     assert detect_new_bed(scan("unrelated")).manufacturer_id == 1643
 
 
+@pytest.mark.parametrize("prefix", ["D2", "D4"])
+def test_address_in_place_of_a_name_keeps_company_detection(prefix):
+    info = scan(None, peripheral=None)
+    info.name = info.address = info.device.address = f"{prefix}:AA:BB:CC:DD:EE"
+
+    assert detect_new_bed(info).manufacturer_id == 1643
+    assert capture_device_info(info).manufacturer_data == info.manufacturer_data
+
+
 @pytest.mark.parametrize("detect", [detect_new_bed, detect_bed_type_detailed])
 def test_receiver_id_is_not_a_company_match_but_exact_signatures_still_work(detect):
     partial = scan(None, peripheral="M61S")
