@@ -257,10 +257,26 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         data["days"] = tuple(data.get("days", ()))
         sonic = SonicSleepRequest(**data)
         return lambda ctrl: ctrl.execute_request(sonic)
-    if name == "purple_powerbase.comfort":
+    if name == "skye_nightstand.reload_alarms":
+        from custom_components.adjustable_bed.alarm import next_alarm_time
+        from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
+
+        async def reload_alarms(ctrl: Any) -> None:
+            now = datetime.datetime.now(start.tzinfo)
+            entries = []
+            for item in data["alarms"]:
+                when = next_alarm_time(now, datetime.time.fromisoformat(item["at"]), include_now=True)
+                requests = [ReverieComfortRequest(**setting) for setting in item["comforts"]]
+                entries.append((int(when.timestamp() - now.timestamp()), requests))
+            await ctrl.reload_alarms(entries)
+
+        return reload_alarms
+    if name in ("purple_powerbase.comfort", "skye_nightstand.comfort", "skye_nightstand.wake_up"):
         from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
 
         comfort = ReverieComfortRequest(**data)
+        if name == "skye_nightstand.wake_up":
+            return lambda ctrl: ctrl.wake_up(comfort)
         return lambda ctrl: ctrl.async_set_comfort(comfort)
     if name == "bedgear.configure":
         from custom_components.adjustable_bed.beds.bedgear.controller import (

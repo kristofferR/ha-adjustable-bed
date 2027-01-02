@@ -270,6 +270,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
@@ -569,6 +570,7 @@ from .profiles import (
     sealy_smart_life,
     secret_motionbed,
     simmons_plus,
+    skye_nightstand,
     sleep_spa,
     sleeptone,
     smart_life_base,
@@ -6592,6 +6594,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND)
     },
+    BED_TYPE_SKYE_NIGHTSTAND: _asking(
+        BED_TYPE_SKYE_NIGHTSTAND,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, skye_nightstand.CHOICES, skye_nightstand.DEFAULT),
+            *_angle_sensing(BED_TYPE_SKYE_NIGHTSTAND),
+        ),
+    ),
     # Purple's app picks the module from the connected service, and its profile asks the base.
     BED_TYPE_PURPLE_POWERBASE: _asking(
         BED_TYPE_PURPLE_POWERBASE,

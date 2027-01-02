@@ -335,6 +335,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -597,6 +598,7 @@ from .profiles import (
     purple_powerbase,
     relax_remote,
     reverie_remote,
+    skye_nightstand,
     sleep_smarter,
     sleep_spa,
     ss_sleep,
@@ -1397,6 +1399,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SERTA_MOTION_SIGNATURE: reverie_remote.SERTA.label,
     BED_TYPE_REVERIE_NIGHTSTAND: "Reverie Nightstand app",
     BED_TYPE_PURPLE_POWERBASE: purple_powerbase.LABEL,
+    BED_TYPE_SKYE_NIGHTSTAND: skye_nightstand.LABEL,
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app",
     BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control app",
@@ -2423,6 +2426,13 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                     *(result.ambiguous_types or ()), BED_TYPE_PURPLE_POWERBASE,
                 ]))
             result.signals.append("app_hint:purple_powerbase")
+        local = advertised_local_name(service_info)
+        if (local if isinstance(local, str) else service_info.name) in skye_nightstand.RECEIVERS:
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_SKYE_NIGHTSTAND, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_SKYE_NIGHTSTAND:
+                result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SKYE_NIGHTSTAND]
+            result.signals.append("app_hint:skye_nightstand")
     if result.bed_type == BED_TYPE_RICHMAT and result.confidence < 0.7 and not first.service(BED_TYPE_RICHMAT):
         name = advertised_local_name(service_info) or service_info.name or ""
         if (

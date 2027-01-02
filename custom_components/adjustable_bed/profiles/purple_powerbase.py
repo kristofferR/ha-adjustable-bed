@@ -1,22 +1,14 @@
 """Purple Powerbase 2.26 (1) for iPhone, ``com.purpleV2.Reverie``."""
 
 from dataclasses import dataclass
-from typing import Final, Literal, NamedTuple
+from typing import Final, Literal
+
+from .reverie_iphone import Module as Module
+from .reverie_iphone import Receiver as Receiver
+from .reverie_iphone import Setting as Setting
+from .reverie_iphone import Travel as Travel
 
 LABEL: Final = "Purple Powerbase app (Purple Power Base by Reverie, iPhone)"
-
-type Module = Literal["108", "110"]
-
-
-@dataclass(frozen=True, slots=True)
-class Receiver:
-    """What the app reads from a bed's exact Bluetooth name."""
-
-    module: Module
-    massage_step: int = 1
-    # The older 108 module sends a shorter status and stores no alarm.
-    old: bool = False
-
 
 RECEIVERS: Final[dict[str, Receiver]] = {
     "Reverie": Receiver("108", old=True),
@@ -103,16 +95,6 @@ BASE_CHOICES: Final[dict[str, str]] = {
 }
 
 
-class Setting(NamedTuple):
-    """A comfort setting: raw 0-100 positions and massage levels 0-10."""
-
-    head: int
-    foot: int
-    third: int
-    head_massage: int | None = 0
-    foot_massage: int | None = 0
-
-
 TILT_LEVEL: Final = 36
 # A Tilt base goes to these positions instead of using the preset commands.
 TILT_FLAT: Final = Setting(0, 0, TILT_LEVEL)
@@ -129,27 +111,6 @@ ALARM_SLOTS: Final = 0x7F - ALARM_FIRST_SLOT + 1
 
 # This 110 firmware has no combined comfort command, so the phone times each part.
 TIMED_FIRMWARE: Final = (1, 0)
-
-
-@dataclass(frozen=True, slots=True)
-class Travel:
-    """How long the app allows the head and foot for a move."""
-
-    head_s: float
-    foot_s: float
-    shortest_s: float = 0.0
-
-    def seconds(self, current: tuple[int | None, int | None], target: tuple[int, int]) -> tuple[float, float]:
-        """Return the head and foot time; an unknown position counts as the far end."""
-
-        def one(now: int | None, to: int, span: float, full: float) -> float:
-            distance = max(to, 100 - to) if now is None else abs(now - to)
-            return max(distance / span * full, self.shortest_s) if distance else 0.0
-
-        return (
-            one(current[0], target[0], 75.0, self.head_s),
-            one(current[1], target[1], 80.0, self.foot_s),
-        )
 
 
 TRAVEL_108: Final = Travel(26.0, 18.0, shortest_s=2.0)

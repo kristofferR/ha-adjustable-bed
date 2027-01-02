@@ -75,3 +75,22 @@ def setting(
 def arm_alarm(slot: int, seconds: int) -> bytes:
     """Arm the Protocol 110 alarm stored in ``slot``."""
     return bytes((0x01, 0x03, slot, 0x00, *_hms(seconds), 0x00))
+
+
+def control_byte(value: int) -> bytes:
+    """Encode one Protocol 110 control value for the selected characteristic."""
+    return bytes((value,))
+
+
+def percent(value: int) -> bytes:
+    """110 position or brightness setter, clamped before conversion to a byte."""
+    return control_byte(max(0, min(100, value)))
+
+
+def variant(setting: int | None = None) -> bytes:
+    """Read a 110 layout, or choose Default or Pillow Tilt. Dual Tilt is read-only."""
+    if setting is None:
+        return b"\x00\x0a"
+    if setting not in (0, 1):
+        raise ValueError("Unknown layout")
+    return bytes((1, 10, setting, 0))

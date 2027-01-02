@@ -173,6 +173,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
+| [`skye_reload_alarms`](#skye_reload_alarms) | Load Skye Nightstand alarms | Program a list of upcoming alarms. On a 110 receiver this clears all existing alarms first. |
+| [`skye_wake_up`](#skye_wake_up) | Skye Nightstand wake-up | Run the older receiver’s wake-up sequence now and recheck the positions after movement. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`ghostbed_topper_start`](#ghostbed-topper) | GhostBed Massage Topper: start program | Turns the topper on and starts a massage program with all its settings at once. It replaces a program that is already running. |
 | [`king_care`](#king-care) | KINGKOIL King Care, BEREX Smart Mattress | Read, change or delete alarms, or read the hourly tossing and turning. |
@@ -771,6 +773,7 @@ data:
 | Malouf / Lucid app | `zero_g`, `lounge`, `tv`, `anti_snore`, memories | `weekdays` |
 | Motion Bed | `none` (rings only), `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` (the alarm tone by default; music 1 by default where the bed has audio) |
 | [Movita AI-1000](beds/keeson.md#movita-ai-1000) | `none`, `zero_g`, `anti_snore`, `massage` | `weekdays` or once at the next occurrence. Supply `time` when enabling or disabling. The action queries the bed after writing |
+| [Skye Nightstand](beds/reverie.md#skye-nightstand) | Give `head_position` and `foot_position` from 0 to 100 | Optional `lumbar_position` for the third motor and massage levels from 0 to 10. Newer 108 stores a single setting. On 110, omit the slot and pass `confirm_slot_overwrite: true` to clear **all** alarms. Older 108 uses [wake-up](#skye_wake_up). |
 | [Purple Powerbase](beds/reverie.md#alarms) | None; give `head_position` and `foot_position` | `lumbar_position`, head and foot massage levels 0–10. Once, at the next occurrence. A 110 module has several alarms (`slot`) and `enabled: false` clears them all; a 108 module has one and cannot turn it off |
 | [Simmons Blue](beds/okin-nframe.md#simmons-blue) | `flat`, `lounge` (Relax), `tv`, `anti_snore`, `memory_1`, `memory_2` | `slot` 1–3, `weekdays`. Turning off keeps the time reported by the bed. |
 | N32 Motion Bed | `none`, `memory_1` … `memory_3`, `flat` | `slot` 1–3, `weekdays`; turning off keeps the slot's time |
@@ -3780,7 +3783,7 @@ shared massage timer select on P1; P2/P3 expose timer-cycle buttons.
 and `mode`. Each bed checks the values it supports before any bed changes. A
 bed with the Nightstand receiver needs all five position and massage values.
 A bed with the older receiver applies the changed values once its position
-readings settle. Purple Powerbase needs a value for every motor and massage
+readings settle. Purple Powerbase and Skye Nightstand need a value for every motor and massage
 zone the base has. Pairlink beds send only the values that changed. `timer_byte`
 is the app's timer setting, 0 to 255, not a number of minutes.
 
@@ -4153,6 +4156,54 @@ groups is acknowledged automatically. To also acknowledge a report-length
 group, run the action with `confirmed: true`. The optional response gives
 `acknowledged` and the number of distinct admitted `records`. A transfer with
 no aligned data returns zero records and leaves the bed's history unchanged.
+
+## Skye Nightstand
+
+Target one [Skye Nightstand](beds/reverie.md#skye-nightstand) bed by
+`device_id` and optionally choose `side`. Each comfort setting needs
+`head_position` and `foot_position` in percent and `head_massage` and
+`foot_massage` from 0 to 10. Include `lumbar_position` from 0 to 100 for a
+third motor, including pillow and dual tilt. Leave out `mode` and `timer_byte`.
+Each step of `reverie_run_routine` needs a setting and at least one minute.
+
+<a id="skye_wake_up"></a>
+**`skye_wake_up`** starts the older 108 receiver's wake-up sequence now.
+Pass one `comfort` setting. Home Assistant checks the positions again after
+the estimated travel time plus two seconds, then reapplies the setting.
+Use an automation for the start time or to run a routine at wake-up.
+
+<a id="skye_reload_alarms"></a>
+**`skye_reload_alarms`** programs the newer 108 or 110 receiver. Confirm with
+`confirmed: true`. **On 110 this clears every stored alarm first**, even if
+the list is empty or all entries are skipped. To set just one alarm use
+[`set_alarm`](#set_alarm).
+
+Each entry in `alarms` has a local `time`, a list of `weekdays`, an optional
+`enabled` flag (default true) and a list of `comforts`. Home Assistant checks
+today, or tomorrow if the time has passed. It skips disabled entries and
+days outside the list. Run the automation again to load later days.
+
+An empty comfort list takes an index without programming movement. All settings
+in one entry use the same time and index. On 110 the first accepted entry
+uses receiver slot 12. Firmware 1.0 waits two seconds per preceding accepted
+entry and keeps the original interval. The receiver's capacity is unknown.
+Newer 108 has no index or clear command.
+
+```yaml
+action: adjustable_bed.skye_reload_alarms
+data:
+  device_id: your_bed_device_id
+  confirmed: true
+  alarms:
+    - time: "07:00:00"
+      weekdays: [monday, tuesday, wednesday, thursday, friday]
+      comforts:
+        - head_position: 25
+          foot_position: 10
+          lumbar_position: 4
+          head_massage: 5
+          foot_massage: 3
+```
 
 ## Sleep Assist Pro
 

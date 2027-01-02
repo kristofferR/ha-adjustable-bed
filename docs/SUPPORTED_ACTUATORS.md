@@ -249,6 +249,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Simmons | [Okin](beds/okin-nframe.md), [Keeson](beds/keeson.md#simmons) (SIMMONS+ app), [Keeson](beds/keeson.md#simmons-hk) (SIMMONS HK app) |
 | SimplicityFrame | [LOGICDATA](beds/logicdata.md) |
 | Sinca | [Sinca Comfort Bed](beds/mline.md#sinca-comfort-bed) |
+| Skye | [Reverie for Skye Nightstand](beds/reverie.md#skye-nightstand) |
 | Sleep AZ | [Sleep AZ](beds/ativita.md#sleep-az) |
 | Sleep Number | [Sleep Number](beds/sleep_number.md) |
 | Sleep Smart Vienna / Toronto / Middle Rail | [Sleep Smart Air Mattress](beds/jiecang.md#sleep-smart-air-mattress-bed) |

@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Final
 
 # The selection check of a running ``set_alarm`` call. The write path runs it
@@ -284,23 +284,7 @@ class AlarmRequest:
 
         Both readings of a repeated hour count, so the earliest future instant wins.
         """
-        start = self.reference_time
-        candidates = [
-            (start + timedelta(days=days)).replace(
-                hour=self.hour, minute=self.minute, second=0, microsecond=0, fold=fold
-            )
-            for days in (0, 1, 2)
-            for fold in (0, 1)
-        ]
-        # A time skipped by a clock change does not exist on that day.
-        real = [
-            c
-            for c in candidates
-            if datetime.fromtimestamp(c.timestamp(), c.tzinfo).replace(tzinfo=None)
-            == c.replace(tzinfo=None, fold=0)
-        ]
-        future = [c for c in real if c.timestamp() > start.timestamp()]
-        return min(future, key=lambda candidate: candidate.timestamp())
+        return next_alarm_time(self.reference_time, time(self.hour, self.minute))
 
     def seconds_until(self, now: datetime) -> int:
         """Return whole seconds from ``now`` to the selected occurrence, at least 1."""
@@ -314,6 +298,27 @@ class AlarmRequest:
         """
         start = (now or self.reference_time).replace(second=0, microsecond=0).timestamp()
         return max(1, round((self.occurrence().timestamp() - start) / 60))
+
+
+def next_alarm_time(start: datetime, clock: time, *, include_now: bool = False) -> datetime:
+    """Find the first real local occurrence, considering both readings of a repeated hour."""
+    candidates = [
+        (start + timedelta(days=days)).replace(
+            hour=clock.hour, minute=clock.minute, second=clock.second, microsecond=0, fold=fold
+        )
+        for days in (0, 1, 2)
+        for fold in (0, 1)
+    ]
+    # A time skipped by a clock change does not exist on that day.
+    real = [
+        c
+        for c in candidates
+        if datetime.fromtimestamp(c.timestamp(), c.tzinfo).replace(tzinfo=None)
+        == c.replace(tzinfo=None, fold=0)
+    ]
+    now = start.timestamp()
+    future = [c for c in real if c.timestamp() > now or (include_now and c.timestamp() == now)]
+    return min(future, key=lambda candidate: candidate.timestamp())
 
 
 def countdown_minutes(when: datetime, now: datetime) -> int:

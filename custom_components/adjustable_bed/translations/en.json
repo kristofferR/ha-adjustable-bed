@@ -3624,6 +3624,18 @@
       "vindo_light_dimmer": {
         "name": "Decrease under-bed light"
       },
+      "skye_identify": {
+        "name": "Identify bed"
+      },
+      "skye_refresh": {
+        "name": "Refresh bed status"
+      },
+      "skye_lumbar": {
+        "name": "Use lumbar support"
+      },
+      "skye_pillow": {
+        "name": "Use pillow tilt"
+      },
       "purple_powerbase_identify": {
         "name": "Identify bed"
       },
@@ -9180,6 +9192,14 @@
       "massage_timer_mode": {
         "name": "Massage timer mode"
       },
+      "skye_layout": {
+        "name": "Third motor",
+        "state": {
+          "lumbar": "Lumbar support",
+          "pillow": "Pillow tilt",
+          "tilt": "Dual tilt"
+        }
+      },
       "reverie_head_massage_intensity": {
         "name": "Head massage strength"
       },
@@ -13875,6 +13895,9 @@
       },
       "ble_connection": {
         "name": "BLE connection"
+      },
+      "skye_moving": {
+        "name": "Bed moving"
       },
       "purple_powerbase_mains_power": {
         "name": "Mains power"
@@ -22575,6 +22598,46 @@
         }
       }
     },
+    "skye_wake_up": {
+      "name": "Skye Nightstand wake-up",
+      "description": "Run the older receiver’s wake-up sequence now and recheck the positions after movement.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Skye Nightstand bed or combined bed."
+        },
+        "comfort": {
+          "name": "Comfort setting",
+          "description": "Head and foot positions and massage levels."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to target."
+        }
+      }
+    },
+    "skye_reload_alarms": {
+      "name": "Load Skye Nightstand alarms",
+      "description": "Program a list of upcoming alarms. On a 110 receiver this clears all existing alarms first.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Skye Nightstand bed or combined bed."
+        },
+        "alarms": {
+          "name": "Alarms",
+          "description": "List a time, weekdays and comfort settings for each alarm. Only the next occurrence of each time is checked."
+        },
+        "confirmed": {
+          "name": "Confirm alarm replacement",
+          "description": "Allow all stored alarms on a 110 receiver to be cleared before loading the list."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to target."
+        }
+      }
+    },
     "reverie_run_routine": {
       "name": "Reverie: run routine",
       "description": "Run a routine of comfort steps on the selected Reverie bed. It replaces any routine the bed is running.",
@@ -27384,6 +27447,21 @@
     },
     "single_address_pair_unsupported": {
       "message": "This bed has no side selector, so it cannot show separate sides. Open its options and choose Separate to use it as one bed."
+    },
+    "skye_routine": {
+      "message": "Choose a comfort setting and at least one minute for each routine step."
+    },
+    "skye_receiver": {
+      "message": "This receiver does not match a Skye Nightstand bed. Check the Bluetooth name and the app you chose."
+    },
+    "skye_position_needed": {
+      "message": "Wait for the bed to report its back and leg positions before starting this timed setting."
+    },
+    "skye_alarm_no_off": {
+      "message": "This receiver has no command to turn off a stored alarm."
+    },
+    "skye_clear_confirmation": {
+      "message": "This clears every alarm on the bed. To continue, confirm the overwrite."
     },
     "purple_powerbase_receiver": {
       "message": "This device has no Reverie Bluetooth controls, so the Purple Powerbase app cannot run it. Check that you chose the right device and app."

@@ -75,6 +75,58 @@ def test_serta_two_way_and_wake_timing(sid: str) -> None:
         ]
 
 
+def test_skye_turning_off_without_light_feedback() -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"]["skye_nightstand:two"]
+    light = "db8010a0-f324-29c3-38d1-85c0c2e86885"
+    for instant in (0, 1):
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        for command in ("lights_toggle", "lights_off"):
+            write, read = [
+                op for op in trace.operations
+                if op.command == command and op.characteristic == light
+            ]
+            assert write.kind is True and write.payload == b"\0"
+            assert read.kind == "read"
+            assert [
+                kind for _, trigger, kind, uuid, *_ in trace.device
+                if uuid == light and trace.operations[trigger - 1].command == command
+            ] == ["read_error"]
+            states = {
+                key: value for at_ms, _, _, key, value in trace.published
+                if at_ms == read.at_ms
+            }
+            assert states["light_level"] == 0
+            assert states["under_bed_lights_on"] is False
+
+
+@pytest.mark.parametrize(
+    ("instant", "first", "last"),
+    [(0, "023b2f", "032c23"), (1, "032b38", "041c2c")],
+)
+def test_skye_reload_uses_local_time_and_keeps_routine_in_one_slot(
+    instant: int, first: str, last: str
+) -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"]["skye_nightstand:firmware_1_0"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    writes = [op for op in trace.operations if op.command == "reload_alarms"]
+    # At 684.926 s into each capture, count down to 06:15:17 and 07:00:05.
+    # Slot 13 has no motion. Firmware 1.0 waits four seconds for slot 14.
+    assert all(op.kind is True for op in writes)
+    assert [
+        (op.at_ms - writes[0].at_ms, op.characteristic[4:8], op.payload.hex()) for op in writes
+    ] == [
+        (0, "10c0", "02"),
+        (7, "10d0", f"8c190a040503{first}00"),
+        (14, "10c0", f"01030c00{first}00"),
+        (4000, "10d0", f"8e190a040503{last}00"),
+        (4007, "10c0", f"01030e00{last}00"),
+        (4014, "10d0", f"8e0000000000{last}00"),
+        (4021, "10c0", f"01030e00{last}00"),
+    ]
+
+
 @pytest.mark.parametrize(
     ("sid", "characteristic", "start", "stop", "renewable"),
     [
@@ -83,6 +135,10 @@ def test_serta_two_way_and_wake_timing(sid: str) -> None:
         ("serta_motion_signature", PLC_CHAR, "550154", "55ffaa", True),
         ("serta_motion_signature:write", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie", PLC_CHAR, "550154", "55ffaa", True),
+        *(("skye_nightstand:108" + suffix, PLC_CHAR, "550154", "55ffaa", True)
+          for suffix in ("", ":old", ":115")),
+        *(("skye_nightstand" + suffix, "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", True)
+          for suffix in ("", ":two", ":pillow", ":dual", ":firmware_1_0")),
         ("reverie_nightstand", "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", False),
         (
             "reverie_pairlink",
