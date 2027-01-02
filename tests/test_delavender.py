@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed,
 from custom_components.adjustable_bed.diagnostics import async_get_config_entry_diagnostics
 from custom_components.adjustable_bed.discovery_log import DiscoveryLog
 from custom_components.adjustable_bed.support_bundle import (
+    _build_nearby_device_inventory,
     _nearby_device_snapshot,
     generate_support_bundle,
 )
@@ -266,6 +267,29 @@ def test_receiver_id_is_not_a_company_match_but_exact_signatures_still_work(dete
     assert not capture_device_info(mok).manufacturer_data
 
 
+@pytest.mark.parametrize("alias", [False, True])
+async def test_support_keeps_valid_payload_match_without_gatt(hass, enable_custom_integrations, alias):
+    serial = bytes.fromhex(ADVERTISEMENTS["serial number"][0])[5:]
+    info = scan(None if alias else "M3", record=serial)
+    scans = [info, scan("M61S")] if alias else [info]
+    runner = BLEDiagnosticRunner(hass, ADDRESS, capture_duration=0)
+    with (
+        patch(f"{BLE}.get_service_info_snapshots_by_address", return_value=[(s, True) for s in scans]),
+        patch.object(runner, "_connect", side_effect=ConnectionError("offline")),
+        patch(
+            "custom_components.adjustable_bed.support_bundle.get_discovered_service_info",
+            return_value=scans,
+        ),
+    ):
+        report = await runner.run_diagnostics()
+        nearby = _build_nearby_device_inventory(hass, ADDRESS)["devices"][0]
+    for detection in (report.detection, nearby["detection"]):
+        assert detection["bed_type"] == "mok_planet"
+        assert "manufacturer:mok_planet" in detection["signals"]
+    assert not report.advertisement["manufacturer_data"] and not nearby["manufacturer_data"]
+    assert info.manufacturer_data
+
+
 @pytest.mark.parametrize("same_service", [True, False])
 async def test_passive_support_capture(hass, enable_custom_integrations, same_service):
     info = scan("M61Sx")
@@ -332,7 +356,10 @@ async def test_passive_support_capture(hass, enable_custom_integrations, same_se
     assert sources[0]["delavender_scan"]["model_prefix"] == "M61S"
     assert "delavender_scan" not in sources[1]
     assert all(not row["manufacturer_data"] for row in sources)
-    assert not bluetooth["nearby_devices"]["devices"][0]["manufacturer_data"]
+    nearby = bluetooth["nearby_devices"]["devices"][0]
+    assert not nearby["manufacturer_data"]
+    assert "manufacturer_id:1643" not in nearby["detection"]["signals"]
+    assert nearby["detection"]["bed_type"] != "okin_handle"
     assert report["gatt_summary"]["notifiable_characteristics"] == [RX]
     assert report["gatt_summary"]["writable_characteristics"] == [TX]
     client.start_notify.assert_awaited_once()

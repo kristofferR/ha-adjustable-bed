@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from copy import copy
 from typing import TYPE_CHECKING, Final
 
 from bluetooth_data_tools import parse_advertisement_data
@@ -30,22 +29,6 @@ _MODELS: Final = {
 def matches_prefix(name: object) -> bool:
     # HA can substitute an address starting with D2 or D4 for a missing name.
     return isinstance(name, str) and name.startswith(PREFIXES) and not is_mac_like_name(name)
-
-
-def without_receiver_id(info: BluetoothServiceInfoBleak) -> BluetoothServiceInfoBleak:
-    """Keep the ID out of company-based detection without changing HA's cached scan."""
-    clean = copy(info)
-    clean.manufacturer_data = {}
-    return clean
-
-
-def private_advertisement(info: BluetoothServiceInfoBleak) -> bool:
-    """Cached names can still identify sensitive records, even without a scan match."""
-    return (
-        matches_prefix(getattr(info, "name", None))
-        or matches_prefix(getattr(getattr(info, "device", None), "name", None))
-        or matches_prefix(advertised_local_name(info))
-    )
 
 
 def candidate_name(info: BluetoothServiceInfoBleak) -> str | None:

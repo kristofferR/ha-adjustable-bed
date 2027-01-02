@@ -599,12 +599,7 @@ class BLEDiagnosticRunner:
         # Scanners can see different parts of one receiver's advertisement.
         best_info = best_snapshot[0] if best_snapshot else None
         self._private_advertisement = best_info is not None and private_advertisement_identity(best_info)
-        detection = self._build_detection_section(
-            delavender.without_receiver_id(best_info)
-            if best_info is not None and self.hide_manufacturer_data else best_info,
-            services_info,
-            device_information,
-        )
+        detection = self._build_detection_section(best_info, services_info, device_information)
 
         adapter_details: dict[str, Any] = self.coordinator.adapter_details if self.coordinator else {}
         connection_history: dict[str, Any] = (
@@ -1903,7 +1898,7 @@ class BLEDiagnosticRunner:
                 "supported_match": False,
             }
 
-        detection = detect_bed_type_detailed(service_info)
+        detection = detect_bed_type_detailed(service_info, private_identity=self.hide_manufacturer_data)
         if (
             detection.bed_type == BED_TYPE_STAGEHANDS
             and "service:stagehands" not in detection.signals
@@ -1912,7 +1907,8 @@ class BLEDiagnosticRunner:
             gatt_uuids = tuple(service.uuid.lower() for service in gatt_services)
             if not any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in gatt_uuids):
                 merged_detection = detect_bed_type_detailed(
-                    self._snapshot_with_services(service_info, gatt_uuids)
+                    self._snapshot_with_services(service_info, gatt_uuids),
+                    private_identity=self.hide_manufacturer_data,
                 )
                 if merged_detection.bed_type not in (None, BED_TYPE_STAGEHANDS):
                     detection = merged_detection

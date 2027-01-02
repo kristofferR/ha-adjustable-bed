@@ -54,7 +54,6 @@ from .diagnostic_payloads import (
 from .download import is_bundle_filename
 from .pairing import iter_children
 from .profile_decisions import async_profile_decision_history
-from .profiles import delavender
 from .redaction import (
     mentions_only,
     names_pattern,
@@ -371,11 +370,11 @@ def _build_nearby_device_inventory(
     if hide_target_id or target_bed_type == BED_TYPE_MASSAGE_MATTRESS:
         private_addresses.add(normalized_target)
     for address, snapshots in grouped.items():
-        # A stronger alias can still turn the receiver ID into a false company match.
-        if address in private_addresses or any(map(private_advertisement_identity, snapshots)):
-            snapshots = [delavender.without_receiver_id(info) for info in snapshots]
+        # One scanner may have the name, while another has the better payload.
+        private = address in private_addresses or any(map(private_advertisement_identity, snapshots))
         candidates = [
-            _nearby_device_snapshot(service_info, normalized_target) for service_info in snapshots
+            _nearby_device_snapshot(info, normalized_target, private_identity=private)
+            for info in snapshots
         ]
         best = max(candidates, key=_nearby_device_priority)
         sources = sorted(
@@ -429,10 +428,12 @@ def _build_nearby_device_inventory(
 def _nearby_device_snapshot(
     service_info: Any,
     target_address: str,
+    *,
+    private_identity: bool = False,
 ) -> dict[str, Any]:
     """Serialize one nearby advertisement with detection evidence."""
     try:
-        detection = detect_bed_type_detailed(service_info)
+        detection = detect_bed_type_detailed(service_info, private_identity=private_identity)
         bed_type = detection.bed_type
         detection_info: dict[str, Any] = {
             "bed_type": bed_type,
@@ -469,7 +470,9 @@ def _nearby_device_snapshot(
         "connectable": bool(getattr(service_info, "connectable", True)),
         "is_target": address == target_address,
         "service_uuids": sorted(str(uuid).lower() for uuid in service_uuids),
-        "manufacturer_data": format_mapping_payloads(public_advertisement_records(service_info)),
+        "manufacturer_data": {} if private_identity else format_mapping_payloads(
+            public_advertisement_records(service_info)
+        ),
         "service_data": format_mapping_payloads(
             service_data if isinstance(service_data, dict) else None
         ),

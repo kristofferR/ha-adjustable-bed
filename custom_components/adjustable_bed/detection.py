@@ -569,7 +569,7 @@ from .const import (
     # Detection result type
     DetectionResult,
 )
-from .diagnostic_payloads import public_advertisement_records
+from .diagnostic_payloads import private_advertisement_identity, public_advertisement_records
 from .discovery_hints import (
     EXCLUDED_DEVICE_PATTERNS,
     GENERIC_SHARED_SERVICE_UUIDS,
@@ -588,7 +588,6 @@ from .profiles import (
     ahb_mybed,
     btvibro,
     cheers_z_series,
-    delavender,
     lacloud_pharaoh,
     leisi,
     lenart_wall_bed,
@@ -2658,17 +2657,25 @@ def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
     return bool(apps_listing(advertised_model_id(service_info.manufacturer_data)))
 
 
-def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
-    """Detect a bed type with its confidence, signals and alternative app candidates."""
-    # The first pass matches the declared discovery hints, as the manifest does.
+def detect_bed_type_detailed(
+    service_info: BluetoothServiceInfoBleak, *, private_identity: bool = False
+) -> DetectionResult:
+    """Use the whole payload for detection even when another scanner identified a private ID."""
     first = first_pass(service_info)
-    result = _detect_with_first_pass(service_info, first)
+    result = _detect_with_first_pass(service_info, first, private_identity=private_identity)
     _offer_blbm(service_info, first, result)
+    if private_identity:
+        result.manufacturer_id = None
+        result.signals = [s for s in result.signals if not s.startswith("manufacturer_id:")]
     return result
 
 
 def _detect_with_first_pass(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
+    service_info: BluetoothServiceInfoBleak,
+    first: FirstPass,
+    *,
+    new_device: bool = False,
+    private_identity: bool = False,
 ) -> DetectionResult:
     """Classify an advertisement using the shared discovery hints."""
     flexsteel_signal = None
@@ -2803,7 +2810,9 @@ def _detect_with_first_pass(
     ):
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
-    result = _detect_bed_type_with_app_candidates(service_info, first)
+    result = _detect_bed_type_with_app_candidates(
+        service_info, first, private_identity=private_identity
+    )
     if first.name(BED_TYPE_CNZXA) and not any(s.startswith("excluded:") for s in result.signals):
         from .profiles.cnzxa import receiver
 
@@ -3987,10 +3996,10 @@ def _detect_shared_app_candidates(
 
 
 def _detect_bed_type_with_app_candidates(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass
+    service_info: BluetoothServiceInfoBleak, first: FirstPass, *, private_identity: bool
 ) -> DetectionResult:
     """Keep existing receiver detection while offering an explicit app candidate."""
-    result = _detect_bed_type_detailed(service_info, first=first)
+    result = _detect_bed_type_detailed(service_info, first=first, private_identity=private_identity)
     if first.service(BED_TYPE_EMONS) and not any(s.startswith("excluded:") for s in result.signals):
         if result.bed_type is None:
             result.bed_type, result.confidence = BED_TYPE_EMONS, 0.3
@@ -4482,6 +4491,7 @@ def _detect_bed_type_detailed(
     *,
     first: FirstPass | None = None,
     _vmatbasic_checked: bool = False,
+    private_identity: bool = False,
 ) -> DetectionResult:
     """Detect bed type from service info with detailed confidence scoring.
 
@@ -4511,7 +4521,9 @@ def _detect_bed_type_detailed(
         service_info.name,
     )
     _LOGGER.debug("  Service UUIDs: %s", service_uuids)
-    _LOGGER.debug("  Manufacturer IDs: %s", list(public_advertisement_records(service_info)))
+    private_identity = private_identity or private_advertisement_identity(service_info)
+    if not private_identity:
+        _LOGGER.debug("  Manufacturer IDs: %s", list(public_advertisement_records(service_info)))
 
     # Parse Kaidi metadata up front so validated Kaidi advertisements are not
     # discarded by the generic "mouse" exclusion before protocol detection.
@@ -4559,7 +4571,7 @@ def _detect_bed_type_detailed(
     # Keep independently validated payloads, including other apps with the same name.
     mfr_bed_type, mfr_confidence, mfr_id = _check_manufacturer_data(
         service_info.manufacturer_data,
-        allow_company_only=not delavender.private_advertisement(service_info),
+        allow_company_only=not private_identity,
     )
     # A host-map record is a candidate hint, not proof of the source's first
     # raw manufacturer AD field or an exact one of its three product profiles.
@@ -4573,7 +4585,7 @@ def _detect_bed_type_detailed(
             # identified by its own service UUID or name: the same BABE record
             # is also VMAT revision-3 hardware, which stays on its controller.
             other = _detect_bed_type_detailed(
-                service_info, first=first, _vmatbasic_checked=True
+                service_info, first=first, _vmatbasic_checked=True, private_identity=private_identity
             )
             if other.bed_type is not None:
                 other.ambiguous_types = [*(other.ambiguous_types or ()), BED_TYPE_VMATBASIC]
@@ -4594,7 +4606,7 @@ def _detect_bed_type_detailed(
             mfr_bed_type,
             service_info.address,
             service_info.name,
-            mfr_id,
+            "private" if private_identity else mfr_id,
         )
         # FurniMove also accepts DewertOkin receivers, but handsets on the
         # released routes stay there; it remains an explicit app candidate.
