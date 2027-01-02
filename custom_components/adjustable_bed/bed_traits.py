@@ -231,6 +231,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
@@ -1341,6 +1342,15 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         max_angles=_REVERIE_MAX_ANGLES,
     ),
     # Either module, shown on the app's 0-100 scale. The live link picks the module.
+    BED_TYPE_SKYE_NIGHTSTAND: BedTraits(
+        position_feedback=True,
+        percentage_positions=True,
+        angle_sensors=True,
+        connection_scoped_state=True,
+        single_address_native_both=False,
+        session_bound_stop=True,
+        owns_device_info_reads=True,
+    ),
     BED_TYPE_PURPLE_POWERBASE: BedTraits(
         position_feedback=True,
         percentage_positions=True,
@@ -1835,7 +1845,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "air_pedic", "kingsdown", "mianchong_sleep", BED_TYPE_BTVIBRO,
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "bryte_sleep", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
-     BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", BED_TYPE_PURPLE_POWERBASE, "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
+     BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", BED_TYPE_PURPLE_POWERBASE, BED_TYPE_SKYE_NIGHTSTAND, "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",
      "richmat_harmony", "richmat_idealbed", "richmat_revive", "richmat_sleep_receiver",
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",

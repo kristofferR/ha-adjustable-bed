@@ -83,6 +83,10 @@ def test_serta_two_way_and_wake_timing(sid: str) -> None:
         ("serta_motion_signature", PLC_CHAR, "550154", "55ffaa", True),
         ("serta_motion_signature:write", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie", PLC_CHAR, "550154", "55ffaa", True),
+        *(("skye_nightstand:108" + suffix, PLC_CHAR, "550154", "55ffaa", True)
+          for suffix in ("", ":old", ":115")),
+        *(("skye_nightstand" + suffix, "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", True)
+          for suffix in ("", ":two", ":pillow", ":dual", ":firmware_1_0")),
         ("reverie_nightstand", "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", False),
         (
             "reverie_pairlink",

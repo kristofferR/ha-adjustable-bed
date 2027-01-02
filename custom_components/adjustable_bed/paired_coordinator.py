@@ -79,6 +79,7 @@ from .const import (
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_XPBASE,
@@ -116,7 +117,7 @@ from .paired_topology import (
 )
 from .position_seek import SeekOutcome, SeekResult
 from .profile_id import entry_profile_id, profile_route
-from .profiles import svenson
+from .profiles import skye_nightstand, svenson
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -767,8 +768,14 @@ class PairedBedCoordinator:
                         active_child.request_command_cancel(resources=command_scope)
         entry_cancel = {s: admission.generation(s, command_scope) for s in target_sides}
 
+        skye = (
+            skye_nightstand.PairCommand(tuple(self._children.values()), len(targets) == 2)
+            if any(child.bed_type == BED_TYPE_SKYE_NIGHTSTAND for _, child in targets)
+            else None
+        )
+
         async def bound(child: BedChild) -> None:
-            with command_target_scope(command_targets):
+            with command_target_scope(command_targets), skye_nightstand.PAIR_COMMAND.set(skye):
                 if passive_side is not None and child is self._children[passive_side]:
                     from .beds.linak.bed_control import BedControlController
 

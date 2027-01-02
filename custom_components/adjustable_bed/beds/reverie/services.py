@@ -12,7 +12,10 @@ from uuid import uuid4
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
 
+from ...alarm import WEEKDAYS, next_alarm_time
 from ...command_scheduler import ALL_COMMAND_RESOURCES, CommandHandle, PreparedCommandInvalidated
 from ...const import (
     BED_TYPE_REVERIE,
@@ -669,8 +672,70 @@ async def handle_serta_wake_up(call: ServiceCall) -> None:
         )
 
 
+async def handle_skye_wake_up(call: ServiceCall) -> None:
+    """Execute the old 108 alarm's two comfort evaluations, starting now."""
+    targets = _call_targets(call)
+    admissions = [_capture_command_admission(p, side, ALL_COMMAND_RESOURCES) for p, side in targets]
+    await async_import_modules(call.hass, "beds.reverie.skye")
+    from .skye import Skye108
+
+    request = _reverie_comfort_request(call.data["comfort"])
+    await _preflight_and_execute(
+        targets, Skye108, lambda c: c.wake_up(request), supported=lambda c: c.receiver.old,
+        validate=lambda c: c.validate_comfort_request(request), require_live=True,
+        cancel_running=True, resource=None, admissions=admissions,
+    )
+
+
+async def handle_skye_reload_alarms(call: ServiceCall) -> None:
+    """Select only today's or tomorrow's occurrence, then program the accepted list."""
+    if not call.data["confirmed"]:
+        raise invalid("skye_clear_confirmation")
+    targets = _call_targets(call)
+    admissions = [_capture_command_admission(p, side, ("configuration",)) for p, side in targets]
+    now = dt_util.now()
+    entries: list[tuple[int, list[ReverieComfortRequest]]] = []
+    for item in call.data["alarms"]:
+        if not item["enabled"]:
+            continue
+        when = next_alarm_time(now, item["time"], include_now=True)
+        if (when.date() - now.date()).days > 1 or WEEKDAYS[when.weekday()] not in item["weekdays"]:
+            continue
+        seconds = int(when.timestamp() - now.timestamp())
+        entries.append((seconds, [_reverie_comfort_request(c) for c in item["comforts"]]))
+    await async_import_modules(call.hass, "beds.reverie.skye")
+    from .skye import SkyeControls
+
+    await _preflight_and_execute(
+        targets, SkyeControls, lambda c: c.reload_alarms(entries),
+        validate=lambda c: c.validate_reload(entries), require_live=True, admit=True, admissions=admissions,
+    )
+
+
 def async_register_reverie_services(hass: HomeAssistant) -> None:
     """Register the Reverie comfort, routine and test actions."""
+    hass.services.async_register(
+        DOMAIN, "skye_wake_up", handle_skye_wake_up,
+        schema=vol.Schema({
+            vol.Required(CONF_DEVICE_ID): vol.All(DEVICE_IDS, vol.Length(max=1)),
+            vol.Required("comfort"): _REVERIE_COMFORT_SCHEMA,
+            **SIDE_FIELD,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN, "skye_reload_alarms", handle_skye_reload_alarms,
+        schema=vol.Schema({
+            vol.Required(CONF_DEVICE_ID): vol.All(DEVICE_IDS, vol.Length(max=1)),
+            vol.Required("confirmed"): cv.boolean,
+            vol.Required("alarms"): [{
+                vol.Optional("enabled", default=True): cv.boolean,
+                vol.Required("time"): cv.time,
+                vol.Required("weekdays"): vol.All([vol.In(WEEKDAYS)], vol.Length(min=1)),
+                vol.Required("comforts"): [_REVERIE_COMFORT_SCHEMA],
+            }],
+            **SIDE_FIELD,
+        }),
+    )
     hass.services.async_register(
         DOMAIN,
         "serta_wake_up",

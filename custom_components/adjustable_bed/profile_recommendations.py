@@ -93,6 +93,7 @@ from .const import (
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_SPA,
     BED_TYPE_SLEEPYS_BOX25,
@@ -398,10 +399,10 @@ def recommend_profile(
     ):
         # The app's receiver only shows the service it shares with Jiecang beds.
         return None
-    if bed_type == BED_TYPE_PURPLE_POWERBASE and (
+    if bed_type in (BED_TYPE_PURPLE_POWERBASE, BED_TYPE_SKYE_NIGHTSTAND) and (
         detected.bed_type in (BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND, BED_TYPE_REVERIE_REMOTE)
     ):
-        # Purple's app drives both Reverie modules, which detection names after Reverie's.
+        # Both iPhone apps drive both Reverie modules, which detection names after Reverie's.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

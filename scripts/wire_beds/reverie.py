@@ -19,7 +19,7 @@ from scripts.wire_calls import method
 
 from . import FiniteProbe, Notify, Recipe, Route
 
-BED_TYPES = ("mattress1st", "purple_powerbase", "serta_motion_signature", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
+BED_TYPES = ("mattress1st", "skye_nightstand", "purple_powerbase", "serta_motion_signature", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
 _CHAR = "6af87926-dc79-412e-a3e0-5f85c2d55de2"
 _BASE = "db8010{:02x}-f324-29c3-38d1-85c0c2e86885"
 _POSITIONS = (0x41, 0x42, 0x40)
@@ -254,6 +254,10 @@ class LinearGatt(Motion):
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "skye_nightstand":
+        from . import _skye
+
+        return _skye.build(route)
     if route.bed_type == "purple_powerbase":
         from . import _purple_powerbase
 

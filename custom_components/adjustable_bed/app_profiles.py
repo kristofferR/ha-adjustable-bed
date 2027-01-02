@@ -223,6 +223,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_SKYE_NIGHTSTAND,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEP_SPA,
@@ -830,6 +831,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE_NIGHTSTAND: SideProfile("Reverie Nightstand", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_PURPLE_POWERBASE: SideProfile("Purple Powerbase", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
+    BED_TYPE_SKYE_NIGHTSTAND: SideProfile("Skye Nightstand", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_PAIRLINK: SideProfile(
         "Reverie Pairlink R510L / Harmoniq",
         frozenset(

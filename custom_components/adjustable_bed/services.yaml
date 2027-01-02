@@ -2821,6 +2821,44 @@ reverie_pairlink_alarm_comfort:
           options: [both, left, right]
           translation_key: side
 
+skye_wake_up:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    comfort:
+      required: true
+      selector:
+        object:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
+skye_reload_alarms:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    alarms:
+      required: true
+      selector:
+        object:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 reverie_run_routine:
   fields:
     device_id:

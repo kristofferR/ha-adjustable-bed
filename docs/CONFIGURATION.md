@@ -963,6 +963,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | SIMMONS HK | Choose **SIMMONS HK app**. It has one remote, so there is nothing more to choose. See [SIMMONS HK](beds/keeson.md#simmons-hk). |
 | SIMMONS+ | Choose **SIMMONS+ app** and the basic or full remote the app shows. Use **Reconfigure** to change it. See [SIMMONS+](beds/keeson.md#simmons). |
 | Sinca Comfort Bed | Choose the receiver and motor layout from the [Sinca Comfort Bed setup steps](beds/mline.md#sinca-comfort-bed). Shared Bluetooth names and services leave the app choice to you. |
+| Skye Nightstand | Choose the [iPhone app](beds/reverie.md#skye-nightstand) and the half-second or quarter-second massage panel. Home Assistant detects the receiver and third motor on connection. |
 | Sleep AZ | Choose the [Sleep AZ app](beds/ativita.md#sleep-az) and Bluetooth address. The bed reports the available controls. |
 | Sleep Number | [Setup confirms the transport](beds/sleep_number.md#detection) from its advertised service (Fuzion or BAM/MCR), then a Fuzion entry asks its side. Reconfigure lists both transports. |
 | Sleep Sophie | Keep the exact Bluetooth name to select the [startup queries](beds/ff_frame.md#sleep-sophie). |

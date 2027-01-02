@@ -106,7 +106,7 @@ def base_model(name: str | None, *, third_motor: bool = True) -> ReverieModelPro
     )
 
 
-class _TimedSteps:
+class TimedSteps:
     """The rest of a comfort setting the phone times itself, one bed command per step."""
 
     def __init__(self, controller: BedController) -> None:
@@ -178,7 +178,7 @@ class _TimedSteps:
                     self.cancel()
 
         self._coordinator.hass.async_create_task(
-            run(), "adjustable_bed.purple_powerbase_comfort_step"
+            run(), "adjustable_bed.reverie_comfort_step"
         )
 
 
@@ -192,7 +192,7 @@ class PurplePowerbaseControls(BedController, ReverieComfortActions):
     tilt_base: bool
     receiver: app.Receiver
     receiver_name: str | None
-    _timed: _TimedSteps
+    _timed: TimedSteps
 
     def _set_app(self, base: str | None, receiver_name: str | None, *, third_motor: bool) -> None:
         self.model_id = base if base in app.BASES else app.DEFAULT_BASE
@@ -204,7 +204,7 @@ class PurplePowerbaseControls(BedController, ReverieComfortActions):
             named if named is not None and named.module == self.module
             else app.DEFAULT_RECEIVERS[self.module]
         )
-        self._timed = _TimedSteps(self)
+        self._timed = TimedSteps(self)
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
@@ -412,15 +412,18 @@ class PurplePowerbaseControls(BedController, ReverieComfortActions):
     async def _identify(self) -> None:
         """Vibrate the bed and switch its light for two seconds, to tell two beds apart."""
 
+    identify_seconds = app.TEST_S
+
     async def _identify_pause(self) -> None:
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(self._coordinator.cancel_command.wait(), app.TEST_S)
+            await asyncio.wait_for(self._coordinator.cancel_command.wait(), self.identify_seconds)
 
 
 class PurplePowerbase108Controller(PurplePowerbaseControls, ReverieController):
     """The app on a 108 module: one characteristic, checksummed frames."""
 
     module = "108"
+    travel = app.TRAVEL_108
     light_toggle = [0x5B]
     # The app shows the module's own 0-100.
     head_scale = 1.0
@@ -479,10 +482,10 @@ class PurplePowerbase108Controller(PurplePowerbaseControls, ReverieController):
     ) -> None:
         await self.write_command(codec.frame(command), cancel_event=cancel_event)
 
-    async def _apply_setting(self, setting: app.Setting) -> None:
-        """Send the head now and time the rest, leaving out an axis already there."""
+    def _staged_steps(self, setting: app.Setting) -> tuple[list[tuple[float, Step]], float]:
+        """Return the setters and the time the phone allows for the whole setting."""
         current = self._position()
-        head_s, foot_s = app.TRAVEL_108.seconds(current, (setting.head, setting.foot))
+        head_s, foot_s = self.travel.seconds(current, (setting.head, setting.foot))
         massage_at = head_s + foot_s + 1.5 if head_s or foot_s else 0.0
         steps: list[tuple[float, Step]] = []
         if current[0] != setting.head:
@@ -497,6 +500,14 @@ class PurplePowerbase108Controller(PurplePowerbaseControls, ReverieController):
         ):
             if level is not None and self.model.massage:
                 steps.append((at, partial(self.set_massage_intensity, zone, level)))
+        return steps, head_s + foot_s + 2
+
+    async def _apply_setting(self, setting: app.Setting) -> None:
+        """Send the head now and time the rest, leaving out an axis already there."""
+        steps, _ = self._staged_steps(setting)
+        await self._start_steps(steps)
+
+    async def _start_steps(self, steps: list[tuple[float, Step]]) -> None:
         self._cancel_comfort_progression()
         now = [step for at, step in steps if at == 0.0]
         self._timed.start([(at, step) for at, step in steps if at > 0.0])
@@ -510,7 +521,7 @@ class PurplePowerbase108Controller(PurplePowerbaseControls, ReverieController):
     async def _store_alarm(self, seconds: int | None, slot: int, setting: app.Setting) -> None:
         if seconds is None:
             raise invalid("purple_powerbase_alarm_no_off")
-        head_s, foot_s = app.TRAVEL_108.seconds(self._position(), (setting.head, setting.foot))
+        head_s, foot_s = self.travel.seconds(self._position(), (setting.head, setting.foot))
         massage_at = head_s + foot_s + 1.5 if head_s or foot_s else 0.0
         for frame in codec.stored_alarm(
             seconds,
@@ -548,6 +559,7 @@ class PurplePowerbase110Controller(PurplePowerbaseControls, ReverieNightstandCon
     """The app on a 110 module: one characteristic per function."""
 
     module = "110"
+    travel = app.TRAVEL_110
 
     def __init__(
         self,
@@ -707,16 +719,20 @@ class PurplePowerbase110Controller(PurplePowerbaseControls, ReverieNightstandCon
             seconds=seconds,
         )
 
-    async def _apply_timed(self, setting: app.Setting) -> None:
-        """Firmware 1.0: each part is its own write, spaced by the app's travel times."""
+    async def _timed_massage(self, zone: str, level: int) -> None:
+        await self.set_massage_intensity(zone, level)
+
+    def _travel_origin(self) -> tuple[int | None, int | None]:
         state = self._coordinator.position_data
         current = tuple(
             None if (value := state.get(axis)) is None else round(value)
             for axis in ("back", "legs")
         )
-        head_s, foot_s = app.TRAVEL_110.seconds(
-            (current[0], current[1]), (setting.head, setting.foot)
-        )
+        return current[0], current[1]
+
+    async def _apply_timed(self, setting: app.Setting) -> None:
+        """Firmware 1.0: each part is its own write, spaced by the app's travel times."""
+        head_s, foot_s = self.travel.seconds(self._travel_origin(), (setting.head, setting.foot))
 
         def position(char_uuid: str, value: int) -> Step:
             return partial(self._write_to_char, char_uuid, value)
@@ -731,9 +747,9 @@ class PurplePowerbase110Controller(PurplePowerbaseControls, ReverieNightstandCon
         if self.model.massage:
             steps += [
                 (head_s + foot_s, partial(
-                    self.set_massage_intensity, "head", setting.head_massage or 0)),
+                    self._timed_massage, "head", setting.head_massage or 0)),
                 (head_s + foot_s + 0.2, partial(
-                    self.set_massage_intensity, "foot", setting.foot_massage or 0)),
+                    self._timed_massage, "foot", setting.foot_massage or 0)),
             ]
         self._timed.start(steps)
         try:

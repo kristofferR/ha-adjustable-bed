@@ -257,10 +257,12 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         data["days"] = tuple(data.get("days", ()))
         sonic = SonicSleepRequest(**data)
         return lambda ctrl: ctrl.execute_request(sonic)
-    if name == "purple_powerbase.comfort":
+    if name in ("purple_powerbase.comfort", "skye_nightstand.comfort", "skye_nightstand.wake_up"):
         from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
 
         comfort = ReverieComfortRequest(**data)
+        if name == "skye_nightstand.wake_up":
+            return lambda ctrl: ctrl.wake_up(comfort)
         return lambda ctrl: ctrl.async_set_comfort(comfort)
     if name == "bedgear.configure":
         from custom_components.adjustable_bed.beds.bedgear.controller import (

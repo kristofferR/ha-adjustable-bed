@@ -1688,6 +1688,20 @@ def serta_motion_signature_cases() -> Iterator[Case]:
         yield Case("serta_motion_signature", sid, scenario(sid), rows)
 
 
+def skye_cases() -> Iterator[Case]:
+    """The three Skye receivers have no user memories, and only 110 has a third motor."""
+    vectors = json.loads((FIXTURES / "skye_nightstand.json").read_text())
+    for sid in sorted(scenario_ids("skye_nightstand")):
+        if ":108" in sid:
+            ids = [*range(1, 22, 2), 25, 40, 49, 60, 62, 80]
+        else:
+            ids = [*range(2, 23, 2), 26, 43, 52, 61, 70, 71, 72]
+            if not sid.endswith(":two"):
+                ids += [23, 24]
+        rows = {str(n): bytes.fromhex(vectors[f"V{n:03}"]["frames"][0]) for n in ids}
+        yield Case("skye_nightstand", sid, scenario(sid), rows)
+
+
 def purple_powerbase_cases() -> Iterator[Case]:
     """Every base of Purple's app on both modules, with the frames its screens send."""
     from custom_components.adjustable_bed.profiles.purple_powerbase import BASES
@@ -4076,6 +4090,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,
+    skye_cases,
     purple_powerbase_cases,
     keeson_cases,
     ergomotion_sync_cases,

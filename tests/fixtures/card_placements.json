@@ -554,6 +554,9 @@
  "binary_sensor:sinca_anti_snore": {
   "card_section": "hidden"
  },
+ "binary_sensor:skye_moving": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sleep_assist_pro_recording": {
   "card_section": "hidden"
  },
@@ -4711,6 +4714,18 @@
   "card_section": "hidden"
  },
  "button:sinca_refresh_settings": {
+  "card_section": "hidden"
+ },
+ "button:skye_identify": {
+  "card_section": "hidden"
+ },
+ "button:skye_lumbar": {
+  "card_section": "utility"
+ },
+ "button:skye_pillow": {
+  "card_section": "utility"
+ },
+ "button:skye_refresh": {
   "card_section": "hidden"
  },
  "button:sleep_assist_pro_light_toggle": {
@@ -12197,6 +12212,9 @@
  },
  "sensor:sinca_massage_wave": {
   "card_section": "massage"
+ },
+ "sensor:skye_layout": {
+  "card_section": "hidden"
  },
  "sensor:sleep_assist_pro_massage_countdown": {
   "card_section": "hidden"
