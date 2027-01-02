@@ -622,7 +622,7 @@ from .detection import (
     resolve_bed_type_choice,
     suggested_app,
 )
-from .diagnostic_payloads import public_advertisement_records
+from .diagnostic_payloads import public_advertisement_records, scan_hints
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
@@ -695,8 +695,9 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
+from .profiles import cheers_smart_bed as cheers
 from .profiles import (
-    ai_zhimian,
+    delavender,
     gmmotors_302,
     lp_control,
     relax_remote,
@@ -706,7 +707,6 @@ from .profiles import (
     smartoffice,
     svenson,
 )
-from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
 from .profiles import ergomotion_sync as sync_app
 from .profiles import langjue as langjue_app
@@ -7729,8 +7729,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             label = f"{info.name or unknown} ({address})"
             if (bed_type := detect_bed_type(info)) is not None:
                 label += f" · {_family_name(info, bed_type)}"
-            if step_id == "diagnostic" and (hint := ai_zhimian.scan_hints(info)):
-                label += f" · {hint['ai_zhimian_scan']['app_candidate']}?"
+            if step_id == "diagnostic":
+                for hint in scan_hints(info).values():
+                    label += f" · {hint['app_candidate']}?"
             if getattr(info, "connectable", True) is False:
                 label += f" ({not_connectable})"
             rows.append((bed_type is None, SelectOptionDict(value=address, label=label)))
@@ -14256,7 +14257,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         self._all_ble_devices = {}
         for discovery_info in all_discovered:
-            if discovery_info.address.upper() not in current_addresses:
+            if discovery_info.address.upper() in current_addresses:
+                continue
+            # A second scanner may only have a cached name. Keep the first matching scan.
+            previous = self._all_ble_devices.get(discovery_info.address)
+            if previous is None or not delavender.candidate_name(previous):
                 self._all_ble_devices[discovery_info.address] = discovery_info
 
         _LOGGER.info(

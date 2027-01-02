@@ -63,7 +63,11 @@ from .redaction import (
     redact_sleeptracker_sessions,
     redact_stagehands_secrets,
 )
-from .support_logs import async_setup_support_logs, known_bluetooth_addresses
+from .support_logs import (
+    async_setup_support_logs,
+    contains_manufacturer_data,
+    known_bluetooth_addresses,
+)
 from .support_proxy_logs import DATA_PAIRING_PROXY_LOGS, capture_proxy_logs
 from .support_report import (
     _get_bluetooth_info,
@@ -138,18 +142,21 @@ async def generate_support_bundle(
             capture_proxy_logs(hass, address, preferred_source)
             if include_logs else nullcontext([])
         ) as proxy_logs:
-            diagnostics_report = await BLEDiagnosticRunner(
+            runner = BLEDiagnosticRunner(
                 hass,
                 address,
                 capture_duration=capture_duration,
                 coordinator=coordinator,
-            ).run_diagnostics()
+            )
+            diagnostics_report = await runner.run_diagnostics()
 
+    private_id = runner.hide_manufacturer_data
     bluetooth_info = await _build_bluetooth_section(
         hass,
         address,
         diagnostics_report.to_dict(),
         coordinator,
+        hide_target_id=private_id,
     )
     bluetooth_info["proxy_logs"] = proxy_logs
     bluetooth_info["pairing_proxy_logs"] = (
@@ -178,8 +185,19 @@ async def generate_support_bundle(
     # Lines about other people's devices stay out of a file posted publicly.
     known = known_bluetooth_addresses(hass, address)
     logged = len(recent_logs)
-    recent_logs = [log for log in recent_logs if mentions_only(log.get("message", ""), known)]
-    pairing_logs = [log for log in pairing_logs if mentions_only(log.get("message", ""), known)]
+    # The same receiver ID can recur in a standalone BlueZ update without the scan name.
+    def keep_log(log: dict[str, str]) -> bool:
+        message = log.get("message", "")
+        return mentions_only(message, known) and not (private_id and contains_manufacturer_data(message))
+
+    recent_logs = [log for log in recent_logs if keep_log(log)]
+    pairing_logs = [log for log in pairing_logs if keep_log(log)]
+    if private_id:
+        for key in ("proxy_logs", "pairing_proxy_logs"):
+            bluetooth_info[key] = [
+                {**proxy, "entries": [log for log in proxy.get("entries", []) if keep_log(log)]}
+                for proxy in bluetooth_info[key]
+            ]
     diagnostic_dict = diagnostics_report.to_dict()
     pairing = _build_pairing_assessment(
         diagnostic_dict,
@@ -282,6 +300,8 @@ async def _build_bluetooth_section(
     address: str,
     diagnostics_report: dict[str, Any],
     coordinator: BedChild | None,
+    *,
+    hide_target_id: bool = False,
 ) -> dict[str, Any]:
     """Build the support bundle Bluetooth section."""
     info: dict[str, Any]
@@ -305,7 +325,10 @@ async def _build_bluetooth_section(
 
     try:
         info["nearby_devices"] = _build_nearby_device_inventory(
-            hass, address, target_bed_type=coordinator.bed_type if coordinator else None
+            hass,
+            address,
+            target_bed_type=coordinator.bed_type if coordinator else None,
+            hide_target_id=hide_target_id,
         )
     except Exception as err:
         info["nearby_devices_error"] = str(err)
@@ -327,6 +350,7 @@ def _build_nearby_device_inventory(
     target_address: str,
     *,
     target_bed_type: str | None = None,
+    hide_target_id: bool = False,
     limit: int = _MAX_NEARBY_BLUETOOTH_DEVICES,
 ) -> dict[str, Any]:
     """Return a ranked, bounded inventory of nearby Bluetooth devices."""
@@ -343,16 +367,16 @@ def _build_nearby_device_inventory(
     devices: list[dict[str, Any]] = []
     normalized_target = target_address.upper()
     private_addresses = private_identity_addresses(hass)
-    if target_bed_type == BED_TYPE_MASSAGE_MATTRESS:
+    if hide_target_id or target_bed_type == BED_TYPE_MASSAGE_MATTRESS:
         private_addresses.add(normalized_target)
     for address, snapshots in grouped.items():
+        # One scanner may have the name, while another has the better payload.
+        private = address in private_addresses or any(map(private_advertisement_identity, snapshots))
         candidates = [
-            _nearby_device_snapshot(service_info, normalized_target) for service_info in snapshots
+            _nearby_device_snapshot(info, normalized_target, private_identity=private)
+            for info in snapshots
         ]
         best = max(candidates, key=_nearby_device_priority)
-        # The highest-ranked scanner may only have a cached alias.
-        if address in private_addresses or any(map(private_advertisement_identity, snapshots)):
-            best["manufacturer_data"] = {}
         sources = sorted(
             (
                 {
@@ -404,10 +428,12 @@ def _build_nearby_device_inventory(
 def _nearby_device_snapshot(
     service_info: Any,
     target_address: str,
+    *,
+    private_identity: bool = False,
 ) -> dict[str, Any]:
     """Serialize one nearby advertisement with detection evidence."""
     try:
-        detection = detect_bed_type_detailed(service_info)
+        detection = detect_bed_type_detailed(service_info, private_identity=private_identity)
         bed_type = detection.bed_type
         detection_info: dict[str, Any] = {
             "bed_type": bed_type,
@@ -444,7 +470,9 @@ def _nearby_device_snapshot(
         "connectable": bool(getattr(service_info, "connectable", True)),
         "is_target": address == target_address,
         "service_uuids": sorted(str(uuid).lower() for uuid in service_uuids),
-        "manufacturer_data": format_mapping_payloads(public_advertisement_records(service_info)),
+        "manufacturer_data": {} if private_identity else format_mapping_payloads(
+            public_advertisement_records(service_info)
+        ),
         "service_data": format_mapping_payloads(
             service_data if isinstance(service_data, dict) else None
         ),

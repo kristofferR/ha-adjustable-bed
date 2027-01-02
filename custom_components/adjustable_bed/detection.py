@@ -37,7 +37,7 @@ from .bluetooth_freshness import (
     has_fresh_complete_local_name,
     has_fresh_complete_local_name_matching,
 )
-from .bluetooth_transport import advertised_local_name
+from .bluetooth_transport import advertised_local_name, is_mac_like_name
 from .codec import ai_zhimian
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -569,7 +569,7 @@ from .const import (
     # Detection result type
     DetectionResult,
 )
-from .diagnostic_payloads import public_advertisement_records
+from .diagnostic_payloads import private_advertisement_identity, public_advertisement_records
 from .discovery_hints import (
     EXCLUDED_DEVICE_PATTERNS,
     GENERIC_SHARED_SERVICE_UUIDS,
@@ -703,9 +703,6 @@ def _is_motosleep_local_name(device_name: str) -> bool:
     )
 
 
-# MAC address regex pattern (XX:XX:XX:XX:XX:XX or XX-XX-XX-XX-XX-XX)
-MAC_ADDRESS_PATTERN = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
-
 # Richmat remote code pattern (e.g., QRRM, V1RM, BURM, ZR10, ZR60)
 # Matches: 2 alphanumeric + "R" + "M" or "N" (like QRRM, V1RM, BURM, A0RN)
 # Or: "ZR" + 2 alphanumeric chars (like ZR10, ZR60, ZRA2, ZRS3)
@@ -814,20 +811,16 @@ def is_richmat_receiver_name(device_name: str) -> bool:
     ) and not any(name.startswith(pattern) for pattern in LEGGETT_RICHMAT_NAME_PATTERNS)
 
 
-def is_mac_like_name(name: str | None) -> bool:
-    """Check if name is None, empty, or looks like a MAC address."""
-    if not name:
-        return True
-    return bool(MAC_ADDRESS_PATTERN.match(name))
-
-
 def _check_manufacturer_data(
     manufacturer_data: dict[int, bytes] | None,
+    *,
+    allow_company_only: bool = True,
 ) -> tuple[str | None, float, int | None]:
     """Check manufacturer data for bed identification.
 
     Args:
         manufacturer_data: Dictionary mapping Company ID to data bytes
+        allow_company_only: Whether a company ID without a matching payload identifies a bed.
 
     Returns:
         Tuple of (bed_type, confidence, manufacturer_id) or (None, 0.0, None)
@@ -846,12 +839,12 @@ def _check_manufacturer_data(
 
     # DewertOkin: Company ID 1643 (0x066B)
     # Source: com.dewertokin.okinsmartcomfort app disassembly
-    if MANUFACTURER_ID_DEWERTOKIN in manufacturer_data:
+    if allow_company_only and MANUFACTURER_ID_DEWERTOKIN in manufacturer_data:
         return BED_TYPE_OKIN_HANDLE, 0.95, MANUFACTURER_ID_DEWERTOKIN
 
     # Vibradorm: Company ID 944 (0x03B0)
     # Source: de.vibradorm.vra app disassembly
-    if MANUFACTURER_ID_VIBRADORM in manufacturer_data:
+    if allow_company_only and MANUFACTURER_ID_VIBRADORM in manufacturer_data:
         return BED_TYPE_VIBRADORM, 0.95, MANUFACTURER_ID_VIBRADORM
 
     # Logicdata: Company ID 1351 (0x0547)
@@ -859,7 +852,8 @@ def _check_manufacturer_data(
     if MANUFACTURER_ID_LOGICDATA in manufacturer_data:
         if silvermotion_scan_matches(manufacturer_data):
             return BED_TYPE_SILVERMOTION, 0.95, MANUFACTURER_ID_LOGICDATA
-        return BED_TYPE_LOGICDATA, 0.95, MANUFACTURER_ID_LOGICDATA
+        if allow_company_only:
+            return BED_TYPE_LOGICDATA, 0.95, MANUFACTURER_ID_LOGICDATA
 
     # Leggett & Platt Gen2 / LP Comfort Connect (control box 209-M001): advertises
     # only manufacturer data under company 0x092D with an "XP"/"CP" payload prefix
@@ -2663,17 +2657,25 @@ def _listed_remacro_model(service_info: BluetoothServiceInfoBleak) -> bool:
     return bool(apps_listing(advertised_model_id(service_info.manufacturer_data)))
 
 
-def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
-    """Detect a bed type with its confidence, signals and alternative app candidates."""
-    # The first pass matches the declared discovery hints, as the manifest does.
+def detect_bed_type_detailed(
+    service_info: BluetoothServiceInfoBleak, *, private_identity: bool = False
+) -> DetectionResult:
+    """Use the whole payload for detection even when another scanner identified a private ID."""
     first = first_pass(service_info)
-    result = _detect_with_first_pass(service_info, first)
+    result = _detect_with_first_pass(service_info, first, private_identity=private_identity)
     _offer_blbm(service_info, first, result)
+    if private_identity:
+        result.manufacturer_id = None
+        result.signals = [s for s in result.signals if not s.startswith("manufacturer_id:")]
     return result
 
 
 def _detect_with_first_pass(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
+    service_info: BluetoothServiceInfoBleak,
+    first: FirstPass,
+    *,
+    new_device: bool = False,
+    private_identity: bool = False,
 ) -> DetectionResult:
     """Classify an advertisement using the shared discovery hints."""
     flexsteel_signal = None
@@ -2808,7 +2810,9 @@ def _detect_with_first_pass(
     ):
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
-    result = _detect_bed_type_with_app_candidates(service_info, first)
+    result = _detect_bed_type_with_app_candidates(
+        service_info, first, private_identity=private_identity
+    )
     if first.name(BED_TYPE_CNZXA) and not any(s.startswith("excluded:") for s in result.signals):
         from .profiles.cnzxa import receiver
 
@@ -3992,10 +3996,10 @@ def _detect_shared_app_candidates(
 
 
 def _detect_bed_type_with_app_candidates(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass
+    service_info: BluetoothServiceInfoBleak, first: FirstPass, *, private_identity: bool
 ) -> DetectionResult:
     """Keep existing receiver detection while offering an explicit app candidate."""
-    result = _detect_bed_type_detailed(service_info, first=first)
+    result = _detect_bed_type_detailed(service_info, first=first, private_identity=private_identity)
     if first.service(BED_TYPE_EMONS) and not any(s.startswith("excluded:") for s in result.signals):
         if result.bed_type is None:
             result.bed_type, result.confidence = BED_TYPE_EMONS, 0.3
@@ -4487,6 +4491,7 @@ def _detect_bed_type_detailed(
     *,
     first: FirstPass | None = None,
     _vmatbasic_checked: bool = False,
+    private_identity: bool = False,
 ) -> DetectionResult:
     """Detect bed type from service info with detailed confidence scoring.
 
@@ -4516,7 +4521,9 @@ def _detect_bed_type_detailed(
         service_info.name,
     )
     _LOGGER.debug("  Service UUIDs: %s", service_uuids)
-    _LOGGER.debug("  Manufacturer IDs: %s", list(public_advertisement_records(service_info)))
+    private_identity = private_identity or private_advertisement_identity(service_info)
+    if not private_identity:
+        _LOGGER.debug("  Manufacturer IDs: %s", list(public_advertisement_records(service_info)))
 
     # Parse Kaidi metadata up front so validated Kaidi advertisements are not
     # discarded by the generic "mouse" exclusion before protocol detection.
@@ -4560,7 +4567,12 @@ def _detect_bed_type_detailed(
                 )
 
     # Priority 1: Check manufacturer data (highest confidence, unique signal)
-    mfr_bed_type, mfr_confidence, mfr_id = _check_manufacturer_data(service_info.manufacturer_data)
+    # A partial Delavender packet can put a receiver ID in the company field.
+    # Keep independently validated payloads, including other apps with the same name.
+    mfr_bed_type, mfr_confidence, mfr_id = _check_manufacturer_data(
+        service_info.manufacturer_data,
+        allow_company_only=not private_identity,
+    )
     # A host-map record is a candidate hint, not proof of the source's first
     # raw manufacturer AD field or an exact one of its three product profiles.
     # The complete payload predicate ignores company ID, even a known family ID.
@@ -4573,7 +4585,7 @@ def _detect_bed_type_detailed(
             # identified by its own service UUID or name: the same BABE record
             # is also VMAT revision-3 hardware, which stays on its controller.
             other = _detect_bed_type_detailed(
-                service_info, first=first, _vmatbasic_checked=True
+                service_info, first=first, _vmatbasic_checked=True, private_identity=private_identity
             )
             if other.bed_type is not None:
                 other.ambiguous_types = [*(other.ambiguous_types or ()), BED_TYPE_VMATBASIC]
@@ -4594,7 +4606,7 @@ def _detect_bed_type_detailed(
             mfr_bed_type,
             service_info.address,
             service_info.name,
-            mfr_id,
+            "private" if private_identity else mfr_id,
         )
         # FurniMove also accepts DewertOkin receivers, but handsets on the
         # released routes stay there; it remains an explicit app candidate.

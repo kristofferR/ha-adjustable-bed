@@ -36,8 +36,7 @@ from .const import (
     connection_gated_by_bond,
     requires_pairing,
 )
-from .diagnostic_payloads import public_advertisement_records
-from .profiles.ai_zhimian import scan_hints
+from .diagnostic_payloads import public_advertisement_records, scan_hints
 from .support_logs import DATA_SUPPORT_LOGS
 
 if TYPE_CHECKING:

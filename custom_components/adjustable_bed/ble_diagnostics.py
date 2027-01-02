@@ -99,9 +99,12 @@ from .diagnostic_payloads import (
     format_payload,
     new_connection_attempt_details,
     payload_ascii_preview,
+    private_advertisement_identity,
     private_identity_addresses,
+    private_receiver_name,
     public_advertisement_records,
     public_manufacturer_data,
+    scan_hints,
     summarize_repeated_payloads,
 )
 from .errors import BedNotConnectedError
@@ -110,10 +113,10 @@ from .profiles import (
     ai_zhimian,
     avocado_plus,
     bryte,
+    delavender,
     ergo_wellness,
     heka,
     king_care,
-    massage_mattress,
     medeli_lace,
     sensai,
     sleep_assist_pro,
@@ -368,6 +371,7 @@ class BLEDiagnosticRunner:
             None
         )
         self._connection_attempt_details: list[dict[str, Any]] = []
+        self._private_advertisement = False
         self._advertisement_snapshots: list[tuple[Any, bool]] = []
         self._selected_source: str | None = None
         self._selected_rssi: int | None = None
@@ -592,11 +596,10 @@ class BLEDiagnosticRunner:
 
         end_time = datetime.now(UTC)
         best_snapshot = self._best_snapshot()
-        detection = self._build_detection_section(
-            best_snapshot[0] if best_snapshot else None,
-            services_info,
-            device_information,
-        )
+        # Scanners can see different parts of one receiver's advertisement.
+        best_info = best_snapshot[0] if best_snapshot else None
+        self._private_advertisement = best_info is not None and private_advertisement_identity(best_info)
+        detection = self._build_detection_section(best_info, services_info, device_information)
 
         adapter_details: dict[str, Any] = self.coordinator.adapter_details if self.coordinator else {}
         connection_history: dict[str, Any] = (
@@ -618,6 +621,17 @@ class BLEDiagnosticRunner:
         command_trace = self.coordinator.command_trace if self.coordinator else []
         command_timing = self.coordinator.command_timing if self.coordinator else {}
 
+        advertisement = self._build_best_advertisement(best_snapshot)
+        by_source = self._build_advertisements_by_source()
+        for row in (advertisement, *by_source):
+            if "delavender_scan" in row and services_info:
+                row["delavender_scan"]["shared_gatt_match"] = any(
+                    service.uuid.lower() == delavender.SERVICE
+                    and {delavender.NOTIFY, delavender.WRITE}
+                    <= {char.uuid.lower() for char in service.characteristics}
+                    for service in services_info
+                )
+
         return DiagnosticReport(
             metadata={
                 "version": "2.0",
@@ -626,9 +640,9 @@ class BLEDiagnosticRunner:
                 "capture_duration_seconds": self.capture_duration,
                 "integration_domain": DOMAIN,
             },
-            device=self._build_device_section(best_snapshot[0] if best_snapshot else None),
-            advertisement=self._build_best_advertisement(best_snapshot),
-            advertisements_by_source=self._build_advertisements_by_source(),
+            device=self._build_device_section(best_info),
+            advertisement=advertisement,
+            advertisements_by_source=by_source,
             detection=detection,
             gatt_services=[service.to_dict() for service in services_info],
             gatt_summary=self._build_gatt_summary(services_info),
@@ -1884,7 +1898,7 @@ class BLEDiagnosticRunner:
                 "supported_match": False,
             }
 
-        detection = detect_bed_type_detailed(service_info)
+        detection = detect_bed_type_detailed(service_info, private_identity=self.hide_manufacturer_data)
         if (
             detection.bed_type == BED_TYPE_STAGEHANDS
             and "service:stagehands" not in detection.signals
@@ -1893,7 +1907,8 @@ class BLEDiagnosticRunner:
             gatt_uuids = tuple(service.uuid.lower() for service in gatt_services)
             if not any(uuid in STAGEHANDS_UNIQUE_SERVICES for uuid in gatt_uuids):
                 merged_detection = detect_bed_type_detailed(
-                    self._snapshot_with_services(service_info, gatt_uuids)
+                    self._snapshot_with_services(service_info, gatt_uuids),
+                    private_identity=self.hide_manufacturer_data,
                 )
                 if merged_detection.bed_type not in (None, BED_TYPE_STAGEHANDS):
                     detection = merged_detection
@@ -1964,11 +1979,14 @@ class BLEDiagnosticRunner:
         )
         return rows
 
-    def _massage_mattress_capture(self) -> bool:
+    @property
+    def hide_manufacturer_data(self) -> bool:
+        """Carry the decision into later scans even if the identifying scanner disappears."""
         return (
-            getattr(self.coordinator, "bed_type", None) == BED_TYPE_MASSAGE_MATTRESS
+            self._private_advertisement
+            or getattr(self.coordinator, "bed_type", None) == BED_TYPE_MASSAGE_MATTRESS
             or self.address in private_identity_addresses(self.hass)
-            or any(map(massage_mattress.has_identity, self._capture_names()))
+            or any(map(private_receiver_name, self._capture_names()))
         )
 
     def _service_info_snapshot_to_dict(
@@ -1979,9 +1997,9 @@ class BLEDiagnosticRunner:
         selected_for_connection: bool,
     ) -> dict[str, Any]:
         """Convert a Bluetooth service snapshot to a dictionary."""
-        records = {} if self._massage_mattress_capture() else public_advertisement_records(service_info)
+        records = {} if self.hide_manufacturer_data else public_advertisement_records(service_info)
         snapshot = {
-            **ai_zhimian.scan_hints(service_info),
+            **scan_hints(service_info),
             "captured_at": datetime.now(UTC).isoformat(),
             "address": service_info.address.upper(),
             "name": service_info.name,
@@ -2124,7 +2142,7 @@ class BLEDiagnosticRunner:
             # BlueZ duplicates the advertisement under props. Only retain
             # recognizable records here, never opaque backend objects.
             if str(key).lower().replace("_", "") == "manufacturerdata":
-                if not isinstance(value, dict) or self._massage_mattress_capture():
+                if self.hide_manufacturer_data or not isinstance(value, dict):
                     continue
                 value = public_manufacturer_data({
                     company: bytes(payload) for company, payload in value.items()

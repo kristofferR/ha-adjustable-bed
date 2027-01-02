@@ -24,8 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .diagnostic_payloads import PRIVATE_COMPANIES, private_record
-from .profiles import massage_mattress
+from .diagnostic_payloads import PRIVATE_COMPANIES, private_receiver_name, private_record
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +72,7 @@ class DiscoveryLog:
             for entry in self._entries:
                 # Older detections could include a private record.
                 samples = entry.get("manufacturer_data")
-                if samples and massage_mattress.has_identity(entry.get("name")):
+                if samples and private_receiver_name(entry.get("name")):
                     samples.clear()
                 if samples:
                     for key, value in list(samples.items()):
@@ -121,7 +120,7 @@ class DiscoveryLog:
                     manufacturer_data={
                         f"0x{company_id:04X}": bytes(value).hex()
                         for company_id, value in (manufacturer_data or {}).items()
-                        if not massage_mattress.has_identity(name) and not private_record(company_id, value)
+                        if not private_receiver_name(name) and not private_record(company_id, value)
                     },
                     bed_type=bed_type,
                     confidence=round(confidence, 3),

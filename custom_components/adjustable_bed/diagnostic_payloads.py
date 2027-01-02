@@ -12,7 +12,8 @@ from homeassistant.const import CONF_ADDRESS
 from .bluetooth_transport import advertised_local_name
 from .codec import ai_zhimian, zleep
 from .const import BED_TYPE_MASSAGE_MATTRESS, CONF_BED_TYPE, DOMAIN
-from .profiles import massage_mattress, mok_planet
+from .profiles import ai_zhimian as zhimian_profile
+from .profiles import delavender, massage_mattress, mok_planet
 
 if TYPE_CHECKING:
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -46,6 +47,11 @@ def private_identity_addresses(hass: HomeAssistant) -> set[str]:
     }
 
 
+def private_receiver_name(name: object) -> bool:
+    """Names whose manufacturer record may be the receiver's identifier."""
+    return massage_mattress.has_identity(name) or delavender.matches_prefix(name)
+
+
 def private_advertisement_identity(info: BluetoothServiceInfoBleak) -> bool:
     """The manufacturer record can identify the receiver across scanner aliases."""
     names = (
@@ -53,7 +59,7 @@ def private_advertisement_identity(info: BluetoothServiceInfoBleak) -> bool:
         getattr(getattr(info, "device", None), "name", None),
         advertised_local_name(info),
     )
-    return any(map(massage_mattress.has_identity, names))
+    return any(map(private_receiver_name, names))
 
 
 def public_advertisement_records(
@@ -68,6 +74,11 @@ def public_advertisement_records(
     ):
         return {}
     return public_manufacturer_data(records)
+
+
+def scan_hints(info: BluetoothServiceInfoBleak) -> dict[str, dict[str, str | int]]:
+    """Possible app matches for the diagnostic browser and reports only."""
+    return {**zhimian_profile.scan_hints(info), **delavender.scan_hints(info)}
 
 
 def payload_length(data: bytes | bytearray | memoryview | None) -> int | None:
